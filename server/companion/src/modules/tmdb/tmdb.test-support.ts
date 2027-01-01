@@ -6,6 +6,7 @@
 // the language asked has the English one in its place, then the original one.
 import type { IncomingHttpHeaders, RequestListener } from 'node:http';
 import { Agent } from 'node:https';
+import { crc32 } from 'node:zlib';
 import { foldWords, type GenreId, type Result } from '@salon/core/domain';
 import type { Clock } from '@salon/core/ports';
 import { certificateFor, startPanel, type Panel } from '../search-index/outbound.test-support.ts';
@@ -111,6 +112,19 @@ export interface Invented {
   readonly makers?: readonly string[];
   /** IMDb's, `tt` included. */
   readonly imdb?: string;
+}
+
+/**
+ * `titles.bin` as the release before wrote it: a film of the year beside is found like any other one,
+ * and nothing says by which rule (cache.ts).
+ */
+export function withFirstRule(file: Buffer): Buffer {
+  const copy = Buffer.from(file);
+  for (let state = 16 + 12; state < copy.length; state += 32) {
+    if (copy.readUInt8(state) === 3) copy.writeUInt8(1, state);
+  }
+  copy.writeUInt32LE(crc32(copy.subarray(16)), 12);
+  return copy;
 }
 
 const PER_PAGE = 20;

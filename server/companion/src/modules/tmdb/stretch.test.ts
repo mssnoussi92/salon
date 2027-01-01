@@ -7,16 +7,19 @@ import { join } from 'node:path';
 import { crc32 } from 'node:zlib';
 import type { IndexId, ItemSummary } from '@salon/core/domain';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { yearByte } from '../search-index/facts.ts';
 import { FILL_AGAIN_MS } from '../search-index/fill-file.ts';
-import { category, item, putIndex } from '../search-index/index.test-support.ts';
+import { category, item, pairsIn, putIndex } from '../search-index/index.test-support.ts';
 import { indexFileOf, openIndexFile } from '../search-index/index-file.ts';
 import { createIndexFiles } from '../search-index/index-files.ts';
+import { ORIGINS, SCORES } from '../search-index/rows.ts';
+import { originBits } from '../search-index/title-origins.ts';
 import type { IndexFiles } from '../search-index/types.ts';
-import { keyOf } from './cache.ts';
+import { keyOf, openTmdbCache } from './cache.ts';
 import type { TmdbClient, TmdbFailure } from './client.ts';
-import { questionsOf } from './question.ts';
+import { questionsOf, type TmdbQuestion } from './question.ts';
 import { AFTER_FAILURE_MS, runStretch, type StretchOrder } from './stretch.ts';
-import { jumpingClock, mockTmdb, type Invented } from './tmdb.test-support.ts';
+import { jumpingClock, mockTmdb, withFirstRule, type Invented } from './tmdb.test-support.ts';
 
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
@@ -152,7 +155,7 @@ describe('a stretch', () => {
     expect(numbers()).toEqual([1, 2, 3, 4]);
     expect(end).toMatchObject({ why: 'done', failed: [], failuresInRow: 0 });
     expect(end.counts).toEqual({
-      ...{ titles: 4, withNumber: 4, noGenre: 3, noYear: 0, noRating: 3, filled: 3 },
+      ...{ titles: 4, withNumber: 4, noGenre: 3, noYear: 0, noRating: 3, filled: 4 },
       ...{ files: 1, written: 1, withoutNumbers: 0, requests: 4, kb: 4 },
       ...{ asked: 4, byNumber: 4, ownNumber: 4, byTitle: 0, matched: 4, secondLanguage: 0 },
       ...{ forCountry: 0, afterNumber: 0, foundAfterNumber: 0, failed: 0, left: 0 },
@@ -262,6 +265,54 @@ describe('a stretch', () => {
     const next = tmdb();
     await stretch(next.client);
     expect(next.asked).toEqual([]);
+  });
+
+  it('repairs what the first rule took from the year beside, and asks about nothing else (K6)', async () => {
+    const [comedy, horror, action] = [0b100, 0b10_0000_0000, 1];
+    const gala = (id: number, year: string, genre: number): Invented => ({
+      ...{ id: 2_000_000_000 + id, original: `Gala Night ${year}`, date: `${year}-12-31` },
+      ...{ titles: { 'en-US': `Gala Night ${year}`, 'fr-FR': 'Gala Night' }, genres: [genre] },
+    });
+    // Its number leads to the show of the next year; the second film's is right, and so is its year.
+    const shown = item('movie', '9', 'Gala Night 2023', { tmdbId: 2_000_000_009, year: 2023 });
+    const titles = [shown, film(1, { year: 2025 }), film(2)];
+    await putIndex(files, A, titles);
+    const cache = await openTmdbCache(cacheFile, () => clock.now());
+    const kept = { rating: 7200, votes: 300, language: 'en', countries: [], tmdbId: 0, imdbId: 0 };
+    for (const [title, year, genres] of [
+      [shown, 2024, horror],
+      [titles[1], 2026, action],
+      [titles[2], 2026, action],
+    ] as const) {
+      const [question] = questionsOf(title as ItemSummary, []);
+      cache.set(question as TmdbQuestion, { ...kept, genres, year: yearByte(year) });
+    }
+    await cache.save();
+    writeFileSync(cacheFile, withFirstRule(readFileSync(cacheFile)));
+
+    const all = [gala(9, '2024', 27), gala(8, '2023', 35), invented(1), invented(2)];
+    const { client, asked } = tmdb({ all });
+    const { counts } = await stretch(client);
+    expect(asked.map(({ address }) => address.split('?')[0]).sort()).toEqual([
+      ...['movie/2000000001', 'movie/2000000009', 'search/movie'],
+    ]);
+    expect(counts).toMatchObject({ asked: 3, afterNumber: 1, foundAfterNumber: 1 });
+    expect(pairsIn(indexFileOf(dir, A), 'genres')?.toSorted((a, b) => a - b)).toEqual([
+      action,
+      action,
+      comedy,
+    ]);
+    expect((await stretch(client)).counts).toMatchObject({ asked: 0, left: 0 });
+  });
+
+  it('puts where a title was made and its score in the file, as TMDB says them (CMP-08)', async () => {
+    const tunisian = { ...invented(1), language: 'ar', countries: ['TN'] };
+    await putIndex(files, A, [film(1)]);
+    await stretch(tmdb({ all: [tunisian] }).client);
+    const path = indexFileOf(dir, A);
+    const bits = originBits({ groups: ['ar'], places: ['tunisia'] });
+    expect(pairsIn(path, ORIGINS)).toEqual([bits]);
+    expect(pairsIn(path, SCORES)).toEqual([685]);
   });
 
   it('asks once about a title of two accounts, and fills both', async () => {
@@ -476,6 +527,8 @@ describe('the age of an answer (US-73 AC4)', () => {
     const { client, asked } = tmdb({ ms: 40 * MINUTE });
     expect((await stretch(client)).why).toBe('done');
     expect(asked).toEqual([]);
+    // It serves meanwhile (CMP-08, K13).
+    expect(await withGenre()).toBe(3);
     // 06:00 the next morning: two of them, and it is 07:20.
     clock.spend(18 * HOUR);
     const morning = await stretch(client);
@@ -503,13 +556,15 @@ describe('the age of an answer (US-73 AC4)', () => {
     clock.spend(FILL_AGAIN_MS);
     // Still good, so the file is written again with it.
     expect((await stretch(undefined)).counts).toMatchObject({ written: 1, filled: 1, requests: 0 });
-    clock.spend(130 * DAY);
+    clock.spend(160 * DAY);
+    expect((await stretch(undefined)).counts).toMatchObject({ written: 1, filled: 1 });
+    clock.spend(DAY);
     expect((await stretch(undefined)).counts).toMatchObject({ written: 1, filled: 0 });
     expect(await withGenre()).toBe(0);
     expect(files.get(A)?.filledAt).toBeUndefined();
     // A header, and a record: cache.ts.
     expect(statSync(cacheFile).size).toBe(48);
-    clock.spend(21 * DAY);
+    clock.spend(10 * DAY);
     await stretch(undefined);
     expect(statSync(cacheFile).size).toBe(16);
   });

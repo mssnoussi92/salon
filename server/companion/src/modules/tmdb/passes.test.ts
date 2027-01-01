@@ -400,10 +400,10 @@ it('compares the genres once a night at most, and again when it couldn’t', asy
   expect(started[4]?.checkGenres).toBe(true);
 });
 
-it('a file whose facts nothing could take out for 30 days is removed (US-73 AC4)', async () => {
+it('a file whose facts nothing could take out for 10 days is removed (US-73 AC4)', async () => {
   const { clock, files, passes, end } = setup({ indexes: [A, B] });
   const file = files.get(A) as IndexFile;
-  files.set(A, { ...file, filledAt: NOON - 12 * HOUR - 29 * DAY });
+  files.set(A, { ...file, filledAt: NOON - 12 * HOUR - 9 * DAY });
   passes.open();
   await end('broken-off');
   expect(files.has(A)).toBe(true);

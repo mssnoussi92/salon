@@ -21,6 +21,7 @@ import { dropOldAnswers, KEEP_DAYS, keyOf, openTmdbCache } from './cache.ts';
 import { TMDB_GENRES } from './genres.ts';
 import type { TmdbFacts } from './look-up.ts';
 import type { TmdbQuestion } from './question.ts';
+import { withFirstRule } from './tmdb.test-support.ts';
 
 const DAY = 24 * 60 * 60_000;
 /** 2027-01-01, noon: day 20,819. */
@@ -113,6 +114,35 @@ describe('an answer', () => {
     // The way its list writes it changes nothing.
     const louder = { text: 'FOG OVER BRUMEVAL', languages: ['en-US'] } as const;
     expect(cache.get({ ...FOG, by: louder })?.facts).toEqual(FACTS);
+  });
+});
+
+describe('a film found by its number, of the year beside the title’s (CMP-08, K6)', () => {
+  const numbered = (year?: number): TmdbQuestion => {
+    const { kind, words } = FOG;
+    return { kind, words, by: { number: 7 }, ...(year === undefined ? {} : { year }) };
+  };
+
+  it('kept by the first rule serves, and is asked once more; no other answer is', async () => {
+    const same = [FOG, numbered(2021), numbered()];
+    const beside = [numbered(2020), numbered(2022)];
+    const file = await saved(...[...same, ...beside].map((question) => [question, FACTS] as const));
+    writeFileSync(path, withFirstRule(file));
+    const cache = await open();
+    for (const question of same) expect(cache.get(question)).toMatchObject({ isWhole: true });
+    for (const question of beside) {
+      expect(cache.get(question)).toEqual({ ageDays: 0, facts: FACTS, isWhole: false });
+    }
+  });
+
+  it('asked since is settled, also after a restart', async () => {
+    const question = numbered(2020);
+    writeFileSync(path, withFirstRule(await saved([question, FACTS])));
+    const cache = await open();
+    cache.set(question, FACTS);
+    expect(cache.get(question)).toMatchObject({ isWhole: true });
+    await cache.save();
+    expect((await open()).get(question)).toEqual({ ageDays: 0, facts: FACTS, isWhole: true });
   });
 });
 

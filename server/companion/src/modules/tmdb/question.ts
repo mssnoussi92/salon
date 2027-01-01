@@ -9,6 +9,7 @@ import {
   type LangTag,
   type SmartKind,
 } from '@salon/core/domain';
+import { yearByte } from '../search-index/facts.ts';
 
 /**
  * The languages that a title is looked for in: those of the household. TMDB's search looks at every
@@ -111,3 +112,10 @@ export function questionsOf(
   if (year === undefined || text.length > MOST_LETTERS) return byNumber;
   return [...byNumber, { ...asked, by: { text, languages: languagesOf(text, facts.langFacts) } }];
 }
+
+/**
+ * Whether the number led to a film of the year beside the title's: no other is let through
+ * (look-up.ts). `itsYear`: as `yearByte` has it.
+ */
+export const isOfYearBeside = ({ by, year }: TmdbQuestion, itsYear: number): boolean =>
+  'number' in by && year !== undefined && itsYear !== yearByte(year);

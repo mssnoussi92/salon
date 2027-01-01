@@ -12,7 +12,21 @@ export {
   PRESETS_NOW,
   THEMES_OF,
 } from './order.ts';
-export { arabFirst } from './origins.ts';
+export { originAmong, originOfList, type ListOrigin } from './list-origin.ts';
+export {
+  ARAB_PLACES,
+  ARAB_REGIONS,
+  arabFirst,
+  arabPlaceOf,
+  NO_ORIGIN,
+  ORIGIN_GROUPS,
+  originFrom,
+  originOf,
+  type ArabPlace,
+  type ArabRegion,
+  type Origin,
+  type OriginGroup,
+} from './origins.ts';
 export { readCategory } from './read.ts';
 export {
   NO_VOICE,
