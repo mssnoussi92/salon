@@ -89,13 +89,19 @@ internal class Logins(private val folder: File, private val keys: KeyRing) {
 
     fun delete(account: String) {
         for (name in listOf(account, "$account.new")) Files.deleteIfExists(File(folder, name).toPath())
-        // The file is what matters: without it the key opens nothing.
-        runCatching { keys.drop(account) }
+        quietly { keys.drop(account) }
     }
 
     fun clear() {
         for (file in folder.listFiles().orEmpty()) Files.deleteIfExists(file.toPath())
-        runCatching { keys.dropAll() }
+        quietly { keys.dropAll() }
+    }
+
+    /** The file is what matters: once it is gone, its key opens nothing. */
+    private fun quietly(drop: () -> Unit) = try {
+        drop()
+    } catch (_: Exception) {
+        // The next login of this account makes a new one.
     }
 
     private fun seal(account: String, key: SecretKey, text: ByteArray): ByteArray = Cipher.getInstance(AES_GCM).run {
@@ -116,7 +122,7 @@ internal class Logins(private val folder: File, private val keys: KeyRing) {
 
     private fun bound(account: String) = "salon login $VERSION $account".toByteArray()
 
-    /** Some devices' Keystore refuses once, for no reason, and answers the next time. */
+    /** A Keystore can refuse for a moment, so it is asked twice. */
     private fun <T> twice(work: () -> T): T = try {
         work()
     } catch (_: Exception) {

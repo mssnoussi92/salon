@@ -57,7 +57,9 @@ internal class LibraryCopy(private val folder: File) {
     private fun isWhole(file: File): Boolean = try {
         unpack(file) { unpacked ->
             val some = ByteArray(16 * 1024)
-            while (unpacked.read(some) >= 0) Unit
+            do {
+                val read = unpacked.read(some)
+            } while (read >= 0)
         }
         true
     } catch (_: IOException) {

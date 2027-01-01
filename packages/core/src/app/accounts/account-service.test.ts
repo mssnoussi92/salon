@@ -410,6 +410,33 @@ describe('AccountService.replace (ACC-03, US-08; 03 §4.2)', () => {
     other.session.dispose();
   });
 
+  it('takes the place of a login that can’t be read (a lost Keystore key, AND-03b)', async () => {
+    const t = await setupAccounts();
+    const { a } = await savedAndBack(t);
+    t.session.dispose();
+    let lost = true;
+    const secrets: typeof t.secretStore = {
+      ...t.secretStore,
+      get: (id) =>
+        lost && id === a
+          ? Promise.reject(fail('STORAGE_LOST', 'load-library'))
+          : t.secretStore.get(id),
+      set: (id, login) => {
+        lost = false;
+        return t.secretStore.set(id, login);
+      },
+    };
+    const other = createAccountServices({ ...t.deps, secrets });
+    await expect(other.session.start()).rejects.toMatchObject({ error: { code: 'STORAGE_LOST' } });
+    await other.accounts.replace(a, draftOf(other.accounts, SERVER, 'PASS2'), {
+      keepLibrary: false,
+    });
+    expect((await secrets.get(a))?.password).toBe('PASS2');
+    await other.session.activate(a);
+    expect(other.session.active.get()).toMatchObject({ id: a });
+    other.session.dispose();
+  });
+
   it('leaves no account active when the session can’t open again', async () => {
     const t = await setupAccounts();
     const { a } = await savedAndBack(t);

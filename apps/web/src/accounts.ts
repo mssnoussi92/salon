@@ -128,6 +128,17 @@ export interface StartedAccounts {
 const dataLost = (check: InstallCheck | undefined): boolean =>
   check?.state === 'lost' && check.reason !== 'marker-missing';
 
+/**
+ * No saved account has its login any more: the browser deleted them, and the next account saved takes the
+ * place of what is left (session.ts). One that can't be read now still counts: in the Android app each has
+ * a key of its own (AND-03b), and the loss of one must never take the others away.
+ */
+async function everyLoginGone({ secrets }: AccountStorage, services: AccountServices) {
+  const logins = services.session.accounts.get().map(({ id }) => secrets.get(id));
+  const read = await Promise.all(logins.map((login) => login.catch(() => null)));
+  return read.every((login) => login === undefined);
+}
+
 export async function startAccounts(
   stored: AccountStorage,
   deps: StartAccountsDeps,
@@ -159,7 +170,8 @@ export async function startAccounts(
   } catch (caught) {
     const { code } = codeOf(caught, 'start');
     log.warn('start: the saved account did not open', { code });
-    problem = code === 'STORAGE_LOST' ? 'storage-lost' : 'not-opened';
+    const lost = code === 'STORAGE_LOST' && (await everyLoginGone(stored, services));
+    problem = lost ? 'storage-lost' : 'not-opened';
   }
   // Once per start, behind the first screen (CORE-08).
   stored.library.pruneTombstones().catch((caught: unknown) => {
