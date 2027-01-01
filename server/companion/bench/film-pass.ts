@@ -7,12 +7,15 @@
 //
 // Five accounts have 133,647 invented films and series, as many as the five measured (docs/09 §2.7).
 // Most were asked about before, so the whole cache is there, and every file is written again when the
-// stretch starts and once more at its end. What is left takes it about a minute and a half.
+// stretch starts and once more at its end. What is left takes it about two minutes. The cache is as
+// large as the whole household's (CMP-08): answers about 400,000 titles, and beside them the file of
+// the release before with its own.
 //
 // The build is the release's own code in bundles of this file's: the server with the notice, and the
 // stretch's worker with an agent that connects to the stand-in (film-server.ts). Nothing leaves this
 // machine. Linux only (/proc).
 import { execFileSync } from 'node:child_process';
+import { randomBytes } from 'node:crypto';
 import {
   mkdirSync,
   mkdtempSync,
@@ -26,12 +29,13 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { setTimeout as pause } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
+import { crc32 } from 'node:zlib';
 import { itemTitleOf, type IndexId, type ItemSummary } from '@salon/core/domain';
 import { build } from 'rolldown';
 import { serverConfig, stretchConfig, workerConfig } from '../rolldown.config.ts';
 import { createIndexFileMaker, indexFileOf } from '../src/modules/search-index/index-file.ts';
-import { openTmdbCache } from '../src/modules/tmdb/cache.ts';
-import { questionOf } from '../src/modules/tmdb/question.ts';
+import { CACHE_FILES, openTmdbCache } from '../src/modules/tmdb/cache.ts';
+import { questionsOf } from '../src/modules/tmdb/question.ts';
 import { BUDGET } from './budget.ts';
 import {
   askTitles,
@@ -55,7 +59,10 @@ import {
 const TITLES = 133_647;
 /** Of all titles: one large account, as measured, and four smaller ones. */
 const SHARES = [0.5, 0.2, 0.15, 0.1, 0.05] as const;
-/** So many were never asked about: at 4 a second, 75 s. */
+/** Of other accounts too, as counted on 2026-12-26; then those that the release before kept. */
+const CACHED = 400_000;
+const KEPT_BEFORE = 132_390;
+/** So many were never asked about; half have a number that isn't confirmed: at 4 a second, 112 s. */
 const LEFT = 300;
 const GIVE_UP_MS = 400_000;
 /** What the baseline takes, without the film database. */
@@ -100,16 +107,35 @@ async function putIndexes(dir: string, titles: readonly ItemSummary[]): Promise<
   return ids;
 }
 
-/** The answers about all of them but `LEFT`: comedies of their year, every third one nothing. */
-async function putAnswers(file: string, titles: readonly ItemSummary[]): Promise<void> {
+/**
+ * The answers about all of them but `LEFT`: comedies of their year, every third one nothing. Then those
+ * about titles that no file here has, and the file of the release before: 16 bytes each, cache.ts.
+ */
+async function putAnswers(file: string, before: string, titles: readonly ItemSummary[]) {
   const cache = await openTmdbCache(file, Date.now);
   const every = Math.floor(titles.length / LEFT);
+  const facts = {
+    ...{ genres: 0b100, year: 121, rating: 7200, votes: 300 },
+    ...{ language: 'en', countries: ['US'], tmdbId: 1, imdbId: 1 },
+  };
   for (const [at, title] of titles.entries()) {
-    const question = at % every === 0 ? null : questionOf(title, []);
-    if (question === null) continue;
-    cache.set(question, at % 3 === 0 ? null : { genres: 0b100, year: 121, rating: 72, votes: 6 });
+    if (at % every === 0) continue;
+    for (const question of questionsOf(title, [])) cache.set(question, at % 3 === 0 ? null : facts);
+  }
+  for (let at = titles.length; at < CACHED; at += 1) {
+    cache.set({ kind: 'movie', words: `film ${String(at)}`, by: { number: at } }, facts);
   }
   await cache.save();
+
+  const records = randomBytes(KEPT_BEFORE * 16);
+  for (let at = 0; at < records.length; at += 16) {
+    records.writeUInt16LE(Math.floor(Date.now() / 86_400_000), at + 8);
+    records.writeUInt8(1, at + 12);
+  }
+  const header = Buffer.from('SALTMDB1--------');
+  header.writeUInt32LE(KEPT_BEFORE, 8);
+  header.writeUInt32LE(crc32(records), 12);
+  writeFileSync(before, Buffer.concat([header, records]));
 }
 
 /** The release's code, but for the address its worker connects to. */
@@ -264,9 +290,12 @@ async function main(): Promise<number> {
     for (const name of readdirSync(join(base, 'index'))) {
       if (!ids.some((id) => name.startsWith(id))) rmSync(join(base, 'index', name));
     }
-    const cacheFile = join(base, 'tmdb', 'answers.bin');
+    const [cacheFile, before] = CACHE_FILES.map((name) => join(base, 'tmdb', name)) as [
+      string,
+      string,
+    ];
     mkdirSync(join(base, 'tmdb'), { recursive: true });
-    await putAnswers(cacheFile, titles);
+    await putAnswers(cacheFile, before, titles);
     const keyFile = join(base, 'tmdb.token');
     writeFileSync(keyFile, 'KEY-PART-1.KEY-PART-2.KEY-PART-3\n');
     const settings = { SALON_TMDB: '1', SALON_TMDB_TOKEN_FILE: keyFile };

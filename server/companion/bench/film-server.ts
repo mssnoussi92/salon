@@ -6,7 +6,10 @@ import { gzipSync } from 'node:zlib';
 import { certificateFor, startPanel } from '../src/modules/search-index/outbound.test-support.ts';
 
 const TEXT = Array.from({ length: 9_000 }, (_, at) => (at * 7_919).toString(36)).join(' ');
-const facts = { genres: [], genre_ids: [35], vote_average: 7.2, vote_count: 300 };
+const facts = {
+  ...{ genres: [], genre_ids: [35], vote_average: 7.2, vote_count: 300 },
+  ...{ original_language: 'en', origin_country: ['US'], production_countries: [], imdb_id: null },
+};
 
 const tls = certificateFor('api.themoviedb.org');
 const { port } = await startPanel(

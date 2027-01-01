@@ -50,8 +50,8 @@ type Fillable = keyof typeof FILLABLE;
 const LISTS = Object.keys(FILLABLE) as readonly Fillable[];
 export type Filling = Pick<TitleFact, Fillable>;
 
-/** A film or a series that lacks at least one of the three. */
-export interface LackingTitle {
+/** A film or a series of the file. */
+export interface FileTitle {
   readonly item: ItemSummary;
   /** Of its categories, not of its name. */
   readonly categoryTags: readonly LangTag[];
@@ -90,7 +90,7 @@ export interface FillOrder {
   readonly unbroken: Unbroken;
   readonly signal: AbortSignal;
   /** What is known of a title, in the lists' own numbers; undefined: nothing. */
-  readonly known: (title: LackingTitle) => Filling | undefined;
+  readonly known: (title: FileTitle) => Filling | undefined;
 }
 
 export interface FillEnd {
@@ -113,8 +113,8 @@ const NEWLINE = '\n';
 const LIVE = '["live"';
 
 /**
- * Reads the file, asks `known` about each title that lacks something, and writes the file beside it
- * when that adds a fact, or when the facts in it are due. `stopped` when `signal` says so before the
+ * Reads the file, asks `known` about each film and series, and writes the file beside it when that adds
+ * a fact where a title says nothing, or when the facts in it are due. `stopped` when `signal` says so before the
  * writing: nothing is left behind.
  */
 export async function fillIndexFile(
@@ -183,7 +183,6 @@ export async function fillIndexFile(
         if (own.genres === 0) counts.noGenre += 1;
         if (own.years === 0) counts.noYear += 1;
         if (own.ratings === 0) counts.noRating += 1;
-        if (own.genres !== 0 && own.years !== 0 && own.ratings !== 0) continue;
         const item = itemOf(JSON.parse(line) as ItemRow);
         const found = known({
           item: tmdbId > 0 ? { ...item, tmdbId } : item,
