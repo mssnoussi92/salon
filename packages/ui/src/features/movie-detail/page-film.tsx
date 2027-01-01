@@ -48,7 +48,6 @@ import {
 import { creditsOf, metaOf } from './meta.ts';
 import { MoreKey, useMore, useSeveral } from './more-sheet.tsx';
 import type { DetailState, MovieDetailModel } from './movie-detail-model.ts';
-import styles from './page-film.module.css';
 import {
   Facts,
   Halves,
@@ -318,10 +317,10 @@ function Category(props: { readonly model: MovieDetailModel; readonly neighbours
   const titleId = scoped('category-title');
   return (
     <section aria-labelledby={titleId}>
-      <h2 id={titleId} class={styles.heading}>
+      <h2 id={titleId} class={parts.heading}>
         {t('movie.category')}
       </h2>
-      <div class={styles.rail}>
+      <div class={parts.rail}>
         <VirtualList<ZapEntry>
           id="category"
           order={1}
@@ -330,7 +329,7 @@ function Category(props: { readonly model: MovieDetailModel; readonly neighbours
           Tile={Tile}
           label={{ labelledBy: titleId }}
           layout={CATEGORY}
-          class={styles.viewport ?? ''}
+          class={parts.viewport ?? ''}
           entryIndex={() => neighbours.next}
         />
       </div>
@@ -420,7 +419,7 @@ function LaptopFilm(props: FilmProps) {
   useWall(says);
   return (
     <div {...{ [ENTER_ATTRIBUTE]: 'wall/keys' }}>
-      <FocusZone id="page" layout="column" reveal={pageReveal} class={cx(parts.page, styles.table)}>
+      <FocusZone id="page" layout="column" reveal={pageReveal} class={cx(parts.page, parts.table)}>
         <Notice model={model} />
         <Failed model={model} state={state} />
         {neighbours.films.length > 0 && <Category model={model} neighbours={neighbours} />}

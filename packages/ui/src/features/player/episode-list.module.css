@@ -2,26 +2,11 @@
    the side sheet, in the kit's sheet on touch and on the Fold's second page. A row is the sheet's option
    (choice.module.css, side-sheet.module.css). Logical longhands, no flexbox gap. */
 .seasons {
-  display: flex;
-  overflow: auto hidden;
   padding-block-end: var(--space-2);
-}
-
-.seasons > * {
-  flex: none;
 }
 
 .seasons > * + * {
   margin-inline-start: var(--space-1);
-}
-
-:root[data-ui='touch'] .seasons {
-  /* stylelint-disable-next-line plugin/no-unsupported-browser-features -- Safari takes the rule below */
-  scrollbar-width: none;
-}
-
-:root[data-ui='touch'] .seasons::-webkit-scrollbar {
-  display: none;
 }
 
 :root[data-ui='desktop'] .seasons {
@@ -32,7 +17,6 @@
 /* The first season's word stands under the title's; the ring has its room. The line ends where the safe area
    does, as the series' page's: a season scrolled to its end is whole (UX §2.16). */
 :root[data-ui='tv'] .seasons {
-  overflow: hidden;
   margin-inline-end: 6rem;
   padding-block-start: var(--space-3);
   padding-block-end: var(--space-3);
@@ -94,4 +78,49 @@
 
 .thread {
   inline-size: 6rem;
+}
+
+/* ---- The Fold's second page beside a film's table (J17; UX §4.11.4): a heading, then its list ---- */
+.page {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  min-inline-size: 0;
+  padding-block-start: var(--space-6);
+}
+
+.season {
+  margin-block-end: var(--space-3);
+}
+
+.films {
+  margin-block-start: var(--space-3);
+}
+
+.fill {
+  block-size: 100%;
+}
+
+.own {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+}
+
+.title {
+  font-size: var(--type-title-2-size);
+  font-weight: var(--type-title-2-weight);
+  line-height: var(--type-title-2-line);
+}
+
+.poster {
+  inline-size: 11rem;
+  margin-block-end: var(--space-4);
+}
+
+.soft {
+  color: var(--color-text-secondary);
 }

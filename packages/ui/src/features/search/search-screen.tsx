@@ -297,7 +297,7 @@ function Whole(props: {
   } as const;
   return (
     <DrawnContext.Provider value={drawn}>
-      <div class={styles.fill}>
+      <div class={cx(styles.fill, UTILITY_CLASSES.cover)}>
         {kind === 'live' && screen === 'phone' ? (
           <VirtualList<SearchCard>
             key={key}

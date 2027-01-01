@@ -300,7 +300,7 @@ function ReviewList(props: {
   usePointerScroll({ list: box });
   return (
     <div ref={box} class={styles.listBox} style={size}>
-      <div class={styles.fill}>
+      <div class={cx(styles.fill, UTILITY_CLASSES.cover)}>
         <VirtualList
           key={id}
           id={id}
@@ -490,7 +490,9 @@ function ServerSelect(props: {
         focus={{ order: -1 }}
       />
       {view.shown.names.length > 1 && (
-        <p class={styles.serversShared}>{t('languages.servers.shared')}</p>
+        <p class={cx(styles.serversShared, UTILITY_CLASSES.secondary)}>
+          {t('languages.servers.shared')}
+        </p>
       )}
     </div>
   );
@@ -645,7 +647,11 @@ function ResetButton({ model }: { readonly model: LanguagesModel }) {
         class={styles.save}
         {...(none ? { reason: t('languages.reset.none') } : {})}
       />
-      {!none && <p class={styles.changed}>{t('languages.reset.changed', changed)}</p>}
+      {!none && (
+        <p class={cx(styles.changed, UTILITY_CLASSES.secondary)}>
+          {t('languages.reset.changed', changed)}
+        </p>
+      )}
     </>
   );
 }

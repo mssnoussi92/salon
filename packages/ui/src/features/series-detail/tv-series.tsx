@@ -11,6 +11,7 @@ import type { Episode, ItemSummary } from '@salon/core/domain';
 import { useMemo, useRef } from 'preact/hooks';
 import { EpisodeCard } from '../../components/cards.tsx';
 import { Tab } from '../../components/choice.tsx';
+import { cx } from '../../components/control.ts';
 import { EmptyState } from '../../components/feedback.tsx';
 import { Skeleton } from '../../components/spinner.tsx';
 import { isolate } from '../../i18n/bidi.ts';
@@ -20,6 +21,7 @@ import { FocusZone, useFocusEngine } from '../../shell/focus/index.ts';
 import type { WallSays } from '../../shell/stage/types.ts';
 import { useStage, useWall } from '../../shell/stage/use-stage.ts';
 import { useStore } from '../../shell/use-store.ts';
+import { UTILITY_CLASSES } from '../../styles/index.ts';
 import type { ListLayout } from '../../virtual/geometry.ts';
 import type { TileProps } from '../../virtual/types.ts';
 import { VirtualList } from '../../virtual/virtual-list.tsx';
@@ -30,6 +32,7 @@ import { useFocusLine } from '../movie-detail/focus-line.ts';
 import { shownText } from '../movie-detail/meta.ts';
 import { MoreKey } from '../movie-detail/more-sheet.tsx';
 import { badgeProps } from '../movie-detail/playability.ts';
+import styles from '../movie-detail/tv-page.module.css';
 import { knownFacts, lineOf, pictureOf, WallChips } from '../movie-detail/wall-words.tsx';
 import { SubtitleNotice } from '../tracks/notice.tsx';
 import { codeOf, episodeFacts } from './episodes.ts';
@@ -49,7 +52,6 @@ import {
   useSeasonName,
 } from './series-parts.tsx';
 import { tabReveal } from './tab-reveal.ts';
-import styles from './tv-series.module.css';
 
 /** The cards, in TV px (05 §4.9): 400 × 225, the one before the focused one still in sight. */
 const RING = 24;
@@ -175,7 +177,11 @@ function Seasons({ model }: { readonly model: SeriesDetailModel }) {
       reveal={tabReveal}
       class={styles.seasons}
     >
-      <div class={styles.tabs} role="tablist" aria-label={t('show.seasons')}>
+      <div
+        class={cx(styles.tabs, UTILITY_CLASSES.strip)}
+        role="tablist"
+        aria-label={t('show.seasons')}
+      >
         {seasons.map(({ number }, index) => (
           <Tab
             key={number}
@@ -205,7 +211,7 @@ function Lists({ model, waits }: { readonly model: SeriesDetailModel; readonly w
   const id = listIdOf(season);
   return (
     <FocusZone id="lists" layout="column" defaultChild={id} rememberLast={false}>
-      <div class={styles.rail}>
+      <div class={styles.cards}>
         <VirtualList<Episode>
           key={id}
           id={id}
@@ -230,7 +236,7 @@ function Lists({ model, waits }: { readonly model: SeriesDetailModel; readonly w
       <div class={styles.foot}>
         {!waits && <Seasons model={model} />}
         {notice && (
-          <div class={styles.notice}>
+          <div class={styles.aside}>
             <SubtitleNotice />
           </div>
         )}
@@ -268,7 +274,7 @@ function Series({ model }: { readonly model: SeriesDetailModel }) {
   usePanelFocus(state.s === 'failed' || empty);
   if (state.s === 'failed') {
     return (
-      <FocusZone id="extra" layout="column" class={styles.panel}>
+      <FocusZone id="extra" layout="column" class={styles.extra}>
         <AppErrorPanel
           id="panel"
           error={state.error}
@@ -280,7 +286,7 @@ function Series({ model }: { readonly model: SeriesDetailModel }) {
   }
   if (empty) {
     return (
-      <FocusZone id="extra" layout="column" class={styles.panel}>
+      <FocusZone id="extra" layout="column" class={styles.extra}>
         <EmptyState
           text={t('show.empty')}
           action={{ id: 'empty-back', label: t('show.back'), onPress: () => model.back() }}
@@ -289,7 +295,7 @@ function Series({ model }: { readonly model: SeriesDetailModel }) {
     );
   }
   return (
-    <div class={styles.page}>
+    <div class={styles.series}>
       <Lists model={model} waits={state.s === 'loading'} />
     </div>
   );

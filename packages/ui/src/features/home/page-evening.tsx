@@ -302,7 +302,7 @@ function NowPiece(props: {
             class={cx(styles.nowTitle, UTILITY_CLASSES.truncate)}
           />
           {on !== undefined && (
-            <span class={styles.nowEnd}>
+            <span class={cx(styles.nowEnd, UTILITY_CLASSES.secondary)}>
               <EndsAt endsAt={on.end} />
             </span>
           )}
