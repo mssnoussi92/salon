@@ -15,7 +15,7 @@ const MB = 1024 * 1024;
  * What the indexes that stay may hold together, as `OpenIndex.bytes` counts it. The process grows by
  * more: a search leaves unzipped blocks behind, which Node collects when it sees fit. With this much,
  * it stays under the 100 MB of ADR-0011 §6 (the benchmark fills it and measures). Five large accounts
- * have to fit: with four of them kept, asking the five in turn opens a file each time (AM-79).
+ * have to fit: with four of them kept, asking the five in turn opens a file each time (AM-80).
  */
 export const RESIDENT_BYTES = 50 * MB;
 

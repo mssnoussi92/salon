@@ -8,7 +8,7 @@
 | Reviewer | A different agent for each; the TL for the contract |
 | Design PR first? | Yes, this one: ADR-0024 §1.1 to §1.3, §2, §6.1, §9, §9.1 (AM-77) and this brief |
 | Brief written by, date | BE-2, 2027-01-01; to be reviewed by the TL |
-| Status | In progress (PR 1, the design: #269; PR 2, the cache, the match, the order: #270; a cut of the internet no longer ends the pass: #276; PR 3, the index files and the measure: #277; PR 4, the contract: #280) |
+| Status | In progress (PR 1, the design: #269; PR 2, the cache, the match, the order: #270; a cut of the internet no longer ends the pass: #276; PR 3, the index files and the measure: #277; PR 4, the contract: #280; PR 5, the companion's answers: in review) |
 
 ## 1. Goal
 Arabic films are where Arabic films are looked for, whatever list a provider puts them in, and one finds them by year (OD-34 point 4). The film database says it title by title; the provider's list decides only where the database doesn't know. The server goes first: it needs 20 to 26 hours of slow requests before a screen has anything to show.
@@ -76,7 +76,7 @@ interface Shelves { isSorted: boolean; builtAt: number; filledAt?: number; shelv
 // ServerCapabilities.features.titleOrigins: false when a companion doesn't say it
 ```
 - **S1** Each number of a `Shelf` is the `total` of the request for titles that opens its entry. What would be 0 isn't there. Each of `languages` is the `total` of the same request with `languages: [that one]` in place of `where.languages`.
-- **S2** An index that isn't sorted answers by the names of its lists. **S3** The mock's answers hold S1 and S2 (`app/salon/shelves.spec.test.ts`); the server's must too (PR 5).
+- **S2** An index that isn't sorted answers by the names of its lists. **S3** The mock's answers hold S1 and S2 (`app/salon/shelves.spec.test.ts`); the server's do too, against 400 invented titles and every entry of their rail (`search-index/shelves.test.ts`, S5).
 - Three changes to what PR 1 proposed: `unsaid` and `undated`, without which the entries "Language not said" and "Year not known" couldn't be opened; no end at 500 on the server, since an index counts copies; `languages`, `scored` and `markedAdult`, for the other entries of the rail without a second question.
 
 ## 4. Doc sections that apply
@@ -107,6 +107,8 @@ Vitest with the mock TMDB and **invented titles and countries' answers only**: T
 |---|---|---|
 | The companion with a stretch and a person searching | 300 MB (ADR-0011) | 180 MB with 133,647 answers kept. *Measured* with 400,000 in the new file and 132,390 in the old one: 186 MB (PR 2), 212 (PR 3); 231 in the build that follows |
 | A page; a search, beside a stretch | P95 100 ms; 200 ms | 2; 10. *Measured:* 12 and 32 on a busy machine (PR 2), 2 and 10 (PR 3) |
+| A rail, or a page of one of its entries | P95 100 ms, 50 KB (ADR-0011 §2) | *Measured* in five accounts (PR 5): a rail 36 ms, 74 with the largest account's sizes; a page 12 and 29 |
+| The indexes that stay open | 100 MB above idle (ADR-0011 §6) | *Measured:* 78 MB, 86 with the largest account's sizes. The two lists are 4 bytes a title; they may hold 50 MB as the companion counts them, 48 until PR 5 (AM-80) |
 | `titles.bin` | 64 MB, else it is refused | 14.2 MB with 400,000 answers |
 | Requests | one at a time, 4 a second, none during a build | the same |
 
