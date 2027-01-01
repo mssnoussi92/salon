@@ -49,8 +49,8 @@ ADR-0021 §4, and "The player" in `core/ports/native.ts`. Each is a test that pa
 - **Subtitles:** Media3's `SubtitleView`. 100 % is its usual size (5.33 % of the picture's height). `lift` is from the rectangle's bottom; until the page says it, 8 % of the height. A file's own letter sizes are ignored.
 
 And for the page's side:
-- **A seek is always made in place,** a far one too: `media3` has no `canSeekInPlace`. The web opens the film again there, because the old token may be refused (`BUG-SEEK-1`); the app asks the provider's own address again anyway, one connection after the other, and keeps its decoders. If the provider refuses, the controller opens the film again at that place, as it did. `buffered` is there for the seek bar.
-- **What can't play isn't listed:** a sound or subtitles with `playable: false` are left out, so neither the person nor the preferred language can choose silence. A film with no sound that plays is shown without one; its badge says so before.
+- **A seek is always made in place,** a far one too: `media3` has no `canSeekInPlace`. The web opens the film again there, because the old token may be refused (`BUG-SEEK-1`); the app asks the provider's own address again anyway, one connection after the other, and keeps its decoders. If the provider refuses, the controller opens the film again at that place, as it did; if it is slow, the controller waits 10 s and not the web's 3 (`MEDIA3_TIMINGS`). `buffered` is there for the seek bar.
+- **What can't play isn't listed:** a sound or subtitles with `playable: false` are left out, so neither the person nor the preferred language can choose silence. When no sound is left, the picture plays without one, and the lists say `soundLost` (`SoundLost`, `core/app/playback`), with one line in the log. A film's badge says it before, when the provider names its codecs; a channel has none. **`AND-05b` puts it in words on the screen.**
 - **A release waits 5 s at most** for `player.released`. After that the person gets words; the app's lock still opens nothing before the old connection is closed.
 - **The app that stops a film by itself** is an `aborted` error for the page, which starts again at its place if it is still there.
 - **Capability rows:** `withDeviceFacts(profile, facts)` puts the device's own decoders and sound outputs in the rows. On a TV, HEVC, VP9, AV1 and MPEG-2 need hardware; a phone needs it for MPEG-2 only. `.wmv`, `.asf` and RealMedia have no reader in Media3: another app, or another copy of the film, comes first.
@@ -77,7 +77,7 @@ The web's first download and chunks don't grow (`AND-04b` is in the app's page o
 Rules 2, 4, 12, 13. An address is in one place (`Address`), and no exception that Media3 keeps has one. Media3's own log is off.
 
 ## 10. Out of scope
-The clear page and the picture's rectangle in the screens (`AND-05a`), the track menus' look, picture-in-picture, the media session, downloads, secrets, R8 (nothing asks for it yet).
+The clear page and the picture's rectangle in the screens (`AND-05a`), the words of a sound that can't play and the track menus' look (`AND-05b`), picture-in-picture, the media session, downloads, secrets, R8 (nothing asks for it yet).
 
 ## 11. Open points
 - **UNVERIFIED on a device:** everything here. First of all: the time a new player for each zap costs on the TV (one player, `AND-00`: P50 442 ms, without the network), AC-3 through its speakers, 4K in 32 MB, and a page over the picture.

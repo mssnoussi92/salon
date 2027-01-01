@@ -9,6 +9,7 @@ import type {
   Clock,
   DeviceInfo,
   EngineError,
+  EngineTracks,
   EngineId,
   ExternalPlayerPort,
   InputSource,
@@ -143,6 +144,15 @@ export interface SeekInPlace {
 export interface SoundAlone extends EngineError {
   readonly kind: 'decode';
   readonly soundAlone: true;
+}
+
+/**
+ * What an engine's tracks say beside the lists when the stream has a sound and this device plays none of
+ * them (AND-04): the picture plays, in silence. Not part of the frozen `EngineTracks`, as
+ * {@link SoundAlone}; the `media3` engine alone says it. AND-05b puts it in words on the screen.
+ */
+export interface SoundLost extends EngineTracks {
+  readonly soundLost: true;
 }
 
 /**

@@ -17,6 +17,7 @@
 //   asks the old token for more, which a provider may refuse (BUG-SEEK-1). The app closes its
 //   connection and asks the provider's own address again, for a fresh token, and keeps its decoders.
 // - A sound or subtitles that this device can't play are not in the lists: nobody can choose silence.
+//   When no sound is left, the lists say so (`soundLost`), and the log has one line of it.
 //
 // The address of a stream is in one message, and nowhere else here (AGENTS.md rule 12).
 import {
@@ -33,14 +34,24 @@ import {
   type Track,
   type Unsubscribe,
 } from '@salon/core/ports';
+import { STALL_VOD_MS, type PlaybackTimings, type SoundLost } from '@salon/core/app';
 import { EngineListeners } from '@salon/platform-web/engine-parts';
 import type { NativeBridge } from '../bridge/index.ts';
 
 /** The longest a release waits for the app's `player.released`. */
 export const RELEASE_WAIT_MS = 5_000;
 
+/**
+ * For the controller over this engine. The web's 3 s after a seek are for a place that Chromium holds
+ * already; here a far one asks the provider again (the login's address, its redirect, then the film), so
+ * it has the patience of any other wait.
+ */
+export const MEDIA3_TIMINGS = {
+  seekStallMs: STALL_VOD_MS,
+} satisfies Partial<PlaybackTimings>;
+
 export interface Media3EngineDeps {
-  readonly bridge: Pick<NativeBridge, 'tell' | 'on'>;
+  readonly bridge: Pick<NativeBridge, 'tell' | 'on' | 'warn'>;
   /** For the release's limit only. */
   readonly clock: Pick<Clock, 'after'>;
 }
@@ -69,6 +80,12 @@ function playable(kind: Track['kind'], list: readonly NativeTrack[]): readonly T
   return list.flatMap(({ playable: plays, ...track }) =>
     plays === false ? [] : [{ ...track, kind }],
   );
+}
+
+/** As the app lists them, without those that can't play. */
+function tracksOf({ audio, text }: Heard<'player.tracks'>): EngineTracks | SoundLost {
+  const tracks = { audio: playable('audio', audio), text: playable('text', text) };
+  return audio.length > 0 && tracks.audio.length === 0 ? { ...tracks, soundLost: true } : tracks;
 }
 
 function errorOf({ kind, httpStatus, code, soundAlone }: Heard<'player.error'>): EngineError {
@@ -262,8 +279,15 @@ class Media3Engine implements PlayerEngine {
       stream.durationSec = durationSec;
       this.listeners.emit('timeupdate', sec);
     });
-    hear('player.tracks', (stream, { audio, text }) => {
-      stream.tracks = { audio: playable('audio', audio), text: playable('text', text) };
+    hear('player.tracks', (stream, message) => {
+      const before = stream.tracks;
+      stream.tracks = tracksOf(message);
+      if ('soundLost' in stream.tracks && !('soundLost' in before)) {
+        bridge.warn('no sound of this stream plays here', {
+          seq: stream.seq,
+          sounds: message.audio.length,
+        });
+      }
       this.listeners.emit('tracks', stream.tracks);
     });
     hear('player.error', (stream, message) => this.fail(stream, errorOf(message)));

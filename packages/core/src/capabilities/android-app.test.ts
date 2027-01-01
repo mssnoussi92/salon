@@ -78,7 +78,10 @@ describe('the Android app’s two families', () => {
   it('a file that Media3 has no reader for is ruled out, whatever is in it', () => {
     for (const ui of KINDS) {
       for (const container of ['wmv', 'rmvb']) {
-        expect(ruledOut(profileOf(ui), { mode: 'vod', container }, WEBVIEW)).toBe(true);
+        // Also with a sound of its own trouble: DTS alone rules no copy out.
+        for (const codecs of [{}, { audio: 'dts' }]) {
+          expect(ruledOut(profileOf(ui), { mode: 'vod', container, codecs }, WEBVIEW)).toBe(true);
+        }
       }
       expect(ruledOut(profileOf(ui), { mode: 'vod', container: 'avi' }, WEBVIEW)).toBe(false);
     }
