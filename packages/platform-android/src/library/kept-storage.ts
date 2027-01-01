@@ -7,11 +7,12 @@
 // anything, then the mark is written. A library with the mark is the page's own, whatever it holds, even
 // nothing: the copy never comes back over it.
 // WHEN IT IS WRITTEN: LIBRARY_COPY_QUIET_MS after the last change, so not in the middle of a film, whose
-// place is written every few seconds; soon after the app is hidden, if something changed; once after each
-// start. Never before the library has met the copy: a start that couldn't read it would write over it.
-// So a copy that can't be read is left alone until the person has added an account again.
+// place is written every few seconds, nor after each zap; soon after the app is hidden, if something
+// changed; once after each start.
+// A COPY THAT CAN'T BE READ IS NEVER WRITTEN OVER, whatever the person does meanwhile: it is asked for
+// twice, then again at each start, and until it has been read, or found to be none, nothing is saved.
 // "Reset app" deletes the library: the copy and the logins go with it.
-import { LIBRARY_STORES } from '@salon/core/app';
+import { LAST_CHANNEL_SETTING, LIBRARY_STORES } from '@salon/core/app';
 import type { Clock, Db, DbName, Logger, StorageFactory, Unsubscribe } from '@salon/core/ports';
 import { NativeRefused, type NativeBridge } from '../bridge/index.ts';
 import { createNativeSecretStore, moveLogins } from '../secrets/index.ts';
@@ -21,6 +22,8 @@ import { lateLog } from './late-log.ts';
 export const LIBRARY_COPY_QUIET_MS = 30_000;
 /** Hidden, the app has two seconds: enough for the place the player leaves to be written first. */
 const HIDDEN_QUIET_MS = 300;
+/** The app may refuse for a moment. The page waits for the answer before it reads anything. */
+const AGAIN_MS = 500;
 
 const LIBRARY: DbName = 'salon-library';
 const S = LIBRARY_STORES;
@@ -53,8 +56,12 @@ export interface KeptStorage extends StorageFactory {
   logTo(log: Logger): void;
 }
 
+/** The channel on screen, which each zap writes: no reason for a copy, but the next one has it. */
+const isZap = (store: string, value: unknown): boolean =>
+  store === S.settings && (value as { readonly key?: unknown }).key === LAST_CHANNEL_SETTING;
+
 /** `db`, and `changed` after each write to what the copy holds. */
-function heard(db: Db, changed: () => void, closed: () => void): Db {
+function heard(db: Db, changed: (zap?: boolean) => void, closed: () => void): Db {
   const note = (...stores: readonly string[]): void => {
     if (stores.some((store) => COPIED.has(store))) changed();
   };
@@ -63,7 +70,8 @@ function heard(db: Db, changed: () => void, closed: () => void): Db {
     query: (store, query) => db.query(store, query),
     async put(store, value) {
       await db.put(store, value);
-      note(store);
+      if (isZap(store, value)) changed(true);
+      else note(store);
     },
     async delete(store, key) {
       await db.delete(store, key);
@@ -104,10 +112,10 @@ export function createKeptStorage(deps: KeptStorageDeps): KeptStorage {
       });
     });
   };
-  const changed = (): void => {
+  const changed = (zap = false): void => {
     if (parts === null) return;
     changes = true;
-    wait();
+    if (!zap || hidden) wait();
   };
   const stop = (): void => {
     parts = null;
@@ -130,21 +138,29 @@ export function createKeptStorage(deps: KeptStorageDeps): KeptStorage {
     }
   }
 
+  async function load(): Promise<string | null> {
+    const ask = async () => (await bridge.ask({ type: 'library.load' })).copy;
+    try {
+      return await ask();
+    } catch {
+      await new Promise<void>((resolve) => void clock.after(AGAIN_MS, resolve));
+      return ask();
+    }
+  }
+
   /** The library has never met the copy: what the copy has goes into it, then the mark. */
   async function takeCopy(library: CopyParts): Promise<void> {
-    const { db } = library;
-    try {
-      const { copy } = await bridge.ask({ type: 'library.load' });
-      // An empty one is none: what "Reset app" leaves.
-      if (copy !== null && copy !== '') {
-        log.info('library copy: given back', { accounts: await restoreCopy(library, copy) });
-        return;
-      }
-    } catch (caught) {
-      // Another start may read it, so this one leaves it as it is. But once the person has added an
-      // account again the library has begun anew, and a copy nobody can read mustn't stop every later one.
-      if ((await db.query(S.accounts, { limit: 1 })).length === 0) throw caught;
-      log.warn('library copy: given up', { code: codeOf(caught) });
+    const { db, secrets } = library;
+    const copy = await load();
+    // An empty one is none: what "Reset app" leaves.
+    if (copy !== null && copy !== '') {
+      log.info('library copy: given back', { accounts: await restoreCopy(library, copy) });
+      return;
+    }
+    // No copy and no account: a login still there is nobody's, as after a "Reset app" that was stopped
+    // between the library and the logins.
+    if ((await db.query(S.accounts, { limit: 1 })).length === 0) {
+      await secrets.clear().catch(() => log.warn('logins: not cleared'));
     }
     await db.put(S.meta, MET);
   }

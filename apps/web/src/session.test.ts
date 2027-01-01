@@ -754,6 +754,17 @@ describe('replace in place (US-08, over CORE-11a)', () => {
     started.accounts?.dispose();
   });
 
+  it('the add form: an account whose login is lost is the one replaced, when it is alone on that server (AND-03b)', async () => {
+    const { on, started, session, first } = await twoAccounts();
+    await started.stored?.db.delete('secrets', first);
+    const again = replaceOf(await session.check(FIELDS, signal()));
+    expect(again).toMatchObject({ id: first, nickname: 'Trial Monday', from: null });
+    expect(await again.replace()).toEqual({ kind: 'saved' });
+    expect(session.active.get()?.id).toBe(first);
+    expect(libraryRows(on.memory)['accounts']).toHaveLength(2);
+    started.accounts?.dispose();
+  });
+
   it('the add form: the same server and user name the saved account, so the card offers its Replace; another user doesn’t', async () => {
     const { on, started, session, first, second } = await twoAccounts();
     const again = replaceOf(await session.check(FIELDS, signal()));

@@ -18,6 +18,8 @@ export const accountsFr = {
   'accounts.empty.secondary': 'Ajoutez-en un pour commencer à regarder.',
 
   'accounts.status.refused': 'Accès refusé',
+  'accounts.status.lost': 'Identifiants perdus',
+  'accounts.lost.todo': 'Remplacez ses identifiants pour l’utiliser à nouveau',
   'accounts.wall.never': (state: string) => `${state}, sans expiration`,
   'accounts.wall.at': (state: string, date: string, time: string) =>
     `${state}, expire le ${date} à ${time}`,

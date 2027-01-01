@@ -47,6 +47,10 @@ class KeptTest : InTheApp() {
     private fun set(account: String, password: String) =
         ask("type: 'secrets.set', account: '$account', secrets: { username: 'SALONUSER', password: '$password' }")
     private fun get(account: String) = ask("type: 'secrets.get', account: '$account'")
+    private fun aliases() = store.aliases().toList().filter { it.startsWith("login.") }
+
+    /** The name of an account's key, as its file has it. */
+    private fun aliasOf(account: String) = "login." + String(File(folder, account).readBytes(), 1, 36)
     private fun loginWith(password: String) = "secrets.value {\"username\":\"SALONUSER\",\"password\":\"$password\"}"
 
     @Test
@@ -54,21 +58,26 @@ class KeptTest : InTheApp() {
         assertEquals("secrets.value null", get(one))
         assertEquals("ok", set(one, "SALONPASS"))
         assertEquals(loginWith("SALONPASS"), get(one))
-        val key = requireNotNull(store.getKey(AndroidKeyRing.alias(one), null))
+        val key = requireNotNull(store.getKey(aliasOf(one), null))
         assertNull(key.encoded)
         assertEquals(listOf(one), folder.list().orEmpty().toList())
         assertFalse(String(File(folder, one).readBytes(), Charsets.ISO_8859_1).contains("SALON"))
 
+        // Written again: a new key, and the one before it is gone.
+        val first = aliasOf(one)
+        assertEquals("ok", set(one, "SALONPASS"))
+        assertEquals(listOf(aliasOf(one)), aliases())
+        assertFalse(first == aliasOf(one))
         assertEquals("ok", ask("type: 'secrets.delete', account: '$one'"))
         assertEquals("secrets.value null", get(one))
-        assertFalse(store.containsAlias(AndroidKeyRing.alias(one)))
+        assertEquals(emptyList<String>(), aliases())
     }
 
     @Test
     fun aKeyThatIsGoneLosesItsOwnLoginOnly() {
         set(one, "SALONPASS1")
         set(two, "SALONPASS2")
-        store.deleteEntry(AndroidKeyRing.alias(one))
+        store.deleteEntry(aliasOf(one))
         assertEquals("error \"failed\"", get(one))
         assertEquals(loginWith("SALONPASS2"), get(two))
         // Typed again.
@@ -86,7 +95,7 @@ class KeptTest : InTheApp() {
         assertEquals(loginWith("SALONPASS1"), get(one))
         assertEquals("ok", ask("type: 'secrets.clear'"))
         assertEquals("secrets.value null", get(two))
-        assertEquals(emptyList<String>(), store.aliases().toList().filter { it.startsWith("login.") })
+        assertEquals(emptyList<String>(), aliases())
     }
 
     @Test
@@ -103,7 +112,7 @@ class KeptTest : InTheApp() {
         shell("logcat -c")
         set(one, "SALONPASS")
         get(one)
-        store.deleteEntry(AndroidKeyRing.alias(one))
+        store.deleteEntry(aliasOf(one))
         get(one)
         set(one, "SALONPASS")
         ask("type: 'secrets.delete', account: '$one'")

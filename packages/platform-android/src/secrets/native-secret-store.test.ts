@@ -68,6 +68,7 @@ describe('logins that an older build left in plain storage', () => {
     const app = createFakeSalonNative();
     const on = device(app);
     const before = await on.olderBuild();
+    await before.put('accounts', accountOf(ONE, 0));
     await plainly(before).set(ONE, LOGIN);
     await plainly(before).set(TWO, { username: 'USER2', password: '' });
     const { secrets, log } = await on.start();
@@ -88,7 +89,9 @@ describe('logins that an older build left in plain storage', () => {
   it('stay, and are used from there, until the app has taken them', async () => {
     const app = createFakeSalonNative();
     const on = device(app);
-    await plainly(await on.olderBuild()).set(ONE, LOGIN);
+    const before = await on.olderBuild();
+    await before.put('accounts', accountOf(ONE, 0));
+    await plainly(before).set(ONE, LOGIN);
     on.refused.add('secrets.set');
     const { secrets } = await on.start();
     expect(on.rows('secrets')).toHaveLength(1);

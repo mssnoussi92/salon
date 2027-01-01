@@ -26,6 +26,8 @@ function made<T>(value: T | null): T {
 
 export const ONE: AccountId = made(parseAccountId('00112233445566778899aabbccddeeff'));
 export const TWO: AccountId = made(parseAccountId('ffeeddccbbaa99887766554433221100'));
+/** One that is typed again: a new id. */
+export const NEW: AccountId = made(parseAccountId('0123456789abcdef0123456789abcdef'));
 export const LOGIN = { username: 'USER', password: 'PASS' } as const;
 export const SERVER = made(parseSourceKey('xtream:http://provider.example:8080'));
 export const LIBRARY = libraryKeyOf(SERVER);
@@ -109,7 +111,13 @@ export function device(app: FakeApp): TestDevice {
       const { clock, log } = joined;
       const bridge = refusing(joined);
       const storage = createKeptStorage({ storage: on.memory, bridge, clock, buildId: 'test' });
-      const db = await openLibraryDb({ storage, clock, log });
+      const opening = openLibraryDb({ storage, clock, log });
+      if (refused.has('library.load')) {
+        // The page waits a moment before it asks again.
+        await settle();
+        await clock.advance(1000);
+      }
+      const db = await opening;
       storage.logTo(log);
       const repo = createLibraryRepository({ db, clock, log });
       return {

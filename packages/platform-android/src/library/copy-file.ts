@@ -10,9 +10,15 @@ import {
   createBackupService,
   createLibraryRepository,
   createRedactor,
+  identityOf,
   type BackupService,
 } from '@salon/core/app';
-import { splitSourceKey, type AccountId, type SourceSecrets } from '@salon/core/domain';
+import {
+  splitSourceKey,
+  type AccountId,
+  type SourceKey,
+  type SourceSecrets,
+} from '@salon/core/domain';
 import type { Clock, Db, Logger, SecretStore } from '@salon/core/ports';
 
 const S = LIBRARY_STORES;
@@ -109,12 +115,49 @@ export async function makeCopy(parts: CopyParts): Promise<string> {
   return allRead ? whole : withoutPictures(whole);
 }
 
+/** The same server and user name is the same account (CORE-17); null when nobody can tell. */
+const whose = (account: Row, login: SourceSecrets | undefined): string | null =>
+  identityOf(account.sourceKey as SourceKey, login?.username);
+
+/**
+ * The accounts of the copy that aren't here. Each keeps its id, by which its login is found. Not one that
+ * the person removed since (its login is gone), nor one that was typed again meanwhile, whose older login
+ * nobody needs any more: `again`. One whose login can't be read comes back, to be typed again.
+ */
+async function accountsToBring(
+  { db, secrets }: CopyParts,
+  kept: readonly Row[],
+): Promise<{ readonly back: readonly Row[]; readonly again: readonly AccountId[] }> {
+  const here = await rowsOf(db, S.accounts);
+  const known = new Set<string | null>();
+  for (const account of here) {
+    const login = await secrets.get(account.id as AccountId).catch(() => undefined);
+    known.add(account.id as string).add(whose(account, login));
+  }
+  known.delete(null);
+  const back: Row[] = [];
+  const again: AccountId[] = [];
+  for (const account of kept) {
+    const id = account.id as AccountId;
+    if (known.has(id)) continue;
+    const login = await secrets.get(id).catch(() => 'unreadable' as const);
+    if (login === undefined) continue;
+    if (login !== 'unreadable' && known.has(whose(account, login))) again.push(id);
+    else back.push(account);
+  }
+  if (here.length === 0) return { back, again };
+  // After those that are here, and the one in use stays the one in use.
+  const last = Math.max(...here.map(({ order }) => Number(order)));
+  return {
+    back: back.map((account, i) => ({ ...account, order: last + 1 + i, isActive: false })),
+    again,
+  };
+}
+
 /**
  * The copy put into a library that hasn't met it, and the mark that it now has. It is merged as an import
- * is: a gap is filled, the newer of two records wins, nothing is removed. The accounts come back only to a
- * library without any, each with its id, and not one that the person removed since (its login is gone; one
- * that can't be read comes back, for the person to type it again). Returns how many.
- * Rejects when it can't be read or written: then the mark isn't there, and the next start tries again.
+ * is: a gap is filled, the newer of two records wins, nothing is removed. Returns how many accounts came
+ * back. Rejects when it can't be read or written: then the mark isn't there, and the next start tries again.
  */
 export async function restoreCopy(parts: CopyParts, text: string): Promise<number> {
   const { db, secrets } = parts;
@@ -127,16 +170,12 @@ export async function restoreCopy(parts: CopyParts, text: string): Promise<numbe
   });
   if (outcome.kind !== 'imported') throw new Error(`the copy was ${outcome.kind}`);
 
-  const back: Row[] = [];
-  if ((await rowsOf(db, S.accounts)).length === 0) {
-    for (const account of Array.isArray(kept) ? kept.filter(isRow) : []) {
-      const login = await secrets.get(account.id as AccountId).catch(() => 'unreadable');
-      if (login !== undefined) back.push(account);
-    }
-  }
+  const accounts = Array.isArray(kept) ? kept.filter(isRow) : [];
+  const { back, again } = await accountsToBring(parts, accounts);
   await db.tx([S.accounts, S.meta], 'readwrite', async (t) => {
     for (const account of back) await t.put(S.accounts, account);
     await t.put(S.meta, MET);
   });
+  for (const id of again) await secrets.delete(id).catch(() => undefined);
   return back.length;
 }

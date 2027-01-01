@@ -141,7 +141,7 @@ describe('what the login says when no saved account opened', () => {
     again.accounts?.dispose();
   });
 
-  it('one account’s secrets gone, or not readable: not-opened, and adding it again keeps the others', async () => {
+  it('one account’s secrets gone: another opens; none readable: not-opened, and the others are kept', async () => {
     const on = device();
     await signedIn(on);
     const second = await startOn(on);
@@ -152,11 +152,19 @@ describe('what the login says when no saved account opened', () => {
     second.accounts?.dispose();
 
     const again = await startOn(on);
-    expect(active(again)).toBeNull();
-    expect(again.accounts?.problem).toBe('not-opened');
+    expect(active(again)?.id).not.toBe(inUse);
+    expect(active(again)).not.toBeNull();
+    expect(again.accounts?.problem).toBeNull();
     const session = savedSession(again, on.clock);
-    expect(await signIn(session, other)).toEqual({ kind: 'signed-in' });
-    expect(libraryRows(on.memory)['accounts']).toHaveLength(3);
+    expect(session.saved.list.get().find(({ id }) => id === inUse)?.checkError?.code).toBe(
+      'STORAGE_LOST',
+    );
+    // Typed again, it is the same account.
+    const checked = await session.check(other, signal());
+    if (checked.kind !== 'checked') throw new Error(checked.kind);
+    expect(await checked.replace?.replace()).toEqual({ kind: 'saved' });
+    expect(active(again)?.id).toBe(inUse);
+    expect(libraryRows(on.memory)['accounts']).toHaveLength(2);
     expect(libraryRows(on.memory)['secrets']).toHaveLength(2);
 
     // The Android app's store: each login has a key of its own, and refuses to say when it is lost.

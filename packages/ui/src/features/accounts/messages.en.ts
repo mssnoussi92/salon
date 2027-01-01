@@ -24,6 +24,9 @@ export const accountsEn = {
 
   /** The status chip after a check the provider refused (05 §4.14.2 "Login refused"). */
   'accounts.status.refused': 'Login refused',
+  /** This device no longer has the account's login, or can't read it (AND-03b); then what to do. */
+  'accounts.status.lost': 'Login lost',
+  'accounts.lost.todo': 'Replace its details to use it again',
   /** The wall over an account in hand (UI-19a): its state, then when it ends. */
   'accounts.wall.never': (state: string) => `${state}, no expiry`,
   'accounts.wall.at': (state: string, date: string, time: string) =>

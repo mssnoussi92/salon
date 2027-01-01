@@ -292,9 +292,11 @@ export function createReceiver(deps: HandoffServiceDeps): HandoffReceiver {
 
   /** Which rows update an account saved here (ADR-0012 §9). */
   async function match(list: readonly Entry[]): Promise<void> {
-    const saved = await savedOn(new Set(list.map((entry) => entry.server)), deps);
-    for (const entry of list) {
-      const identity = identityOf(entry.server, entry.draft.secrets.username);
+    const identities = list.map(({ server, draft }) => identityOf(server, draft.secrets.username));
+    const wanted = list.map(({ server }, i) => ({ server, identity: identities[i] ?? null }));
+    const saved = await savedOn(wanted, deps);
+    for (const [i, entry] of list.entries()) {
+      const identity = identities[i] ?? null;
       const updates = identity === null ? undefined : saved.get(identity);
       if (updates !== undefined) entry.row = { ...entry.row, updates };
     }

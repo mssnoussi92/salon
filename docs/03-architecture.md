@@ -1935,7 +1935,7 @@ CREATE TABLE vault (account_id TEXT PRIMARY KEY, nonce BLOB NOT NULL, ciphertext
 |---|---|---|---|
 | Web (v0.1): LG browser, desktop browsers | `salon-library/secrets`, for the app's origin | The browser's origin isolation plus the device's lock. **No in-page encryption**: the key would sit next to the data (PRD S2). | Masked everywhere; "Remove all accounts from this device" |
 | iPhone Home Screen app | Same, in the Home Screen app's own storage | Plus iOS data protection and the passcode | Separate from Safari. Eviction checked at G0-3. |
-| Android app (ADR-0021) | The app's private files, each login under a Keystore key of its own, through the bridge (`secrets.*`, `AND-03b`). IndexedDB holds only the `accountId`. | OS keystore | Never in a backup (ADR-0021 §10). A login whose key is lost is refused, not missing: that account alone is typed again |
+| Android app (ADR-0021) | The app's private files, each login under a Keystore key of its own, through the bridge (`secrets.*`, `AND-03b`). IndexedDB holds only the `accountId`. | OS keystore | Never in a backup (ADR-0021 §10). A login whose key is lost is refused, not missing: that account alone is typed again (§6.5) |
 | LG packaged app (Later, or v0.1 per D-9) | IndexedDB under the app's `file://` origin | App sandbox. No keystore API known (UNVERIFIED). | The PIN (`PAR-03`) is recommended |
 | Data worker | Memory only, for the active session | Wiped by `closeSession` and when the page unloads | |
 | Companion (v0.2) | Process memory only: ≤ 10 min for a handoff, the build's duration for an index | Never on disk or in logs; core dumps off (`LimitCORE=0`); no swap of secrets (UNVERIFIED for Node; accepted) | US-05 AC6 is checked by QA. The staging instance only ever sees the QA account. |
@@ -2065,7 +2065,8 @@ The thresholds and the order of the last two branches are **data** (one profile 
 ### 6.5 Storage eviction and quota
 - At start-up the app compares `salon.boot.installId` (localStorage) with `meta.installId` (IndexedDB). If either is missing while the other exists, or the library is empty although `salon.boot` says accounts existed, the app shows the first-launch screen, plus "Import a backup" from v0.2, when export/import exists (PRD §5.5).
 - `QuotaExceededError` on a cache write: evict 25 % of the least recently used categories, retry once, then carry on with that data in memory only. On a library write: evict the cache first, then retry. **The library is never evicted** (US-55 AC5).
-- **The Android app** keeps a copy of `salon-library` in its own files (`AND-03b`): the export file without a login, every setting, and the accounts' records. Only a library that has never met that copy takes it in (a new one, or one begun again after a loss), before anything reads it; `meta.appCopy` is the mark that it has.
+- **The Android app** keeps a copy of `salon-library` in its own files (`AND-03b`): the export file without a login, every setting, and the accounts' records. Only a library that has never met that copy takes it in (a new one, or one begun again after a loss), before anything reads it; `meta.appCopy` is the mark that it has. A copy that can't be read is never written over.
+- **One account's login is gone, or can't be read:** the start opens the next account that has its own, and the lost one says so in Accounts, where Replace repairs it. Only when no account has its login does the start open none.
 
 ### 6.6 Client observability
 - **Logger:** levels; an in-memory ring of 500 entries; the last 200 persisted in `salon-diag`. The worker forwards its entries to the main thread. Every entry goes through the **redactor**:

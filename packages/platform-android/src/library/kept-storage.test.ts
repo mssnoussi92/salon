@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { createFakeSalonNative } from '@salon/test-fixtures/salon-native';
 import { itemKeyOf } from '@salon/core/domain';
 import type { StorageFactory } from '@salon/core/ports';
@@ -6,6 +6,7 @@ import { createMemoryStorage } from '../../../core/src/data/memory-storage.test-
 import {
   LIBRARY,
   LOGIN,
+  NEW,
   ONE,
   TWO,
   accountOf,
@@ -150,22 +151,62 @@ describe('a copy that can’t be read', () => {
     expect(copyIn(app)['favourites']).toHaveLength(2);
   });
 
-  it('is given up once the person has added an account again', async () => {
+  it('is asked for again a moment later', async () => {
+    const on = device(createFakeSalonNative());
+    await used(on);
+    on.memory = createMemoryStorage();
+    on.refused.add('library.load');
+    on.asked.length = 0;
+    const starting = on.start();
+    await vi.waitUntil(() => on.asked.includes('library.load'), { interval: 1 });
+    on.refused.clear();
+    const again = await starting;
+    expect(await again.favourites()).toEqual(['Example 1']);
+  });
+
+  it('isn’t written over once an account was typed again either: the others come back', async () => {
+    const app = createFakeSalonNative();
+    const on = device(app);
+    await used(on);
+    const copy = app.library;
+    on.memory = createMemoryStorage();
+    on.refused.add('library.load');
+    const held = await on.start();
+    // The one in use before, typed on Welcome: a new id, the same server and user name.
+    await held.db.put('accounts', accountOf(NEW, 0, { nickname: 'Typed again' }));
+    await held.secrets.set(NEW, LOGIN);
+    await held.quiet(QUIET);
+    const still = await on.start();
+    await still.quiet(QUIET);
+    expect(app.library).toBe(copy);
+
+    on.refused.clear();
+    const again = await on.start();
+    expect(on.rows('accounts')).toMatchObject([
+      { id: NEW, nickname: 'Typed again', order: 0, isActive: true },
+      { id: TWO, nickname: 'Account 1', order: 1, isActive: false },
+    ]);
+    expect(await again.secrets.get(TWO)).toMatchObject({ username: 'USER2' });
+    // The older login of the one typed again is nobody's now.
+    expect([...app.secrets.keys()].sort()).toEqual([NEW, TWO].sort());
+    await again.quiet(QUIET);
+    expect(copyIn(app)['appAccounts']).toHaveLength(2);
+  });
+
+  it('isn’t written over when what is in it is unknown to this build', async () => {
     const app = createFakeSalonNative();
     const on = device(app);
     for (const text of ['{"format":"salon-export","schemaVersion":1,"cut', '{"format":"other"}']) {
       on.memory = createMemoryStorage();
       const { bridge } = await greeted(app);
       await bridge.ask({ type: 'library.save', copy: text });
-      const first = await on.start();
-      expect(on.rows('meta')).not.toContainEqual({ key: 'appCopy', value: 1 });
-      await first.db.put('accounts', accountOf(ONE, 0));
-      await first.quiet(QUIET);
-      expect(app.library).toBe(text);
-      const next = await on.start();
-      expect(next.log.text()).toContain('library copy: given up');
-      await next.quiet(QUIET);
-      expect(copyIn(app)['appAccounts']).toHaveLength(1);
+      for (let turn = 0; turn < 2; turn += 1) {
+        const start = await on.start();
+        expect(start.log.text()).toContain('library copy: not read');
+        await start.db.put('accounts', accountOf(ONE, 0));
+        await start.quiet(QUIET);
+        expect(app.library).toBe(text);
+      }
     }
   });
 
@@ -251,6 +292,33 @@ describe('when the copy is written', () => {
     expect(saves(on)).toBe(1);
   });
 
+  it('not for a zap alone: the channel goes with the next change, or when the app is hidden', async () => {
+    const app = createFakeSalonNative();
+    const on = device(app);
+    const start = await on.start();
+    await start.quiet(QUIET);
+    const zap = (title: string) =>
+      start.db.put('settings', { key: 'live.lastChannel', value: { title }, updatedAt: 1 });
+    await zap('One');
+    await start.quiet(QUIET);
+    expect(saves(on)).toBe(1);
+    await start.star('1');
+    await zap('Two');
+    await start.quiet(QUIET);
+    expect(saves(on)).toBe(2);
+    expect(copyIn(app)['settings']).toMatchObject({
+      'live.lastChannel': { value: { title: 'Two' } },
+    });
+    await zap('Three');
+    app.home();
+    await settle();
+    await start.quiet(300);
+    expect(copyIn(app)['settings']).toMatchObject({
+      'live.lastChannel': { value: { title: 'Three' } },
+    });
+    app.dispose();
+  });
+
   it('soon after the app is hidden, when something has changed', async () => {
     const app = createFakeSalonNative();
     const on = device(app);
@@ -321,6 +389,18 @@ describe('Reset app', () => {
     await expect(start.storage.deleteDatabase('salon-library')).rejects.toThrow('failed');
     expect(on.rows('accounts')).toHaveLength(2);
     expect(app.secrets.size).toBe(2);
+  });
+
+  it('stopped before the logins were cleared, the next start clears them', async () => {
+    const app = createFakeSalonNative();
+    const on = device(app);
+    const start = await used(on);
+    on.refused.add('secrets.clear');
+    await expect(start.storage.deleteDatabase('salon-library')).rejects.toThrow('failed');
+    expect(app.secrets.size).toBe(2);
+    on.refused.clear();
+    await on.start();
+    expect(app.secrets.size).toBe(0);
   });
 
   it('the other databases are the web’s own', async () => {

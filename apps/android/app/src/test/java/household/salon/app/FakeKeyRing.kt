@@ -20,8 +20,10 @@ internal class FakeKeyRing : KeyRing {
     }
 
     override fun find(name: String) = asked { keys[name] }
-    override fun make(name: String): SecretKey = asked {
-        KeyGenerator.getInstance("AES").apply { init(256) }.generateKey().also { keys[name] = it }
+    /** As Android 8 to 11: the key that had this name goes first, even when no new one comes. */
+    override fun make(name: String): SecretKey {
+        keys.remove(name)
+        return asked { KeyGenerator.getInstance("AES").apply { init(256) }.generateKey().also { keys[name] = it } }
     }
     override fun drop(name: String): Unit = asked { keys.remove(name) }
     override fun dropAll() = asked { keys.clear() }

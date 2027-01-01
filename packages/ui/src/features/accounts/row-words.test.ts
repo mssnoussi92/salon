@@ -29,6 +29,18 @@ describe('rowWords', () => {
     expect(rowWords(refused, null, t).note).toBeUndefined();
   });
 
+  it('a lost login (AND-03b): the chip says so, the note what to do', async () => {
+    const lost = account(1, { checkError: appError('STORAGE_LOST', 'check-account') });
+    expect(rowWords(lost, null, await english())).toMatchObject({
+      status: { kind: 'danger', icon: 'alert', text: 'Login lost' },
+      note: 'Replace its details to use it again',
+    });
+    expect(rowWords(lost, null, await french())).toMatchObject({
+      status: { text: 'Identifiants perdus' },
+      note: 'Remplacez ses identifiants pour l’utiliser à nouveau',
+    });
+  });
+
   it('the expiry for each band: No expiry, the countdown’s chip within 7 days, the date later and once past, nothing unknown', async () => {
     const t = await english();
     const at = (

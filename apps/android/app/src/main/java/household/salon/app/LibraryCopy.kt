@@ -1,6 +1,7 @@
 package household.salon.app
 
 import java.io.ByteArrayOutputStream
+import java.io.EOFException
 import java.io.File
 import java.io.IOException
 import java.io.InputStream
@@ -8,6 +9,7 @@ import java.nio.file.Files
 import java.nio.file.StandardCopyOption.ATOMIC_MOVE
 import java.util.zip.GZIPInputStream
 import java.util.zip.GZIPOutputStream
+import java.util.zip.ZipException
 import org.json.JSONObject
 
 /** All of it or nothing: what was there stays until the new bytes are on the disk. */
@@ -47,11 +49,24 @@ internal class LibraryCopy(private val folder: File) {
         writeWhole(last, bytes)
     }
 
-    /** Null: none was ever kept, or it was emptied. Throws when there is one and none can be read. */
+    /**
+     * Null: there is nothing to give back. None was ever kept, it was emptied, or both are damaged, and will
+     * be for ever. Throws when Android can't read one now: the page then leaves it as it is, and asks again.
+     */
     fun load(): String? {
-        val kept = listOf(last, before).filter { it.exists() }
-        val whole = kept.firstOrNull(::isWhole) ?: return if (kept.isEmpty()) null else throw IOException()
-        return unpack(whole) { String(it.readBytes()) }
+        var unread: IOException? = null
+        for (file in listOf(last, before).filter { it.exists() }) {
+            try {
+                return unpack(file) { String(it.readBytes()) }
+            } catch (_: ZipException) {
+                continue
+            } catch (_: EOFException) {
+                continue
+            } catch (caught: IOException) {
+                unread = caught
+            }
+        }
+        return unread?.let { throw it }
     }
 
     private fun isWhole(file: File): Boolean = try {

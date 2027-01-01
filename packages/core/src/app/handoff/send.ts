@@ -120,7 +120,7 @@ export function createSender(deps: HandoffServiceDeps): Pick<HandoffService, 'se
   ): Promise<AppError | null> {
     const server = serverOf(draft, deps.sources);
     const identity = server === null ? null : identityOf(server, draft.secrets.username);
-    const saved = server === null ? undefined : await savedOn(new Set([server]), deps);
+    const saved = server === null ? undefined : await savedOn([{ server, identity }], deps);
     const into = identity === null ? undefined : saved?.get(identity);
     const { kept } = await accounts.keepAll([
       { draft, status, nickname, ...(into === undefined ? {} : { into }) },

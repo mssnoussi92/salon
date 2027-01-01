@@ -470,6 +470,35 @@ describe('an account already on this TV (US-05 AC3; ADR-0012 §9)', () => {
     receiver.dispose();
   });
 
+  it('one whose login is lost is repaired, not doubled, when nobody else can be meant (AND-03b)', async () => {
+    const h = await setupHandoff();
+    const a = await h.save('Trial Monday', 'USER1');
+    const b = await h.save('Backup', 'USER2');
+    const updates = async (...sent: Parameters<typeof received>[1][]) => {
+      const receiver = await received(h, ...sent);
+      const rows = listOf(receiver).accounts.map((row) => row.updates);
+      receiver.dispose();
+      return rows;
+    };
+    await h.t.secretStore.delete(a);
+    // Beside one that is known, and one of another server.
+    expect(
+      await updates(sentAccount('USER2'), sentAccount('USER1'), sentAccount('USER1', OTHER_SERVER)),
+    ).toEqual([b, a, null]);
+    // Two that could be it, or two that are lost: nobody can tell.
+    expect(await updates(sentAccount('USER1'), sentAccount('USER3'))).toEqual([null, null]);
+    const login = await h.t.secretStore.get(b);
+    await h.t.secretStore.delete(b);
+    expect(await updates(sentAccount('USER1'))).toEqual([null]);
+    await h.t.secretStore.set(b, login ?? {});
+
+    const receiver = await received(h, sentAccount('USER1'));
+    expect(await receiver.keep()).toMatchObject({ saved: 0, updated: 1, failed: 0 });
+    expect(h.t.session.accounts.get()).toHaveLength(2);
+    expect(await h.t.secretStore.get(a)).toEqual({ username: 'USER1', password: 'NEW-USER1' });
+    receiver.dispose();
+  });
+
   it.each([
     ['no-answer', NO_ANSWER],
     ['refused', REFUSED],

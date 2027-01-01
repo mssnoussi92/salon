@@ -2,6 +2,7 @@
 // logins in the Keystore alone, and the library given back to a WebView that lost its storage. Against the
 // fake app, like start.test.ts; the parts have their own tests (platform-android/src/{secrets,library}).
 import { createLibrarySecretStore, openLibraryDb } from '@salon/core/app';
+import type { SalonNativePort } from '@salon/core/ports';
 import { createFakeSalonNative, type FakeSalonNative } from '@salon/test-fixtures/salon-native';
 import { createWebClock } from '@salon/platform-web';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
@@ -48,7 +49,10 @@ async function stop(): Promise<void> {
 }
 
 /** The app's page over `storage`, the WebView's IndexedDB. */
-async function start(storage: MemoryStorage): Promise<App> {
+async function start(
+  storage: MemoryStorage,
+  between: (app: SalonNativePort) => SalonNativePort = (same) => same,
+): Promise<App> {
   await stop();
   const root = document.createElement('div');
   root.id = 'app';
@@ -71,7 +75,7 @@ async function start(storage: MemoryStorage): Promise<App> {
       screen: { width: 1920, height: 1080 },
       crypto,
     },
-    port: native.connect(),
+    port: between(native.connect()),
     buildId: 'test',
     storage,
     worker: () => ({
@@ -91,8 +95,8 @@ async function start(storage: MemoryStorage): Promise<App> {
   return app;
 }
 
-async function addAccount({ session }: App): Promise<void> {
-  const checked = await session.check(FIELDS, new AbortController().signal);
+async function addAccount({ session }: App, username: string = FIELDS.username): Promise<void> {
+  const checked = await session.check({ ...FIELDS, username }, new AbortController().signal);
   if (checked.kind !== 'checked') throw new Error(checked.kind);
   await checked.account.save('Example');
 }
@@ -148,7 +152,41 @@ it('moves the login that an older build left in the database', async () => {
   expect(inDatabase(storage, 'secrets')).toEqual([]);
 });
 
-it('a login that Android lost: the account stays, and Salon says so without a loop', async () => {
+it('one login that Android lost closes that account alone; typed again, it is repaired', async () => {
+  const storage = createMemoryStorage();
+  const first = await start(storage);
+  await addAccount(first);
+  const good = first.session.active.get()?.id;
+  await addAccount(first, 'USER2');
+  const inUse = first.session.active.get()?.id;
+  const between = (port: SalonNativePort): SalonNativePort => {
+    const page: SalonNativePort = {
+      onmessage: null,
+      postMessage: (text) => port.postMessage(text),
+    };
+    // As the app answers for a file whose key is gone.
+    port.onmessage = ({ data }) =>
+      page.onmessage?.({
+        data: data.replace(
+          /^(.*)"type":"secrets\.value"(.*)"secrets":\{"username":"USER2"[^}]*\}/,
+          '$1"type":"error"$2"code":"failed"',
+        ),
+      });
+    return page;
+  };
+  const { session } = await start(storage, between);
+  expect(session.active.get()?.id).toBe(good);
+  expect(session.problem.get()).toBeNull();
+  const checked = await session.check(
+    { ...FIELDS, username: 'USER2' },
+    new AbortController().signal,
+  );
+  if (checked.kind !== 'checked') throw new Error(checked.kind);
+  expect(checked.replace?.id).toBe(inUse);
+  expect(inDatabase(storage, 'accounts')).toHaveLength(2);
+});
+
+it('the only login that Android lost: the account stays, and Salon says so without a loop', async () => {
   const storage = createMemoryStorage();
   await addAccount(await start(storage));
   native.dispose();

@@ -33,6 +33,7 @@ class KeptRulesTest {
 
     private fun Logins.words(account: String) = read(account)?.run { "${opt("username")} ${opt("password")}" }
     private fun bytesOf(account: String) = File(folder, account).readBytes()
+    private fun keyOf(account: String) = String(bytesOf(account), 1, 36)
 
     @Test
     fun `a login comes back whole, and only the fields the contract has`() {
@@ -43,7 +44,7 @@ class KeptRulesTest {
         val again = Logins(folder, ring)
         assertEquals("""{"username":"USER","password":"PASS","token":"é\n\""}""", again.read(one).toString())
         assertEquals("""{"mac":"MAC"}""", again.read(two).toString())
-        assertEquals(setOf(one, two), ring.keys.keys)
+        assertEquals(setOf(keyOf(one), keyOf(two)), ring.keys.keys)
     }
 
     @Test
@@ -56,19 +57,24 @@ class KeptRulesTest {
             val text = String(bytes, Charsets.ISO_8859_1)
             assertFalse(text.contains("USER") || text.contains("PASS") || text.contains("username"))
         }
-        assertEquals(listOf<Byte>(1, 12), first.take(2))
-        assertFalse(first.slice(2 until 14) == second.slice(2 until 14))
+        assertEquals(listOf<Byte>(1, 12), listOf(first[0], first[37]))
+        assertFalse(first.slice(38 until 50) == second.slice(38 until 50))
         assertEquals(listOf(one), folder.list().orEmpty().toList())
+        // Each has a key of its own, whose name doesn't say the account, and the first is gone.
+        assertFalse(String(first, 1, 36) == keyOf(one))
+        assertEquals(setOf(keyOf(one)), ring.keys.keys)
+        assertFalse(keyOf(one).contains(one))
     }
 
     @Test
     fun `a login moved to another account's place doesn't open there`() {
         logins.write(one, login)
         logins.write(two, login)
-        // Even with the same key: the account is part of what is signed.
-        ring.keys[two] = ring.keys.getValue(one)
+        // Its key comes with it: the account is part of what is signed.
         File(folder, one).copyTo(File(folder, two), overwrite = true)
         assertThrows(Exception::class.java) { logins.read(two) }
+        // Typed again there, it leaves the other its key.
+        logins.write(two, login)
         assertEquals("USER PASS", logins.words(one))
     }
 
@@ -76,10 +82,10 @@ class KeptRulesTest {
     fun `a key that is gone is that account's matter, and typing the login again repairs it`() {
         logins.write(one, login)
         logins.write(two, login)
-        ring.keys.remove(one)
+        ring.keys.remove(keyOf(one))
         repeat(2) { assertThrows(Exception::class.java) { logins.read(one) } }
         // Reading makes no key and removes nothing.
-        assertEquals(setOf(two), ring.keys.keys)
+        assertEquals(setOf(keyOf(two)), ring.keys.keys)
         assertTrue(File(folder, one).exists())
         assertEquals("USER PASS", logins.words(two))
         logins.write(one, login + ("password" to "PASS2"))
@@ -91,8 +97,8 @@ class KeptRulesTest {
     fun `a damaged file fails, whatever is damaged in it`() {
         logins.write(one, login)
         val whole = bytesOf(one)
-        val damaged = listOf(whole.copyOf(0), whole.copyOf(1), whole.copyOf(9), whole.copyOf(20)) +
-            listOf(0, 1, 2, whole.size / 2, whole.size - 1).map { at ->
+        val damaged = listOf(whole.copyOf(0), whole.copyOf(1), whole.copyOf(20), whole.copyOf(37), whole.copyOf(45)) +
+            listOf(0, 1, 37, 38, 51, whole.size - 1).map { at ->
                 whole.copyOf().also { it[at] = (it[at].toInt() xor 1).toByte() }
             }
         for (bytes in damaged) {
@@ -106,16 +112,30 @@ class KeptRulesTest {
     @Test
     fun `a Keystore that refuses once is asked again`() {
         logins.write(one, login)
-        val key = ring.keys[one]
         ring.refusals = 1
         assertEquals("USER PASS", logins.words(one))
         ring.refusals = 1
+        logins.write(one, login + ("password" to "PASS2"))
+        assertEquals("USER PASS2", logins.words(one))
+        assertEquals(setOf(keyOf(one)), ring.keys.keys)
+    }
+
+    @Test
+    fun `a login that can't be written leaves the one that was there, and its key`() {
         logins.write(one, login)
-        assertEquals(key, ring.keys[one])
-        // Every time: nothing is written, and what was there stays.
+        // The Keystore refuses every time: to make a key, to drop it, to make the next.
         ring.refusals = 3
         assertThrows(Exception::class.java) { logins.write(one, mapOf("username" to "OTHER")) }
+        assertEquals(0, ring.refusals)
         assertEquals("USER PASS", logins.words(one))
+        // The key is made, and the file can't be: a full disk.
+        val inTheWay = File(folder, "$one.new").apply { mkdir() }
+        assertThrows(Exception::class.java) { logins.write(one, mapOf("username" to "OTHER")) }
+        assertEquals("USER PASS", logins.words(one))
+        assertEquals(setOf(keyOf(one)), ring.keys.keys)
+        inTheWay.delete()
+        logins.write(one, login + ("password" to "PASS2"))
+        assertEquals("USER PASS2", logins.words(one))
     }
 
     @Test
@@ -150,8 +170,15 @@ class KeptRulesTest {
         // Stopped between the two moves.
         File(copies, "last").delete()
         assertEquals("first é", library.load())
-        File(copies, "before").writeBytes(byteArrayOf(1, 2, 3))
+        // One that can't be read now may be there: it isn't "none".
+        File(copies, "last").mkdir()
+        assertEquals("first é", library.load())
+        File(copies, "before").delete()
         assertThrows(Exception::class.java) { library.load() }
+        // Both damaged, and for ever: there is nothing to give back.
+        File(copies, "last").run { delete(); writeBytes(byteArrayOf(1, 2, 3)) }
+        File(copies, "before").writeBytes(byteArrayOf())
+        assertNull(library.load())
     }
 
     @Test
