@@ -96,6 +96,8 @@ class WireTest {
             line.close()
         }
         assertEquals(listOf("movie/film", "movie/film"), panel.asked.toList())
+        // To the exact order, which the emulators' tests can't see (PlayerTest): left, then asked again.
+        assertEquals("${panel.overlaps}", 1, panel.most)
     }
 
     @Test
