@@ -7,8 +7,8 @@
 // facts are made again. `FILLED` says which of a title's are TMDB's, so that they can be taken out:
 // each time, the facts are the title's own and what is known now, and nothing of the time before.
 // What the names of its lists say comes last, and is read again here (title-origins.ts, list-facts.ts).
-// `filledAt` is the day of the oldest that may be in the file: with 150 days at most when it is put
-// in, and a file written again after 29, none is ever there for 180.
+// `filledAt` is the day of the oldest that may be in the file: with less than 170 days when it is put
+// in (tmdb/answer.ts), and a file written again after 9, or removed after 10, none is ever there for 180.
 //
 // The file has a name of its own until the main thread puts it in its place (index-files.ts).
 import { rm, writeFile } from 'node:fs/promises';
@@ -51,7 +51,7 @@ import type { Unbroken } from './worker-end.ts';
 
 const DAY_MS = 24 * 60 * 60_000;
 /** Then it is written again, with the facts as they are known that day, and without the oldest. */
-export const FILL_AGAIN_MS = 29 * DAY_MS;
+export const FILL_AGAIN_MS = 9 * DAY_MS;
 
 /** The facts that can come from there: the lists they are in, and a bit each in `FILLED`. */
 const FILLABLE = { ratings: 1, years: 2, genres: 4 } as const;

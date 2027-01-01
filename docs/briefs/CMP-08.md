@@ -27,11 +27,11 @@ Arabic films are where Arabic films are looked for, whatever list a provider put
 
 *The index (PR 3)*
 - **K8** `originOf`: each language of ADR-0024's table gives its one group; the regions, two regions, the Gulf beside another, a country outside the Arab world, no country, no language.
-- **K9** The fallback: the tags and words of the lists; a subtitled, a dubbed and a "foreign" list never give Arabic, and with subtitles nor French; two lists give two groups; no list says one: the title's own mark; nothing said gives none.
+- **K9** The fallback: the tags and words of the lists; a subtitled, a dubbed and a "foreign" list never give Arabic, and with subtitles nor French; two lists give two groups; no list says one: the title's own mark; nothing said gives none. **Dubbed and subtitled in French, English and Arabic, in every form, before the language or after it, with every separator that the name rules know;** and every people of the table, masculine, feminine and plural, with its accents and without. *(From the review of PR 3.)*
 - **K10** The year: the title's own, then TMDB's, then the list's.
 - **K11** The score: under 50 votes none; the weight; a concert and a documentary none; a film whose genres are drama and music has one.
 - **K12** A file from before gets its two lists at the first stretch, without a build; a companion of before opens the new file, answers as it did, and keeps the lists when it writes the file again.
-- **K13** A fact of more than 150 days leaves the file at the next stretch, its group and its score with it; the title then has the fallback.
+- **K13** A fact is asked again from day 150 on, at night, **and stays in the files until day 170,** its group and its score with it: the nights that ask again must not come with an empty Top 500. Then the title has the fallback. So that none is in a file for 180 days, a file with TMDB's facts is written again after 9 days (29 until then), and removed when that hasn't worked for 10. *(The orchestrator's decision, from the review of PR 3.)*
 - **K14** The measure prints, by kind, how many titles are in each group, region and year or decade, TMDB's and the lists' apart; and, to judge the rules by, the Arabic titles that a Gulf country beside another Arab one took out of Khaliji, and those of an Arab country beside one outside the table of regions; and how many numbers were confirmed with the year beside, and how many of these are to be asked once more (K6). No title, list, account or host; a number under 10 is `<10`, others to the ten.
 
 ## 3. Contracts and types

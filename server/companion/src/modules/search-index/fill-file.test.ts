@@ -335,7 +335,7 @@ describe('the end of a fact of the film database (US-73 AC4)', () => {
     expect(await filled(() => undefined)).not.toHaveProperty('written');
   });
 
-  it('those still known stay, with the new day after 29', async () => {
+  it('those still known stay, with the new day after 9', async () => {
     await putIndex(files, A, [item('movie', '1', 'Fog'), item('movie', '2', 'Quill')]);
     const only = ({ item: { id } }: FileTitle) => (id === '1' ? COMEDY : undefined);
     await filled(only);

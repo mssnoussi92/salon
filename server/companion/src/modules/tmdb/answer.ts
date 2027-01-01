@@ -7,8 +7,14 @@ import type { TmdbCache } from './cache.ts';
 import type { TmdbFacts } from './look-up.ts';
 import type { TmdbQuestion } from './question.ts';
 
-/** Facts that old are asked again, and don't go into a file any more: 180 days is the end of all. */
+/** Facts that old are asked again. */
 export const AGAIN_DAYS = 150;
+/**
+ * And serve until this day, while the nights ask: the first pass took some of them, and a title whose
+ * turn comes last mustn't lose its place. Then none goes into a file any more: 180 days is the end of
+ * all, and a file may keep them for ten (fill-file.ts).
+ */
+export const SERVES_DAYS = 170;
 
 export interface NextQuestion {
   readonly question: TmdbQuestion;
@@ -28,7 +34,7 @@ export interface NextQuestion {
 }
 
 export interface KnownAnswer {
-  /** Of less than `AGAIN_DAYS`. */
+  /** Of less than `SERVES_DAYS`. */
   readonly facts?: TmdbFacts;
   /** Undefined: nothing is to be asked. */
   readonly next?: NextQuestion;
@@ -49,6 +55,7 @@ export function answerTo(
     }
     const { ageDays, isWhole } = cached;
     if (ageDays >= AGAIN_DAYS) {
+      if (ageDays < SERVES_DAYS) facts ??= cached.facts ?? undefined;
       next ??= { question, why: 'again', askedDaysAgo: ageDays };
       continue;
     }

@@ -4,7 +4,7 @@
 
 /**
  * The orders of `ORIGIN_GROUPS` and `ARAB_PLACES` are the bits of an index file (the companion's
- * search-index/origins.ts): a new one goes to the end.
+ * search-index/title-origins.ts): a new one goes to the end.
  */
 export const ORIGIN_GROUPS = [
   ...(['ar', 'fr', 'en', 'turkish', 'asian', 'indian', 'spanish', 'other'] as const),

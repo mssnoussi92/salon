@@ -4,18 +4,31 @@
 //   originOfList('AR | افلام مصرية', 'movie')     // groups ['ar'], places ['egypt']
 //   originOfList('AR | مسلسلات تركية', 'series')  // groups ['turkish']
 //   originOfList('FR | ACTION', 'movie')          // groups ['fr']
-//   originOfList('AR | Subtitled', 'movie')       // none
+//   originOfList('AR | DUBBED', 'movie')          // none, and never Arabic
 //
-// The language rules know the languages, the codes and the countries. What is here is what each says of
-// a film's origin, and a few words that name no language (`Bollywood`). A list's country counts, which
-// for its language it doesn't (ADR-0019 §1, rule 4): `Films Korea` may be dubbed, and is made in Korea.
+// The language rules know the codes and the countries: what each says of a film's origin is here. The
+// peoples, the cinemas (`Bollywood`) and the words for "dubbed" are origin-words.ts's: no change there
+// touches a list's language, which what devices have kept is made by. A list's country counts, which for
+// its language it doesn't (ADR-0019 §1, rule 4): `Films Korea` may be dubbed, and is made in Korea.
 import type { CatalogueKind, LangTag } from '../catalogue.ts';
 import { classifyCategory } from '../language/classify.ts';
-import { startReading } from '../language/name-reader.ts';
+import {
+  phrasesOf,
+  phraseTable,
+  scan,
+  startReading,
+  type PhraseTable,
+} from '../language/name-reader.ts';
 import { withPlainLetters } from '../language/plain-letters.ts';
 import { CONTENT_LANGUAGE_RULES } from '../language/rules.ts';
-import { foldWords } from '../text/normalise.ts';
 import type { CountryId } from './about.ts';
+import {
+  languagePhrases,
+  LIST_MARKERS,
+  peoplePhrases,
+  withAnd,
+  type OriginPhrase,
+} from './origin-words.ts';
 import {
   ARAB_PLACES,
   ORIGIN_GROUPS,
@@ -37,27 +50,6 @@ export const LIST_PLACES: Readonly<Partial<Record<OriginGroup, readonly string[]
   ],
 };
 
-/** One word each. Those of a people or a cinema that are no language, so the language rules tag none. */
-const WORDS: Readonly<Partial<Record<OriginGroup, readonly string[]>>> = {
-  en: [
-    ...['Hollywood', 'American', 'Américain', 'Américains', 'Américaine', 'Américaines', 'British'],
-    ...['هوليوود', 'هوليود', 'أمريكي', 'أميركي', 'بريطاني'],
-  ],
-  asian: [
-    ...['Asia', 'Asian', 'Asie', 'Asiatique', 'Asiatiques', 'Anime', 'Animes', 'KDrama', 'KDramas'],
-    ...['آسيا', 'آسيوي', 'أسيوي', 'أنمي', 'تايلندي', 'فيتنامي', 'فلبيني', 'إندونيسي', 'ماليزي'],
-  ],
-  indian: ['Bollywood', 'بوليوود', 'بوليود', 'أوردو', 'بنغالي', 'تاميلي'],
-  spanish: ['Mexican', 'Mexicain', 'Mexicains', 'لاتيني', 'مكسيكي', 'أرجنتيني', 'كولومبي'],
-};
-let groupOfWord: ReadonlyMap<string, OriginGroup> | undefined;
-const wordTable = (): ReadonlyMap<string, OriginGroup> =>
-  (groupOfWord ??= new Map(
-    ORIGIN_GROUPS.flatMap((group) =>
-      (WORDS[group] ?? []).flatMap(foldWords).map((word) => [word, group] as const),
-    ),
-  ));
-
 const PLACE_OF: Readonly<Partial<Record<CountryId, ArabPlace>>> = {
   eg: 'egypt',
   tn: 'tunisia',
@@ -65,24 +57,79 @@ const PLACE_OF: Readonly<Partial<Record<CountryId, ArabPlace>>> = {
   ...{ sy: 'levant', lb: 'levant' },
 };
 
+interface Tables {
+  readonly markers: PhraseTable;
+  readonly peoples: PhraseTable;
+  readonly languages: PhraseTable;
+}
+/** What a phrase says is its `place`; its tag is of no use here. */
+const tableOf = (phrases: readonly OriginPhrase<string>[]): PhraseTable =>
+  phraseTable(phrases.map(({ words, says }) => ({ words, tag: 'other', text: '', place: says })));
+let compiled: Tables | undefined;
+const tables = (): Tables =>
+  (compiled ??= {
+    markers: phraseTable([
+      ...phrasesOf(CONTENT_LANGUAGE_RULES.markers),
+      ...phrasesOf(CONTENT_LANGUAGE_RULES.categories.markers),
+      ...phrasesOf({
+        sub: LIST_MARKERS.sub.flatMap(withAnd),
+        'dub-ar': LIST_MARKERS['dub-ar'].flatMap(withAnd),
+        other: LIST_MARKERS.other.flatMap(withAnd),
+      }),
+    ]),
+    peoples: tableOf(peoplePhrases()),
+    languages: tableOf(languagePhrases()),
+  });
+
 /** What a list's name says of its titles. */
 export interface ListOrigin extends Origin {
-  /** The name says that they are from elsewhere, maybe without saying where (`CategoryAbout.foreign`). */
-  readonly isForeign: boolean;
+  /**
+   * Where they weren't made, whatever the title's other lists say: one only reads or hears that
+   * language there, or the name says that they are from elsewhere (`CategoryAbout.foreign`).
+   */
+  readonly notIn: readonly OriginGroup[];
 }
 
 const AS_TAGS = ['ar', 'fr', 'en'] as const satisfies readonly (LangTag & OriginGroup)[];
-const groupsOfTags = (tags: readonly LangTag[]): ReadonlySet<OriginGroup> =>
-  new Set(AS_TAGS.filter((tag) => tags.includes(tag)));
+const groupsOfTags = (tags: readonly LangTag[]): readonly OriginGroup[] =>
+  AS_TAGS.filter((tag) => tags.includes(tag));
 /** What the language rules tag `other`, by the name of a group. */
 const ELSEWHERE = ['turkish', 'asian', 'indian', 'spanish'] as const;
 
+const isPlace = (said: string): said is ArabPlace =>
+  (ARAB_PLACES as readonly string[]).includes(said);
+
+/** What the words of a name say, its markers first: `English Sub` isn't English. */
+function readWords(name: string) {
+  const { markers, peoples, languages } = tables();
+  const reading = startReading(withPlainLetters(name), CONTENT_LANGUAGE_RULES);
+  scan('marker', markers, reading);
+  const marks = new Set(reading.matched.map(({ tag }) => tag));
+  const saidBy = (table: PhraseTable): readonly string[] => {
+    reading.places.clear();
+    scan('word', table, reading);
+    return [...reading.places];
+  };
+  const said = saidBy(peoples);
+  return {
+    isSubtitled: marks.has('sub'),
+    isDubbed: marks.has('dub-ar'),
+    peoples: ORIGIN_GROUPS.filter((group) => said.includes(group)),
+    places: said.filter(isPlace),
+    languages: saidBy(languages) as readonly OriginGroup[],
+  };
+}
+
 /** The groups that a name says by a country, a people or the language of one country. */
-function groupsSaid(name: string, kind: CatalogueKind): Set<OriginGroup> {
+function groupsSaid(
+  name: string,
+  kind: CatalogueKind,
+  peoples: readonly OriginGroup[],
+): Set<OriginGroup> {
   const whole = classifyCategory(name, kind, CONTENT_LANGUAGE_RULES);
   // The words that are left, as if they were of a channels' list: there the rules know the countries.
   const left = classifyCategory(whole.unclaimed.join(' '), 'live', CONTENT_LANGUAGE_RULES);
-  const said = new Set<OriginGroup>();
+  const said = new Set(peoples);
   for (const { rule, tag } of left.matched) {
     const group = AS_TAGS.find((one) => one === tag);
     if (rule === 'country' && group !== undefined) said.add(group);
@@ -91,60 +138,59 @@ function groupsSaid(name: string, kind: CatalogueKind): Set<OriginGroup> {
   for (const group of ORIGIN_GROUPS) {
     if (LIST_PLACES[group]?.some((place) => places.includes(place)) === true) said.add(group);
   }
-  for (const { forms } of startReading(withPlainLetters(name), CONTENT_LANGUAGE_RULES).words) {
-    for (const form of forms) {
-      const group = wordTable().get(form);
-      if (group !== undefined) said.add(group);
-    }
-  }
   const isOther = whole.tags.includes('other') || left.tags.includes('other');
   if (isOther && !ELSEWHERE.some((group) => said.has(group))) said.add('other');
   return said;
 }
 
-/** Without the languages that one only reads or hears there. */
-const madeIn = (
-  groups: ReadonlySet<OriginGroup>,
-  tags: readonly LangTag[],
-  isForeign: boolean,
-): readonly OriginGroup[] => {
-  const isSubtitled = tags.includes('sub');
-  const isArabic = !isSubtitled && !isForeign && !tags.includes('dub-ar');
-  return ORIGIN_GROUPS.filter(
-    (group) =>
-      groups.has(group) && (group !== 'ar' || isArabic) && (group !== 'fr' || !isSubtitled),
-  );
-};
-
 /**
  * - A country, a people or the language of one country says more than the list's own language: `FR |
- *   Turkish` and `AR | Turkish` are Turkish.
+ *   Turkish` and `AR | Turkish` are Turkish. Then a language in a word says more than one in a code:
+ *   `AR | English` is English.
  * - A list with subtitles is neither in Arabic nor in French: that is what one reads (`FR | VOSTFR`).
- *   One dubbed into Arabic, or foreign by its name, isn't Arabic (OD-34).
+ *   A dubbed one isn't in Arabic, nor in the French or the English that it says: that is what one hears
+ *   (`AR | DUBBED`, `FR | Doublé`). One that is foreign by its name isn't Arabic either (OD-34).
  */
 export function originOfList(name: string, kind: CatalogueKind): ListOrigin {
   const { langTags: tags, reading } = readName(name, kind);
-  const isForeign = reading.foreign === true;
-  const said = groupsSaid(name, kind);
-  if (reading.countries.length > 0) said.add('ar');
-  const groups = madeIn(said.size > 0 ? said : groupsOfTags(tags), tags, isForeign);
-  const places = new Set(reading.countries.map((id) => PLACE_OF[id] ?? 'elsewhere'));
+  const words = readWords(name);
+  const isSubtitled = words.isSubtitled || tags.includes('sub');
+  const isDubbed = words.isDubbed || tags.includes('dub-ar');
+  const notIn = new Set<OriginGroup>();
+  if (isSubtitled || isDubbed || reading.foreign === true) notIn.add('ar');
+  if (isSubtitled) notIn.add('fr');
+  const isIntoArabic = tags.includes('ar') || tags.includes('dub-ar');
+  if (isDubbed && !isIntoArabic) for (const group of groupsOfTags(tags)) notIn.add(group);
+
+  const said = groupsSaid(name, kind, words.peoples);
+  const places = new Set<ArabPlace>([
+    ...reading.countries.map((id) => PLACE_OF[id] ?? 'elsewhere'),
+    ...words.places,
+  ]);
+  if (places.size > 0) said.add('ar');
+  // Beside a marker, a language is the subtitles' or the dubbing's.
+  const spoken = isSubtitled || isDubbed ? [] : words.languages;
+  const groups = [said, new Set(spoken), new Set(groupsOfTags(tags))].find(({ size }) => size > 0);
+  const madeIn = ORIGIN_GROUPS.filter((group) => groups?.has(group) === true && !notIn.has(group));
   return {
-    groups,
-    places: groups.includes('ar') ? ARAB_PLACES.filter((place) => places.has(place)) : [],
-    isForeign,
+    groups: madeIn,
+    places: madeIn.includes('ar') ? ARAB_PLACES.filter((place) => places.has(place)) : [],
+    notIn: ORIGIN_GROUPS.filter((group) => notIn.has(group)),
   };
 }
 
 /**
  * What all the lists of a title say of it. `tags`: the title's, as its chips have them: those of its
  * lists, and those of its own name. They count alone when no list says a group. A title that one list,
- * or its name, says to be subtitled, dubbed into Arabic or foreign isn't made Arabic by another list.
+ * or its name, says to be subtitled, dubbed or foreign isn't made Arabic by another list.
  */
 export function originAmong(lists: readonly ListOrigin[], tags: readonly LangTag[]): Origin {
-  const said = new Set(lists.flatMap(({ groups }) => groups));
-  const isForeign = lists.some((list) => list.isForeign);
-  const groups = madeIn(said.size > 0 ? said : groupsOfTags(tags), tags, isForeign);
+  const notIn = new Set(lists.flatMap((list) => list.notIn));
+  if (tags.includes('sub') || tags.includes('dub-ar')) notIn.add('ar');
+  if (tags.includes('sub')) notIn.add('fr');
+  const said = lists.flatMap((list) => list.groups);
+  const from = said.length > 0 ? said : groupsOfTags(tags);
+  const groups = ORIGIN_GROUPS.filter((group) => from.includes(group) && !notIn.has(group));
   const places = new Set(groups.includes('ar') ? lists.flatMap((list) => list.places) : []);
   return { groups, places: ARAB_PLACES.filter((place) => places.has(place)) };
 }

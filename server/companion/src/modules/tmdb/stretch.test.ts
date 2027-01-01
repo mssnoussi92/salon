@@ -527,6 +527,8 @@ describe('the age of an answer (US-73 AC4)', () => {
     const { client, asked } = tmdb({ ms: 40 * MINUTE });
     expect((await stretch(client)).why).toBe('done');
     expect(asked).toEqual([]);
+    // It serves meanwhile (CMP-08, K13).
+    expect(await withGenre()).toBe(3);
     // 06:00 the next morning: two of them, and it is 07:20.
     clock.spend(18 * HOUR);
     const morning = await stretch(client);
@@ -554,13 +556,15 @@ describe('the age of an answer (US-73 AC4)', () => {
     clock.spend(FILL_AGAIN_MS);
     // Still good, so the file is written again with it.
     expect((await stretch(undefined)).counts).toMatchObject({ written: 1, filled: 1, requests: 0 });
-    clock.spend(130 * DAY);
+    clock.spend(160 * DAY);
+    expect((await stretch(undefined)).counts).toMatchObject({ written: 1, filled: 1 });
+    clock.spend(DAY);
     expect((await stretch(undefined)).counts).toMatchObject({ written: 1, filled: 0 });
     expect(await withGenre()).toBe(0);
     expect(files.get(A)?.filledAt).toBeUndefined();
     // A header, and a record: cache.ts.
     expect(statSync(cacheFile).size).toBe(48);
-    clock.spend(21 * DAY);
+    clock.spend(10 * DAY);
     await stretch(undefined);
     expect(statSync(cacheFile).size).toBe(16);
   });
