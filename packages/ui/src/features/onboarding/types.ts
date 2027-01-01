@@ -121,6 +121,11 @@ export interface Replacement {
    */
   readonly from: string | null;
   /**
+   * The add form (AND-03b): it is on the same server and its login is lost, so nobody can tell whether
+   * it is this account. Replace is then a second key: Save as a new account is the card's main one.
+   */
+  readonly lost?: true;
+  /**
    * Writes the checked details into the saved account in place: its nickname, its place in the
    * list and whether it is in use stay, its old credentials go (AC1). From the add form, the
    * account then becomes the one in use, as a save makes it.
@@ -135,7 +140,7 @@ export type CheckResult =
       readonly status: AccountStatus;
       /** Saves it as a new account (Save account; the warning's Save as a new account). */
       readonly account: AccountToSave;
-      /** The saved account it replaces (US-08): the card's main button is Replace. */
+      /** The saved account it replaces (US-08): the card's main button is Replace, unless `lost`. */
       readonly replace?: Replacement;
     }
   /** A field is missing or refused (US-02 AC4); nothing was sent. */

@@ -2,7 +2,7 @@
 // Android build puts this file in that one's place (vite.android.config.ts), so app.ts is the same code
 // in both. main.ts calls `enterApp` once, after `hello` and before startApp: nothing here works earlier.
 //
-// Not there yet: another app for a stream (AND-11). The logins stay in IndexedDB until AND-03b.
+// Not there yet: another app for a stream (AND-11).
 import { BOOT_MARKER_KEY, createCompanionClient as createClient } from '@salon/core/app';
 import {
   ANDROID_APP_CAPABILITY_TABLE as CAPABILITY_TABLE,
@@ -21,6 +21,7 @@ import {
 import {
   createMedia3EngineFactory,
   createNativeLifecycle,
+  createNativeSecretStore,
   createNativeTransport,
   createRequestNames,
   createServerAddress,
@@ -137,6 +138,10 @@ export function enterApp(native: NativeApp): void {
 
 export const createCompanionClient: typeof Web.createCompanionClient = (deps) =>
   createClient({ ...deps, baseUrl: app().server.companionBaseUrl() });
+
+/** The logins are in Android's Keystore (AND-03b); start.ts moves those an older build left in `db`. */
+export const createLibrarySecretStore: typeof Web.createLibrarySecretStore = ({ db }) =>
+  createNativeSecretStore({ bridge: app().bridge, db });
 
 export const capabilityProfileFor: typeof Web.capabilityProfileFor = (
   device,
