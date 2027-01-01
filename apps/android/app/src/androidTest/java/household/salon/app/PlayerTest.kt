@@ -19,6 +19,7 @@ import kotlin.math.abs
 import org.json.JSONObject
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -223,9 +224,12 @@ class PlayerTest : InTheApp() {
     fun aServerThatHangsIsLeftAtOnce() {
         load(1, "hang/film.mkv")
         eventually("it is asked") { panel.asked.size == 1 }
+        val port = panel.callers.single()
+        assertTrue("isHeld sees a line that is open", isHeld(port))
         val from = SystemClock.elapsedRealtime()
         tell("release")
         eventually("released") { heard() == "player.released 1" }
+        assertFalse("and one that is closed", isHeld(port))
         assertTrue(SystemClock.elapsedRealtime() - from < 1500)
         assertEquals(0, panel.open)
     }

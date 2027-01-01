@@ -40,6 +40,9 @@ internal class Panel(
     private val there: List<Call> get() = calls.filter { !it.isAnswered && !isOver(it.socket) }
     val open: Int get() = there.size
 
+    /** The port of each one who is there. */
+    val callers: List<Int> get() = there.map { it.socket.port }
+
     /** The most there were at one time, looked at as each one comes. */
     @Volatile var most = 0
         private set
