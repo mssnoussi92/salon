@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | Release / milestone | Later → step 1 of ADR-0021's delivery; after `AND-02`, before `AND-05a` |
-| Priority, size | M; L, in **two pull requests**: `AND-04a` the app's side, `AND-04b` the page's |
+| Priority, size | M; L, in **three pull requests**: `AND-04a` the app's side, `AND-04b` the page's, `AND-04c` the phone's bars (S) |
 | Lane, author | L7 Playback and platform; PLT. Two films made by L2's `tools/make-test-media`, one input in L1's `android.yml` |
 | Reviewer | A different agent |
 | Design PR first? | no: ADR-0021 §4 and the contract of `AND-01` are the design |
@@ -33,6 +33,7 @@ ADR-0021 §4, and "The player" in `core/ports/native.ts`. Each is a test that pa
 | 13 | `media3` passes what the web's engines pass, with the fake app: load, abort, errors, seek, tracks, release | b | unit |
 | 14 | The capability rows follow `hello.ok`'s facts | b | unit |
 | 15 | Salon itself plays in the app: a login, a film, a channel, and Back closes each | b | unit (`start.test.ts`), emulator (`SalonTest`) |
+| 16 | A phone's bars are away while a film has the whole window, don't blink at a zap, and the page's insets don't change with them | c | unit, emulator |
 
 ## 3. Contracts and types
 **Frozen** (`AND-01`, ADR-0005): the `player.*` messages, `PlayerEngine`, `PlayerEngineFactory`, `EngineError`. What `AND-04` settled inside them:
@@ -46,6 +47,7 @@ ADR-0021 §4, and "The player" in `core/ports/native.ts`. Each is a test that pa
 - **Sound:** Android's rules, by Media3. Another app that takes the sound for good pauses us (`player.paused`), one that borrows it (a voice message) pauses us until it gives it back, and headphones pulled out pause.
 - **Keys of a channel:** H.264 pictures that aren't full ones (`non-IDR`) may start it, as in other players: many channels have no others. Closed captions of the American kind are listed only when a playlist names them.
 - **Subtitles:** Media3's `SubtitleView`. 100 % is its usual size (5.33 % of the picture's height). `lift` is from the rectangle's bottom; until the page says it, 8 % of the height. A file's own letter sizes are ignored.
+- **The phone's bars** (`Bars.kt`), as [AND-05a](AND-05a.md) §3 asks, with nothing new in the contract: hidden while a stream is open and `rect` is `null`, back 500 ms after the last connection is closed, or at once when the film gets a part of the page. A swipe from an edge shows them for a moment. `insets` says what they cover when they are there, always. Android explains the swipe once, in its own words, the first time an app hides them.
 
 And for the page's side:
 - **A seek is always made in place,** a far one too: `media3` has no `canSeekInPlace`. The web opens the film again there, because the old token may be refused (`BUG-SEEK-1`); the app asks the provider's own address again anyway, one connection after the other, and keeps its decoders. If the provider refuses, the controller opens the film again at that place, as it did. `buffered` is there for the seek bar.
