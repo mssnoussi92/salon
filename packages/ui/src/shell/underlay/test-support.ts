@@ -11,9 +11,9 @@ import { createUnderlay, type PictureLayout, type Underlay } from './index.ts';
 
 export interface PageOverApp extends Underlay {
   /** Each `player.layout` the app took, in order. */
-  layouts(): PictureLayout[];
+  readonly layouts: () => PictureLayout[];
   /** The last one. */
-  layout(): PictureLayout;
+  readonly layout: () => PictureLayout;
 }
 
 /** A page that has said `hello`, its underlay on the bridge as the Android composition root puts it. */

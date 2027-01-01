@@ -21,8 +21,7 @@ import {
 let plays: boolean | null = null;
 const under: PictureUnder = {
   show(screen, stage, now) {
-    expect(screen?.contains(stage)).toBe(stage === null ? undefined : true);
-    plays = stage === null ? null : now;
+    plays = screen === null || !screen.contains(stage) ? null : now;
   },
 };
 

@@ -54,7 +54,6 @@ const SIDES = ['top', 'right', 'bottom', 'left'] as const;
 /** `place` says it to the app, and is called at once: the app has a place before the first load. */
 export function createUnderlay(place: (layout: PictureLayout) => void): Underlay {
   const root = document.documentElement;
-  let screen: HTMLElement | null = null;
   let stage: HTMLElement | null = null;
   let table: Element | null = null;
   let edges: CoveredEdges | null = null;
@@ -110,22 +109,22 @@ export function createUnderlay(place: (layout: PictureLayout) => void): Underlay
   window.addEventListener('resize', resized);
 
   const show = (
-    nextScreen: HTMLElement | null,
+    screen: HTMLElement | null,
     nextStage: HTMLElement | null,
     plays: boolean,
   ): void => {
     const open = nextStage !== null && plays;
-    nextScreen?.setAttribute(SCREEN, '');
+    screen?.setAttribute(SCREEN, '');
     nextStage?.setAttribute(STAGE, '');
     root.toggleAttribute(ROOT, open);
-    const nextTable = nextScreen?.querySelector(TABLE) ?? null;
+    const nextTable = screen?.querySelector(TABLE) ?? null;
     const other = nextStage !== stage;
     if (other || nextTable !== table) {
       sizes.disconnect();
       if (nextStage !== null) sizes.observe(nextStage);
       if (nextTable !== null) sizes.observe(nextTable);
     }
-    [screen, stage, table] = [nextScreen, nextStage, nextTable];
+    [stage, table] = [nextStage, nextTable];
     // At once for a new screen, whose film is on its way.
     if (other) measure();
     else later();

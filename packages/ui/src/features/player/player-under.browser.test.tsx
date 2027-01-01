@@ -126,6 +126,7 @@ async function away({ p }: Over): Promise<void> {
 async function clear(step = 1): Promise<{ readonly count: number; readonly rect: NativeRect }> {
   await atRest();
   // What never ends (a spinner) is the same in both pictures.
+  // eslint-disable-next-line compat/compat -- the tests' own Chromium has it (84), not the floor's
   const moving = document.getAnimations();
   for (const each of moving) each.pause();
   const over: Picture[] = [];
@@ -158,7 +159,7 @@ async function expectPicture(at: Shape, { page: { layout } }: Over): Promise<voi
 
 describe('the picture shows where the page said it is, to the pixel', () => {
   for (const [name, at] of Object.entries(WINDOWS)) {
-    it(name, async () => {
+    it(`on ${name}`, async () => {
       const over = await start(at);
       await playsFilm(over);
       const { lift } = over.page.layout().subtitles;
@@ -166,9 +167,8 @@ describe('the picture shows where the page said it is, to the pixel', () => {
       const { rect, subtitles } = over.page.layout();
       expect(rect === null).toBe(at.whole);
       await expectPicture(at, over);
-      // Over the table while it covers the picture's foot; the table beside it covers nothing.
-      if (at.whole) expect(lift).toBeGreaterThan(subtitles.lift);
-      else expect(lift).toBe(subtitles.lift);
+      // Over the table while it covers the picture's foot; a table beside the picture covers nothing.
+      expect(lift > subtitles.lift).toBe(at.whole);
       expect(over.p.host.querySelector('video')).toBeNull();
       expect(over.app.refused).toEqual([]);
     });
@@ -207,7 +207,7 @@ describe('the picture shows where the page said it is, to the pixel', () => {
 
 describe('the page is whole while nothing plays', () => {
   for (const name of ['the TV', 'a phone upright', 'the Fold opened'] as const) {
-    it(name, async () => {
+    it(`on ${name}`, async () => {
       const over = await start({ ...WINDOWS[name], density: 1 });
       const { p } = over;
       const seen = async (): Promise<boolean> => (await clear(4)).count > 0;

@@ -10,6 +10,3 @@ declare module '*?raw' {
   const text: string;
   export default text;
 }
-
-/** The Android build's own stylesheet, imported for its effect (shell/underlay/, AND-05a). */
-declare module '*/underlay.css';
