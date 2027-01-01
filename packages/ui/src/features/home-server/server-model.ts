@@ -16,7 +16,7 @@ export interface ServerState {
 
 export interface ServerModel extends ScreenModel {
   readonly state: ReadableStore<ServerState>;
-  /** The key takes the server away: one is kept, and the field is empty. */
+  /** The key takes the server away, or just did: one is kept, and the field is empty. */
   isRemoving(): boolean;
   type(text: string): void;
   submit(): void;
@@ -31,7 +31,8 @@ export function createServerModel(ctx: AppContext, server: HomeServerAddress): S
   });
   const givenUp = new AbortController();
   const isEmpty = (): boolean => state.get().text.trim() === '';
-  const isRemoving = (): boolean => isEmpty() && server.origin() !== null;
+  const isRemoving = (): boolean =>
+    state.get().step === 'removed' || (isEmpty() && server.origin() !== null);
   const set = (next: Partial<ServerState>): void => state.set({ ...state.get(), ...next });
   /** Not stopped by Back: every part of Salon still has the address of the start. */
   const restartSoon = (): void => void ctx.clock.after(RESTART_AFTER_MS, () => server.restart());

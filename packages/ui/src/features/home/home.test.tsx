@@ -278,6 +278,22 @@ describe('from row to row (05 §4.5, §5.4)', () => {
     expect(document.activeElement).toBe(s.card('Film 1'));
   });
 
+  it('the Android app: from the top line too, Back goes to the first card, and leaves from there (J5)', async () => {
+    vi.stubEnv('SALON_ANDROID', '1');
+    const exit = vi.fn(() => true);
+    const s = await startHome({ ...ALL, exit });
+    s.press('right');
+    sync(() => s.engine.focus('header'));
+    expect(s.focused()).toMatch(/^header\//);
+    s.press('back');
+    expect(s.focused()).toBe(START);
+    expect(document.activeElement).toBe(s.card('Film 1'));
+    expect(exit).not.toHaveBeenCalled();
+    s.press('back');
+    expect(exit).toHaveBeenCalledOnce();
+    vi.unstubAllEnvs();
+  });
+
   it('a click where Down goes opens the evening, for a cursor', async () => {
     const s = await startHome(ALL);
     const below = [...s.host.querySelectorAll('button')].find((b) => b.textContent === 'Tonight');

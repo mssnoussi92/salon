@@ -36,7 +36,10 @@ async function start({ uiMode = 'tv', locale, kept, open = '/settings/server' }:
   const server = {
     origin: () => origin.get(),
     use: vi.fn<HomeServerAddress['use']>(() => Promise.resolve(outcome.next)),
-    forget: vi.fn(() => true),
+    forget: vi.fn(() => {
+      origin.set(null);
+      return true;
+    }),
     restart: vi.fn(),
   };
   const clock = manualClock();
@@ -149,5 +152,24 @@ describe('the home server’s page with a remote', () => {
     await settle();
     expect(other.server.forget).toHaveBeenCalledOnce();
     expect(words(other.s)).toContain(en['server.removed']);
+    // Until Salon starts again the key still says what it did, and asks for nothing.
+    expect(words(other.s)).toContain(en['server.remove']);
+    expect(words(other.s)).not.toContain(en['server.use']);
+    expect(words(other.s)).not.toContain(en['server.empty']);
+  });
+
+  it('the keyboard’s Enter on the emptied field goes to the key, which alone takes the server away', async () => {
+    const { s, server } = await start({ kept: 'http://salon.example' });
+    s.press('ok');
+    expect(document.activeElement).toBe(field(s));
+    write(s, '');
+    s.press('ok');
+    expect(s.focused()).toBe('use');
+    expect(words(s)).toContain(en['server.remove']);
+    expect(server.forget).not.toHaveBeenCalled();
+    s.press('ok');
+    await settle();
+    expect(server.forget).toHaveBeenCalledOnce();
+    expect(server.use).not.toHaveBeenCalled();
   });
 });

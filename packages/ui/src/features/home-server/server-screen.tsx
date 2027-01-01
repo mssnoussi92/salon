@@ -1,7 +1,9 @@
 // The home server's page (AND-03; 05 §4.12.5), on the account form's looks: what the server gives, one
 // field, one key.
 // - On the TV, as in that form: OK on the field opens the keyboard, and its Enter asks the server at once.
-//   The field is high on the page, above the keyboard, so nothing has to move.
+//   The field is high on the page, above the keyboard, so nothing has to move. With the field emptied,
+//   Enter only goes to the key: somebody may empty it to type another address, and that key, read and
+//   pressed, is the one way to lose the one in use.
 // - An address that looks wrong takes the focus back to the field, with the reason under it. Without a
 //   network, or when the device kept nothing, the focus stays on the key, to try again.
 import { useEffect, useRef } from 'preact/hooks';
@@ -111,7 +113,7 @@ function ServerView({ model }: ScreenProps<ServerModel>) {
               onInput={(value) => model.type(value)}
               onCommit={() => {
                 engine.focus(keyId);
-                model.submit();
+                if (!model.isRemoving()) model.submit();
               }}
               {...(wrong === null ? {} : { error: t(WRONG[wrong]) })}
             />

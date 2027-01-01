@@ -55,7 +55,7 @@ The web app's screens run inside the Android app: they say hello to it, reach th
 - **Nothing of it in the web's files:** what only the app shows is behind `import.meta.env.SALON_ANDROID` (`packages/ui/src/assets.d.ts` says how), its words included. Unit tests see the web; a test of the app's turns it on before its imports.
 
 **The same two builds also say and do two things differently** (pull request 4):
-- **Back on Home,** and on Welcome, leaves the app without a question (05 §5.2 row 10, J5): `app.exit`, which stops the stream. A browser keeps "Leave Salon?".
+- **Back on Home,** and on Welcome, leaves the app without a question (05 §5.2 row 10, J5): `app.exit`, which stops the stream. On a TV the first press goes to Home's first card, from the top line and the line under it too. A browser keeps "Leave Salon?".
 - **The app's own words** where the web says "this browser" or "reload the page": "this device", "this app", "close Salon and open it again". Each is beside the web's in its catalogue. `ui/src/i18n/app-words.test.ts` refuses a new one that names a browser, but for the few that nobody meets in the app.
 
 | `NativeHttpFailure` | The app's error (as the web's) |

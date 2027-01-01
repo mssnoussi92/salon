@@ -2490,10 +2490,10 @@ Both rows show only with **two or more saved accounts** ([ADR-0020](adr/0020-sev
 #### 4.12.5 Home server, in the Android app (`AND-03`; ADR-0021 §3.4)
 On the web the page comes from the home server, so there is nothing to ask. The Android app starts without one and has no address of its own, so the person types it, when a feature needs it: Settings → Accounts → **Home server** (`#/settings/server`), **Receive from my phone** on a TV (§4.1, §4.3), **Type the server’s address** in Search (§4.10).
 
-- **The page** has the account form's look (§4.2): the title, what the server gives, one field, one key (in the slot on touch). On the TV the field is focused without its keyboard, OK opens it, and its Done asks the server at once. The field is high enough to stay above the keyboard.
+- **The page** has the account form's look (§4.2): the title, what the server gives, one field, one key (in the slot on touch). On the TV the field is focused without its keyboard, OK opens it, and its Done asks the server at once; with the field emptied, Done only goes to the key. The field is high enough to stay above the keyboard.
 - **As little typing as possible:** the name or the numbers are enough. Without `http://` or `https://` both are asked, and `http` wins when both answer. Without a port it is the usual one (80, 443); another one is typed. The placeholder is `salon.example` and nothing else.
 - **Kept only once Salon's server has answered.** Then Salon starts again by itself, since every part of it reads the address at the start. An address that isn't right stays in the field, with the reason under it, and the focus comes back to it; without a network the focus stays on the key, to try again.
-- **No server any more:** with the field emptied, the key says so.
+- **No server any more:** with the field emptied, the key says so, and that key alone does it: somebody may empty the field to type another address. It keeps its words until Salon has started again.
 
 | Where | English | Français |
 |---|---|---|
@@ -3098,7 +3098,7 @@ Dashed arrows and screens marked v0.2 aren't part of v0.1. S04 and S05 come in r
 | 7b | Elsewhere (the laptop, touch, a TV screen without sections), a long grid or list is scrolled past its first row | The first item, the view at the top (US-12 AC5). "Scrolled" means the view has moved (`UI-04`, TL): on a grid, whose rows 1–2 don't scroll (§5.3 rule 4), a focus on row 2 is not scrolled, so Back goes on to the next rule |
 | 8 | Any screen that isn't top-level (details, Accounts, Status, Diagnostics, About, forms, Settings sub-screens) | Goes back to the previous screen; focus and scroll are restored (US-11 AC2). **Exception:** on the first-run language step (S20), Back saves the choice and opens Home (US-63 AC7) |
 | 9 | A top-level section other than Home | Goes to Home (UX-6). When the app opens directly on another section (a reload), Home is placed beneath it in the stack, so this rule still holds |
-| 10 | Home, or Welcome when there's no account | **Home:** first back to the first card, the view at the top, if the focus is elsewhere. Then, and on Welcome at once: **the Android app leaves without a question** (J5), on the TV, the phone and the tablet; **a browser** opens "Leave Salon?" with **Stay** focused, and Back again = Stay (US-12 AC3) |
+| 10 | Home, or Welcome when there's no account | **Home:** first back to the first card, the view at the top, if the focus is elsewhere, the top line included. Then, and on Welcome at once: **the Android app leaves without a question** (J5), on the TV, the phone and the tablet; **a browser** opens "Leave Salon?" with **Stay** focused, and Back again = Stay (US-12 AC3) |
 
 **Why no question in the Android app** (J5): Google asks apps not to hold people back, and coming back is one press. In a browser, the LG's and the phone's, leaving closes the page, so the question stays. Leaving always stops the stream.
 
