@@ -460,6 +460,7 @@ function yearRow(byte: number, thisYear: number): string {
   const decade = Math.floor(year / 10) * 10;
   return `${String(decade)} to ${String(decade + 9)}`;
 }
+
 function countMade({ titles, origins, years }: Measured, isSeries: boolean, thisYear: number) {
   const counted: Counted = {
     ...{ rows: new Map(), years: new Map(), yearFrom: YEAR_FROM.map(() => 0) },

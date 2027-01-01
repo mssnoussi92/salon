@@ -103,9 +103,9 @@ Vitest with the mock TMDB and **invented titles and countries' answers only**: T
 ## 9. Budgets
 | What | Limit | Today |
 |---|---|---|
-| The companion with a stretch and a person searching | 300 MB (ADR-0011) | 180 MB with 133,647 answers kept |
-| A page; a search, beside a stretch | P95 100 ms; 200 ms | 2; 10 |
-| `titles.bin` | 64 MB, else it is refused | about 13 MB expected |
+| The companion with a stretch and a person searching | 300 MB (ADR-0011) | 180 MB with 133,647 answers kept. *Measured* with 400,000 in the new file and 132,390 in the old one: 186 MB (PR 2), 212 (PR 3); 231 in the build that follows |
+| A page; a search, beside a stretch | P95 100 ms; 200 ms | 2; 10. *Measured:* 12 and 32 on a busy machine (PR 2), 2 and 10 (PR 3) |
+| `titles.bin` | 64 MB, else it is refused | 14.2 MB with 400,000 answers |
 | Requests | one at a time, 4 a second, none during a build | the same |
 
 ## 10. Privacy and safety
