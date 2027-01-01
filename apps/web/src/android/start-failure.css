@@ -1,0 +1,76 @@
+/* "Salon can't start" in the Android app (AND-03; UX §2.12, §3.6, §4.14): words on the wall with its lamp
+   low, and one key. Not a `.module.css`: the short class names of every stylesheet follow the list of
+   those files (tools/short-class-names.ts), and the web's build would change with one more. */
+.startFailure {
+  position: fixed;
+  top: 0;
+  bottom: 0;
+  /* stylelint-disable-next-line logical-css/require-logical-properties -- full box, the same in both directions */
+  left: 0;
+  /* stylelint-disable-next-line logical-css/require-logical-properties -- full box, see above */
+  right: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  overflow: auto;
+  padding-block-start: calc(var(--space-7) + var(--safe-area-top, 0px));
+  padding-block-end: calc(var(--space-7) + var(--safe-area-bottom, 0px));
+  padding-inline-start: calc(var(--page-margin-inline) + var(--safe-area-start, 0px));
+  padding-inline-end: calc(var(--page-margin-inline) + var(--safe-area-end, 0px));
+}
+
+/* The lamp, over the wall's far end: a layer of its own, whose opacity says how strongly it burns. */
+.startFailure::before {
+  position: fixed;
+  top: 0;
+  bottom: 0;
+  /* stylelint-disable-next-line logical-css/require-logical-properties -- full box, see above */
+  left: 0;
+  /* stylelint-disable-next-line logical-css/require-logical-properties -- full box, see above */
+  right: 0;
+  z-index: -1;
+  background-image: radial-gradient(ellipse 45% 55% at 85% 15%, var(--wall-light));
+  content: '';
+  opacity: var(--wall-light-level);
+  pointer-events: none;
+}
+
+.startFailureTitle {
+  max-inline-size: 64rem;
+  font-size: var(--type-wall-2-size);
+  font-weight: var(--type-wall-2-weight);
+  letter-spacing: var(--type-wall-tracking);
+  line-height: var(--type-wall-2-line);
+}
+
+.startFailureSentence {
+  max-inline-size: 52rem;
+  margin-block-start: var(--space-4);
+  color: var(--color-text-secondary);
+  font-size: var(--type-title-2-size);
+  line-height: var(--type-title-2-line);
+}
+
+/* The kit's key (components/button.module.css). */
+.startFailureKey {
+  --focus-ring-radius: var(--radius-pill);
+
+  min-inline-size: var(--control-min-inline-size);
+  min-block-size: var(--control-height);
+  margin-block-start: var(--space-7);
+  padding-block-start: var(--space-2);
+  padding-block-end: var(--space-2);
+  padding-inline-start: var(--space-6);
+  padding-inline-end: var(--space-6);
+  border: 0;
+  border-radius: var(--radius-pill);
+  background-color: var(--color-key-low);
+  background-image: var(--matter-key);
+  box-shadow: var(--key-edge);
+  color: var(--color-text-primary);
+  font-size: var(--type-body-size);
+  font-weight: var(--type-button-weight);
+  line-height: var(--type-body-line);
+  cursor: pointer;
+}

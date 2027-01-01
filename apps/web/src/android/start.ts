@@ -1,24 +1,16 @@
 // The start of the page in the Android app (AND-03; ADR-0021 §5), apart from main.ts so that a test can
-// run it: `hello`, then the same app as on the web. What can't start says so in words, because an empty
-// page on a TV looks like a broken one; Back then leaves.
-import type { SalonNativePort } from '@salon/core/ports';
+// run it: `hello`, then the same app as on the web, or the words of start-failure.ts.
+//
+// Nothing is asked of `/native/` before `hello.ok`, by the page or by its worker, which is made after it:
+// until this page's `hello`, the app may still be ending the calls of the page before, and would end
+// ours with them (AND-02).
+import type { SalonNativePort, UiMode } from '@salon/core/ports';
 import type { DataWorkerPort } from '@salon/core/worker';
 import { createNativeBridge, listenForAborts } from '@salon/platform-android';
 import { createWebClock } from '@salon/platform-web';
 import { startApp, type App, type AppParts, type Browser } from '../app.ts';
 import { enterApp } from './platform.ts';
-
-/** Here, not in packages/ui: the web's catalogues don't carry them. No design yet (L6). */
-const WORDS = {
-  en: {
-    update: 'Update the Salon app on this device, then open it again.',
-    failed: 'Salon can’t start. Close it, then open it again.',
-  },
-  fr: {
-    update: 'Mettez à jour l’application Salon sur cet appareil, puis rouvrez-la.',
-    failed: 'Salon ne peut pas démarrer. Fermez-le, puis rouvrez-le.',
-  },
-} as const;
+import { showStartFailure } from './start-failure.ts';
 
 export interface AndroidPage {
   readonly browser: Browser;
@@ -31,23 +23,19 @@ export interface AndroidPage {
 
 export async function startAndroid(page: AndroidPage): Promise<App | undefined> {
   const { browser, port, buildId } = page;
-  const say = (what: keyof (typeof WORDS)['en']): void => {
-    const element = browser.document.getElementById('app');
-    if (element === null) return;
-    const language = browser.navigator.language.startsWith('fr') ? 'fr' : 'en';
-    browser.document.documentElement.lang = language;
-    element.textContent = WORDS[language][what];
-  };
   if (port === undefined) {
-    say('failed');
+    showStartFailure(browser, 'elsewhere');
     return undefined;
   }
   const clock = createWebClock();
   const bridge = createNativeBridge({ port, clock, buildId });
+  const leave = (): void => void bridge.tell({ type: 'app.exit' });
+  let ui: UiMode | undefined;
   try {
     const { facts, protocol } = await bridge.hello();
+    ui = facts.ui;
     if (protocol === null) {
-      say('update');
+      showStartFailure(browser, 'update', { ui, onPress: leave });
       return undefined;
     }
     enterApp({ bridge, facts, clock, storage: () => browser.window.localStorage });
@@ -63,8 +51,8 @@ export async function startAndroid(page: AndroidPage): Promise<App | undefined> 
     return app;
   } catch {
     // The error isn't shown or kept: nobody knows what is in it.
-    say('failed');
-    bridge.on('back', () => bridge.tell({ type: 'app.exit' }));
+    showStartFailure(browser, 'failed', { ui, onPress: () => browser.location.reload() });
+    bridge.on('back', leave);
     return undefined;
   }
 }

@@ -2,7 +2,7 @@
 // in the place that vite.android.config.ts gives it. The data worker is a stand-in that answers nothing.
 // The built page is tried in a real Chromium, with the app's CSP, by hand (docs/briefs/AND-03.md §7).
 import { BOOT_MARKER_KEY } from '@salon/core/app';
-import { NATIVE_PROTOCOL } from '@salon/core/ports';
+import { NATIVE_PROTOCOL, type SalonNativePort } from '@salon/core/ports';
 import {
   createFakeSalonNative,
   type FakeSalonNativeOptions,
@@ -30,12 +30,21 @@ afterEach(async () => {
 
 type Listener = (event: { readonly data: unknown }) => void;
 
-async function start(options: FakeSalonNativeOptions = {}, language = 'en-GB') {
+/** What this page asked through `/native/`, and how many workers it made, so far. */
+let requests: string[] = [];
+let workers = 0;
+
+async function start(
+  options: FakeSalonNativeOptions = {},
+  language = 'en-GB',
+  between: (app: SalonNativePort) => SalonNativePort | undefined = (same) => same,
+) {
   const root = document.createElement('div');
   root.id = 'app';
   document.body.append(root);
   const native = createFakeSalonNative(options);
-  const requests: string[] = [];
+  requests = [];
+  workers = 0;
   vi.stubGlobal('fetch', (input: string) => {
     requests.push(input);
     return Promise.resolve(new Response('', { status: 404 }));
@@ -48,29 +57,33 @@ async function start(options: FakeSalonNativeOptions = {}, language = 'en-GB') {
     go: vi.fn(),
   };
   const said: Listener[] = [];
+  const reload = vi.fn();
   app = await startAndroid({
     browser: {
       window,
       document,
-      location: { hash: '', port: '', search: '', reload: vi.fn() },
+      location: { hash: '', port: '', search: '', reload },
       history,
       navigator: { language, userAgent: 'Chrome/120.0.0.0', onLine: true },
       screen: { width: 1920, height: 1080 },
       crypto,
     },
-    port: native.connect(),
+    port: between(native.connect()),
     buildId: 'test',
     storage: createMemoryStorage(),
-    worker: () => ({
-      postMessage: () => undefined,
-      addEventListener: (type: string, listener: (...args: never[]) => void) => {
-        if (type === 'message') said.push(listener as unknown as Listener);
-      },
-      removeEventListener: () => undefined,
-    }),
+    worker: () => {
+      workers += 1;
+      return {
+        postMessage: () => undefined,
+        addEventListener: (type: string, listener: (...args: never[]) => void) => {
+          if (type === 'message') said.push(listener as unknown as Listener);
+        },
+        removeEventListener: () => undefined,
+      };
+    },
   });
   const worker = (data: unknown): void => said.forEach((listener) => listener({ data }));
-  return { native, history, requests, worker, root };
+  return { native, history, reload, worker, root };
 }
 
 it('has every piece that the web has, of the same type', async () => {
@@ -80,7 +93,7 @@ it('has every piece that the web has, of the same type', async () => {
 });
 
 it.each(['tv', 'touch'] as const)('opens the web’s screens on a %s, by the app', async (ui) => {
-  const { native, history, requests, worker } = await start({ ui });
+  const { native, history, worker } = await start({ ui });
   await vi.waitFor(() => expect(screenName()).toBe(WELCOME));
   expect(app?.ui.mode.get()).toBe(ui);
   expect(native.heard[0]).toMatchObject({ type: 'hello', protocol: NATIVE_PROTOCOL });
@@ -112,7 +125,7 @@ it('asks the home server that this device keeps, through the app, at every start
   localStorage.setItem(BOOT_MARKER_KEY, JSON.stringify({ v: 1, installId: 'x' }));
   localStorage.setItem(android.SERVER_KEY, 'http://salon.example:8080');
   for (let turn = 0; turn < 2; turn += 1) {
-    const { requests } = await start();
+    await start();
     expect(android.WEB_COMPANION_BASE_URL).toBe('http://salon.example:8080/api/v1');
     await vi.waitFor(() => expect(requests).toEqual(['/native/']));
     await app?.stop();
@@ -123,43 +136,73 @@ it('asks the home server that this device keeps, through the app, at every start
 
 it('forgets the home server with the rest, after Reset app', async () => {
   localStorage.setItem(android.SERVER_KEY, 'http://salon.example:8080');
-  const { requests } = await start();
+  await start();
   expect(android.WEB_COMPANION_BASE_URL).toBe('');
   expect(localStorage.getItem(android.SERVER_KEY)).toBeNull();
   await vi.waitFor(() => expect(screenName()).toBe(WELCOME));
   expect(requests).toEqual([]);
 });
 
-it('says that the app must be updated, in the device’s language; Back leaves', async () => {
-  const { oldest, newest } = NATIVE_PROTOCOL;
-  const old = { protocol: { oldest: newest + 1, newest: newest + 1 + oldest } };
-  const { native, root } = await start(old, 'fr-FR');
-  expect(app).toBeUndefined();
-  expect(root.textContent).toContain('Mettez à jour');
-  native.back();
-  await vi.waitFor(() => expect(native.left).toBe(true));
+/** The bridge, whose answers wait until `open` says so. */
+function held(app: SalonNativePort, open: Promise<void>): SalonNativePort {
+  const page: SalonNativePort = { onmessage: null, postMessage: (text) => app.postMessage(text) };
+  app.onmessage = (event) => void open.then(() => page.onmessage?.(event));
+  return page;
+}
+
+it('asks nothing through the app, and makes no worker, before `hello.ok`', async () => {
+  localStorage.setItem(BOOT_MARKER_KEY, JSON.stringify({ v: 1, installId: 'x' }));
+  localStorage.setItem(android.SERVER_KEY, 'http://salon.example:8080');
+  let open = (): void => undefined;
+  const answered = new Promise<void>((resolve) => {
+    open = resolve;
+  });
+  const started = start({}, 'en-GB', (bridge) => held(bridge, answered));
+  await new Promise((resolve) => setTimeout(resolve, 50));
+  expect([requests, workers]).toEqual([[], 0]);
+  open();
+  await started;
+  await vi.waitFor(() => expect([requests, workers]).toEqual([['/native/'], 1]));
 });
 
-it('says that it cannot start, when it is not in the app', async () => {
-  const root = document.createElement('div');
-  root.id = 'app';
-  document.body.append(root);
-  const nowhere = await startAndroid({
-    browser: {
-      window,
-      document,
-      location: { hash: '', port: '', search: '', reload: vi.fn() },
-      history,
-      navigator: { language: 'en', userAgent: '', onLine: true },
-      screen: { width: 1, height: 1 },
-      crypto,
+const key = (): HTMLButtonElement | null => document.querySelector('button');
+
+it('says that the app must be updated, in the device’s language; OK or Back leaves', async () => {
+  const { oldest, newest } = NATIVE_PROTOCOL;
+  const old = { protocol: { oldest: newest + 1, newest: newest + 1 + oldest } };
+  for (const way of ['key', 'back'] as const) {
+    const { native, root } = await start({ ...old, ui: 'touch' }, 'fr-FR');
+    expect(app).toBeUndefined();
+    expect(root.textContent).toContain('Salon doit être mis à jour');
+    expect(document.documentElement.lang).toBe('fr');
+    expect(document.documentElement.dataset['ui']).toBe('touch');
+    // A remote has one thing to press, and it is there from the start.
+    expect(document.activeElement).toBe(key());
+    if (way === 'key') key()?.click();
+    else native.back();
+    await vi.waitFor(() => expect(native.left).toBe(true));
+    root.remove();
+  }
+});
+
+it('tries again when the app gives no answer it can read', async () => {
+  const { root, reload } = await start({}, 'en-GB', () => ({
+    onmessage: null,
+    postMessage: () => {
+      throw new Error('gone');
     },
-    port: undefined,
-    buildId: 'test',
-    worker: () => {
-      throw new Error('not reached');
-    },
-  });
-  expect(nowhere).toBeUndefined();
-  expect(root.textContent).toContain('can’t start');
+  }));
+  expect(app).toBeUndefined();
+  expect(root.textContent).toContain('Salon can’t start');
+  expect(document.activeElement).toBe(key());
+  key()?.click();
+  expect(reload).toHaveBeenCalledTimes(1);
+});
+
+it('sends to the app when it is opened outside it: words alone, and nothing is asked', async () => {
+  const { root } = await start({}, 'en-GB', () => undefined);
+  expect(app).toBeUndefined();
+  expect(root.textContent).toContain('Open the Salon app');
+  expect(key()).toBeNull();
+  expect([requests, workers]).toEqual([[], 0]);
 });
