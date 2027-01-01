@@ -47,13 +47,18 @@ class PlayerTest : InTheApp() {
     private fun sec(): Double = (js("time === null ? -1 : time.sec") as Number).toDouble()
     private fun clear() = js("heard.length = 0; time = null; 0")
     private fun words(): String = look { it.stage.words }
+    private fun oneAtATime() {
+        if (panel.most > 1) Thread.sleep(2000)
+        assertEquals("${panel.overlaps}", 1, panel.most)
+    }
     private fun isScreenKeptOn() = look { it.window.attributes.flags and FLAG_KEEP_SCREEN_ON != 0 }
 
     @Test
     fun aFilmPlaysFromWhereItIsAsked() {
         load(1, "movie/vod.mp4", more = ", startAtSec: 4")
         playing(1)
-        assertEquals("player.tracks 1,player.firstFrame 1,player.playing 1", heard())
+        // The first picture may be there before there is enough to go on.
+        assertEquals("player.tracks 1,player.firstFrame 1,player.playing 1", heard().replace("player.stalled 1,", ""))
         eventually("the time moves") { sec() > 4.4 }
         assertTrue("${sec()}", sec() < 8)
         assertEquals(10.0, (js("time.durationSec") as Number).toDouble(), 0.2)
@@ -63,7 +68,7 @@ class PlayerTest : InTheApp() {
         eventually("the screen may sleep") { !isScreenKeptOn() }
         tell("release")
         eventually("released") { heard().endsWith("player.released 1") }
-        assertEquals(1, panel.most)
+        oneAtATime()
     }
 
     @Test
@@ -93,7 +98,7 @@ class PlayerTest : InTheApp() {
             if (seq % 3 == 0) playing(seq) else Thread.sleep(seq * 20L)
         }
         playing(11)
-        assertEquals(1, panel.most)
+        oneAtATime()
         assertEquals(1, panel.open)
         tell("release", seq = 11)
         eventually("the last is closed") { panel.open == 0 }
@@ -146,7 +151,7 @@ class PlayerTest : InTheApp() {
         tell("seek", ", sec: 1", seq = 2)
         Thread.sleep(500)
         assertTrue(heard().endsWith("player.ended 1"))
-        assertEquals(1, panel.most)
+        oneAtATime()
     }
 
     @Test
@@ -199,7 +204,7 @@ class PlayerTest : InTheApp() {
         clear()
         load(2, "cuts/vod.mp4")
         eventually("or the end of it") { heard().endsWith("player.error 2001 network 2,player.released 2") }
-        assertEquals(1, panel.most)
+        oneAtATime()
     }
 
     @Test
@@ -245,7 +250,7 @@ class PlayerTest : InTheApp() {
         openAndGreet()
         channel(1)
         playing(1)
-        assertEquals(1, panel.most)
+        oneAtATime()
         say("{ type: 'app.exit', id: 99 }")
         eventually("closed after the exit") { panel.open == 0 }
     }

@@ -172,6 +172,6 @@ class WireTest {
         assertFalse(opened.await(300, TimeUnit.MILLISECONDS))
         cut(wires.first())
         assertTrue(opened.await(2, TimeUnit.SECONDS))
-        assertEquals(1, panel.most)
+        assertEquals("${panel.overlaps}", 1, panel.most)
     }
 }

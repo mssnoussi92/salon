@@ -50,7 +50,7 @@ ADR-0021 §4, and "The player" in `core/ports/native.ts`. Each is a test that pa
 ADR-0021 §3, §4, §6, §11 · ADR-0005 · 03 §3.4.5 to §3.4.7 · AND-01 §11 (traps) · 05 §4.11 ("Subtitles the app draws").
 
 ## 5. Files and lane
-- **a:** `apps/android` (`PlayerLock`, `MediaStream`, `Wire`, `Way`, `Words`, `Stage`, and the calls to them), `docs/toolchain-lock.md` (Media3 1.11.1), two films in `packages/test-fixtures/mock-provider/media`, `android.yml` (an input that writes the libraries' checksums again).
+- **a:** `apps/android` (`PlayerLock`, `MediaStream`, `Wire`, `Way`, `Words`, `Stage`, and the calls to them), `docs/toolchain-lock.md` (Media3 1.11.1), two films in `packages/test-fixtures/mock-provider/media`, `gradle/verification-metadata.xml` (the libraries' checksums) and `android.yml` (an input that writes them again).
 - **b:** `packages/platform-android`, `core/capabilities/android-app.ts`. Its one line in `apps/web/src/android/platform.ts` waits for `AND-03`'s composition.
 - **Must not touch:** `core/ports/native.ts`, `core/schemas/native.ts`, the screens.
 
