@@ -1,7 +1,8 @@
 # The Android app (AND-02; ADR-0021 §10): builds it, checks it and tries it on emulators. Beside
 # ci.yml and never required: the web's pull requests don't wait for it. It holds no secret and signs
-# nothing real: "Salon" and "Salon staging" are built unsigned and not kept; the artifact is "Salon
-# check", with its own id and a key this run makes and throws away.
+# nothing real. "Salon" is built unsigned and not kept. "Salon staging" is kept unsigned for 7 days,
+# except for a pull request: the laptop signs it (scripts/android-app.sh, docs/06 §5.3). "Salon check"
+# is for the tests, with its own id and a key this run makes and throws away.
 # A change of shared code alone (packages/ui, packages/core, app.ts) starts no run, though SalonTest presses
 # keys by their words there: run it by hand, or the next Android pull request finds it (AND-07: nightly).
 name: Android
@@ -90,6 +91,8 @@ jobs:
             "${tools}/aapt2" dump badging "${apk}" | grep -E '^(package|application-label:|leanback|launchable)'
             if "${tools}/apksigner" verify "${apk}" > /dev/null 2>&1; then echo "${app} is signed"; exit 1; fi
           done
+          mkdir -p out/staging
+          cp "${out}/staging/release/app-staging-release-unsigned.apk" out/staging/salon-staging-unsigned.apk
           "${tools}/aapt2" dump badging out/apk/salon-check.apk > badging.txt
           grep "^package: name='household.salon.app.check'" badging.txt
           "${tools}/apksigner" verify out/apk/salon-check.apk
@@ -97,6 +100,15 @@ jobs:
           for file in *.apk; do
             echo "${file}: $(stat -c %s "${file}") bytes, SHA-256 $(sha256sum "${file}" | cut -d' ' -f1)"
           done | tee -a "${GITHUB_STEP_SUMMARY}"
+
+      - name: Keep "Salon staging", unsigned, for 7 days
+        if: github.event_name != 'pull_request'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: salon-staging-unsigned
+          path: out/staging/salon-staging-unsigned.apk
+          if-no-files-found: error
+          retention-days: 7
 
       - name: Reports, when something failed
         if: failure()
