@@ -16,8 +16,9 @@ export const accountsEn = {
   /** The list's accessible name (05 §7.3). */
   'accounts.list': 'Saved accounts',
   /** The browser keeps no data for Salon (03 §6.4): the account lives for the page's life. */
-  'accounts.page':
-    'This browser isn’t letting Salon save anything, so this account lasts until the page is reloaded.',
+  'accounts.page': import.meta.env.SALON_ANDROID
+    ? 'This device isn’t letting Salon save anything, so this account lasts until Salon is closed.'
+    : 'This browser isn’t letting Salon save anything, so this account lasts until the page is reloaded.',
   /** 05 §4.15.2: why, then what to do. */
   'accounts.empty': 'No account is saved on this device.',
   'accounts.empty.secondary': 'Add one to start watching.',

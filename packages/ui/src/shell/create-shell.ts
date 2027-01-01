@@ -18,7 +18,7 @@ import { loadAround } from './around.ts';
 import { createHeaderModel, HEADER_SCOPE, type HeaderModel } from './header/header-model.ts';
 import { hasSearch, sectionFallbacks } from './header/sections.ts';
 import { openLeaveDialog } from './leave-dialog.tsx';
-import { createNavigation } from './navigation.ts';
+import { createNavigation, screenScope } from './navigation.ts';
 import { createOverlays } from './overlays.ts';
 import { ShellView } from './shell-view.tsx';
 import { backClimbs } from './stage/back-climbs.ts';
@@ -60,8 +60,8 @@ export interface ShellOptions {
   readonly focus: FocusKeeper;
   readonly platform?: Platform;
   /**
-   * "Leave Salon?" → Leave (ADR-0006 §4 step 4): the platform's exit; on the web the input source's
-   * (back past its history trap). True: the page is going. False: it can't, so the device's next
+   * Back from Home in the Android app; "Leave Salon?" → Leave in a browser (ADR-0006 §4 step 4): the
+   * platform's exit; on the web the input source's (back past its history trap). True: the page is going. False: it can't, so the device's next
    * Back leaves and a toast says so. Absent: Leave only closes the dialog.
    */
   readonly exit?: () => boolean;
@@ -122,7 +122,9 @@ export interface Shell {
   /**
    * Back, steps 2 to 4 of 03 §3.6, for a `back` the focused node didn't consume (step 1): closes
    * the top dialog (`'overlay'`), else goes to the top line of a section (`'top-line'`, the TV's Live TV,
-   * Movies and Series), else pops the screen and gives its focus back (`'screen'`), else opens "Leave Salon?" with Stay focused (`'root'`, US-12 AC3). The address bar is written again.
+   * Movies and Series), else pops the screen and gives its focus back (`'screen'`), else (`'root'`,
+   * US-12 AC3) leaves the Android app, by Home's first card on the TV, or in a browser opens "Leave
+   * Salon?" with Stay focused. The address bar is written again.
    */
   back(): BackOutcome;
   /** Renders the shell into `element` and opens the first screen. */
@@ -213,6 +215,23 @@ export function createShell(options: ShellOptions): Shell {
     ...(options.images === undefined ? {} : { images: options.images }),
   };
 
+  /**
+   * The Android app's first Back on the TV's Home, from the top line or the line under it: its first card,
+   * as from any other of its cards (05 §5.2 row 10). Inside the screen, Home's own Back has had the press.
+   */
+  const toFirstCard = (): boolean => {
+    const screen = screenScope(navigation.screen.get().key);
+    const inside = (): boolean =>
+      options.engine.focused.get()?.id.startsWith(`${screen}/`) === true;
+    if (ui.mode.get() !== 'tv' || inside()) return false;
+    options.engine.focus(screen);
+    // Nothing to focus there: a screen that loads is no reason to stay.
+    if (!inside()) return false;
+    const at = options.clock.monotonic();
+    options.engine.handle({ action: 'back', phase: 'down', heldMs: 0, at, source: 'keys' });
+    return true;
+  };
+
   const back = (): BackOutcome => {
     let outcome: BackOutcome = 'root';
     const inside = stage.parts.titleLine.get()?.onBack;
@@ -226,7 +245,11 @@ export function createShell(options: ShellOptions): Shell {
       options.engine.focus(HEADER_SCOPE);
       outcome = 'top-line';
     } else if (navigation.back()) outcome = 'screen';
-    else openLeaveDialog(overlays, options.i18n, options.exit);
+    // Home or Welcome, and nothing under it: the Android app leaves, as Android's own do; a browser asks
+    // first (05 §5.2 row 10, J5).
+    else if (import.meta.env.SALON_ANDROID) {
+      if (!toFirstCard()) options.exit?.();
+    } else openLeaveDialog(overlays, options.i18n, options.exit);
     navigation.mirror();
     return outcome;
   };

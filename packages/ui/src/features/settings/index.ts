@@ -5,11 +5,18 @@
 // rows, each registered only when the root hands that page in (`SettingsDeps.pages`). The screens
 // are lazy chunks (04 B7): this entry stays in the first download, so it holds the route table.
 import type { FeatureModule, RouteDef } from '../../shell/types.ts';
-import { ABOUT_PATH, LICENCES_PATH, PAGE_PATHS, SECTION_PATH, SETTINGS_PATH } from './paths.ts';
+import {
+  ABOUT_PATH,
+  LICENCES_PATH,
+  PAGE_PATHS,
+  SECTION_PATH,
+  SERVER_PATH,
+  SETTINGS_PATH,
+} from './paths.ts';
 import type { SettingsDeps, SettingsPages, SettingsShared } from './types.ts';
 
 export type { SettingsData, SettingsDeps, SettingsPages, StartScreen } from './types.ts';
-export { ABOUT_PATH, SETTINGS_PATH };
+export { ABOUT_PATH, SERVER_PATH, SETTINGS_PATH };
 
 /** Two panes under a wall that explains the row in hand (05 §3.2, §4.12). */
 const SETTINGS_STAGE = { tableTop: 376 } as const;
@@ -18,7 +25,13 @@ export function settingsFeature({ data, salon, ...deps }: SettingsDeps): Feature
   const shared: SettingsShared = { ...deps, known: null, knownLicences: null, knownFilms: false };
   const pages: SettingsPages = deps.pages ?? {};
   const contributed: RouteDef[] = [];
-  for (const id of ['tracks', 'languages', 'diagnostics'] as const) {
+  const ids = [
+    'tracks',
+    'languages',
+    'diagnostics',
+    ...(import.meta.env.SALON_ANDROID ? (['homeserver'] as const) : []),
+  ] as const;
+  for (const id of ids) {
     const load = pages[id];
     if (load !== undefined)
       contributed.push({ pattern: PAGE_PATHS[id], touchLight: 'section', load });

@@ -44,11 +44,13 @@ export const onboardingEn = {
   /** PRD §7 L6, the short disclaimer: at the foot of the first-launch screen. */
   'onboarding.welcome.rights': 'You are responsible for having the rights to the sources you add.',
   /** WSK-02: the browser threw Salon's data away (the eviction canary, 03 §6.5). */
-  'onboarding.welcome.lost':
-    'This browser deleted what Salon had saved on this device, so your account needs to be added again.',
+  'onboarding.welcome.lost': import.meta.env.SALON_ANDROID
+    ? 'This device deleted what Salon had saved, so your account needs to be added again.'
+    : 'This browser deleted what Salon had saved on this device, so your account needs to be added again.',
   /** WSK-02: an account is saved, but its session didn't open. */
-  'onboarding.welcome.notopened':
-    'Salon couldn’t open your saved account. Add it again, or reload the page.',
+  'onboarding.welcome.notopened': import.meta.env.SALON_ANDROID
+    ? 'Salon couldn’t open your saved account. Add it again, or close Salon and open it again.'
+    : 'Salon couldn’t open your saved account. Add it again, or reload the page.',
 
   /** 05 §4.2 TV wireframe: the form on its own page. */
   'onboarding.form.title': 'Add an account',
@@ -58,11 +60,13 @@ export const onboardingEn = {
     'Type your provider’s details, or paste the link or message they sent you.',
   'onboarding.form.back': 'Back',
   /** WSK-02: the account is saved in this browser's storage (US-10 AC1). */
-  'onboarding.form.saved':
-    'Salon saves your account in this browser, so you won’t need to type it again here. You can rename or delete it in Accounts.',
+  'onboarding.form.saved': import.meta.env.SALON_ANDROID
+    ? 'Salon saves your account in this app, so you won’t need to type it again here. You can rename or delete it in Accounts.'
+    : 'Salon saves your account in this browser, so you won’t need to type it again here. You can rename or delete it in Accounts.',
   /** The browser keeps no data for Salon (03 §6.4): the details live for the page's life. */
-  'onboarding.form.page':
-    'This browser isn’t letting Salon save anything, so your details stay on this page only: reloading it asks for them again.',
+  'onboarding.form.page': import.meta.env.SALON_ANDROID
+    ? 'This device isn’t letting Salon save anything, so your details last until Salon is closed.'
+    : 'This browser isn’t letting Salon save anything, so your details stay on this page only: reloading it asks for them again.',
   'onboarding.form.paste': 'Paste the link or message from your provider',
   'onboarding.form.paste.placeholder': 'Paste here',
   /** 05 §4.2: "Filled in from your paste: server, username, password"; then what is still empty. */

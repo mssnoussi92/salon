@@ -1,7 +1,10 @@
 // Where the home server is (AND-03; ADR-0021 §3.4): the person types it, the first time a feature needs
 // it. Salon has none of its own to propose (AGENTS.md rules 1 and 2), and works without.
 // - What is typed is an origin: `http` or `https`, a host, a port. Nothing else goes through: no login,
-//   no path, no question. Without a scheme it is `http`, as the household's server is (ADR-0013).
+//   no path, no question. Typing is slow on a TV, so the scheme may be left out: both are asked, and
+//   `http` wins, as the household's server speaks it (ADR-0013).
+// - Without a port it is the scheme's own (80, 443). No other is tried: the household's second channel,
+//   for tests, answers on one, and must never be taken for the first.
 // - It is kept only once it has answered `/api/v1/capabilities` as a Salon server does.
 // - The page's parts read it as they are made, so a new address counts from the next start: who keeps
 //   one loads the page again.
@@ -65,6 +68,16 @@ export interface ServerAddress {
   forget(): boolean;
 }
 
+/** The addresses that the typed words may mean, the preferred one first. */
+function candidates(typed: string): readonly string[] {
+  const text = typed.trim();
+  const all = SCHEME.test(text) ? [text] : [`http://${text}`, `https://${text}`];
+  return all.flatMap((each) => parseServerAddress(each) ?? []);
+}
+
+/** With two answers, the one that helps more: something answers there, before nothing does. */
+const TOLD: readonly Wrong[] = ['offline', 'not-salon', 'unreachable'];
+
 export function createServerAddress(deps: ServerAddressDeps): ServerAddress {
   const { http, kept } = deps;
 
@@ -111,13 +124,19 @@ export function createServerAddress(deps: ServerAddressDeps): ServerAddress {
       return server === null ? null : `${server}${API}`;
     },
     async use(typed, signal) {
-      const server = parseServerAddress(typed);
-      if (server === null) return 'not-an-address';
-      const wrong = await check(server, signal);
-      if (wrong !== null) return wrong;
-      // Given up while the answer came: nothing changes behind the person's back.
-      if (signal?.aborted === true) return 'unreachable';
-      return kept.write(server) ? 'kept' : 'not-kept';
+      const servers = candidates(typed);
+      if (servers.length === 0) return 'not-an-address';
+      // Asked together: one that says nothing takes its whole time.
+      const asked = servers.map((server) => ({ server, answer: check(server, signal) }));
+      const wrongs: Wrong[] = [];
+      for (const { server, answer } of asked) {
+        const wrong = await answer;
+        // Given up while the answer came: nothing changes behind the person's back.
+        if (signal?.aborted === true) return 'unreachable';
+        if (wrong === null) return kept.write(server) ? 'kept' : 'not-kept';
+        wrongs.push(wrong);
+      }
+      return TOLD.find((each) => wrongs.includes(each)) ?? 'unreachable';
     },
     forget: () => kept.write(undefined),
   };

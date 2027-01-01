@@ -56,10 +56,12 @@ export const onboardingFr = {
   'onboarding.welcome.about': 'À propos',
   'onboarding.welcome.rights':
     'Vous êtes responsable de disposer des droits sur les sources que vous ajoutez.',
-  'onboarding.welcome.lost':
-    'Ce navigateur a effacé ce que Salon avait enregistré sur cet appareil : ajoutez de nouveau votre compte.',
-  'onboarding.welcome.notopened':
-    'Salon n’a pas pu ouvrir votre compte enregistré. Ajoutez-le de nouveau, ou rechargez la page.',
+  'onboarding.welcome.lost': import.meta.env.SALON_ANDROID
+    ? 'Cet appareil a effacé ce que Salon avait enregistré\u202f: ajoutez de nouveau votre compte.'
+    : 'Ce navigateur a effacé ce que Salon avait enregistré sur cet appareil : ajoutez de nouveau votre compte.',
+  'onboarding.welcome.notopened': import.meta.env.SALON_ANDROID
+    ? 'Salon n’a pas pu ouvrir votre compte enregistré. Ajoutez-le de nouveau, ou fermez Salon et rouvrez-le.'
+    : 'Salon n’a pas pu ouvrir votre compte enregistré. Ajoutez-le de nouveau, ou rechargez la page.',
 
   'onboarding.form.title': 'Ajouter un compte',
   'onboarding.form.lead.tv':
@@ -67,10 +69,12 @@ export const onboardingFr = {
   'onboarding.form.lead':
     'Saisissez les informations de votre fournisseur, ou collez le lien ou le message qu’il vous a envoyé.',
   'onboarding.form.back': 'Retour',
-  'onboarding.form.saved':
-    'Salon enregistre votre compte dans ce navigateur\u202F: vous n’aurez plus à le saisir ici. Vous pouvez le renommer ou le supprimer dans «\u202FComptes\u202F».',
-  'onboarding.form.page':
-    'Ce navigateur ne laisse pas Salon enregistrer de données : vos informations ne restent que sur cette page, et vous seront redemandées si vous la rechargez.',
+  'onboarding.form.saved': import.meta.env.SALON_ANDROID
+    ? 'Salon enregistre votre compte dans cette application\u202F: vous n’aurez plus à le saisir ici. Vous pouvez le renommer ou le supprimer dans «\u202FComptes\u202F».'
+    : 'Salon enregistre votre compte dans ce navigateur\u202F: vous n’aurez plus à le saisir ici. Vous pouvez le renommer ou le supprimer dans «\u202FComptes\u202F».',
+  'onboarding.form.page': import.meta.env.SALON_ANDROID
+    ? 'Cet appareil ne laisse pas Salon enregistrer de données\u202f: vos informations ne restent que jusqu’à la fermeture de Salon.'
+    : 'Ce navigateur ne laisse pas Salon enregistrer de données : vos informations ne restent que sur cette page, et vous seront redemandées si vous la rechargez.',
   'onboarding.form.paste': 'Collez le lien ou le message de votre fournisseur',
   'onboarding.form.paste.placeholder': 'Collez ici',
   'onboarding.form.paste.filled': (filled: readonly LoginField[], missing: readonly LoginField[]) =>

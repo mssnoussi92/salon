@@ -99,18 +99,26 @@ export const errorsEn = {
   'errors.storage.full': plain('This device is out of space'),
   'errors.storage.full.sentence': (f: WordsFacts): string =>
     f.place === 'check'
-      ? 'Salon couldn’t save your account. Free some space in this browser, then try again.'
-      : 'Salon couldn’t save this. Free some space in this browser, then try again.',
+      ? import.meta.env.SALON_ANDROID
+        ? 'Salon couldn’t save your account. Free some space on this device, then try again.'
+        : 'Salon couldn’t save your account. Free some space in this browser, then try again.'
+      : import.meta.env.SALON_ANDROID
+        ? 'Salon couldn’t save this. Free some space on this device, then try again.'
+        : 'Salon couldn’t save this. Free some space in this browser, then try again.',
   'errors.storage.lost': plain('Salon’s saved data is gone'),
   'errors.storage.lost.sentence': plain(
-    'This browser deleted what Salon had saved. Check your account again to add it back.',
+    import.meta.env.SALON_ANDROID
+      ? 'This device deleted what Salon had saved. Check your account again to add it back.'
+      : 'This browser deleted what Salon had saved. Check your account again to add it back.',
   ),
   'errors.data.partial': plain('Some of this didn’t load'),
   'errors.data.partial.sentence': plain('The provider sent some items Salon couldn’t read.'),
   'errors.unknown.sentence': (f: WordsFacts): string =>
     f.place === 'play'
       ? 'Try again. If it keeps happening, go back and open it again.'
-      : 'Try again. If it keeps happening, reload the page.',
+      : import.meta.env.SALON_ANDROID
+        ? 'Try again. If it keeps happening, close Salon and open it again.'
+        : 'Try again. If it keeps happening, reload the page.',
 
   'errors.action.retry': 'Try again',
   /** A format failure's Try again (US-28 AC4), as the film page says it. */
@@ -125,7 +133,7 @@ export const errorsEn = {
   'errors.action.next.channel': 'Next channel',
   'errors.action.open.external': 'Open in another app',
   'errors.action.clear.cache': 'Clear cache',
-  'errors.action.reload': 'Reload',
+  'errors.action.reload': import.meta.env.SALON_ANDROID ? 'Start Salon again' : 'Reload',
   'errors.action.new.code': 'Get a new code',
   'errors.action.receive': 'Receive from phone',
 

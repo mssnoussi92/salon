@@ -28,7 +28,11 @@ import {
   type NativeBridge,
   type ServerAddress,
 } from '@salon/platform-android';
-import { createInputSource as createPageInput, createShell as createPageShell } from '@salon/ui';
+import {
+  createInputSource as createPageInput,
+  createShell as createPageShell,
+  type HomeServerAddress,
+} from '@salon/ui';
 import { createUnderlay } from '@salon/ui/underlay';
 import { webDevice as deviceOfPage } from '../platform/device.ts';
 import type * as Web from '../platform/index.ts';
@@ -99,6 +103,17 @@ function keptServer(storage: NativeApp['storage']) {
         return false;
       }
     },
+  };
+}
+
+/** The home server's page: its address, as typed here (05 §4.12.5). */
+export function homeServer(restart: () => void): HomeServerAddress {
+  const { server } = app();
+  return {
+    origin: () => server.origin(),
+    use: (typed, signal) => server.use(typed, signal),
+    forget: () => server.forget(),
+    restart,
   };
 }
 
