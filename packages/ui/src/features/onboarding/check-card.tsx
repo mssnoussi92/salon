@@ -39,6 +39,7 @@ import { useApp, useUiMode } from '../../shell/context.ts';
 import { FocusZone, useFocusEngine } from '../../shell/focus/index.ts';
 import { TABLE_SCOPE } from '../../shell/header/header-model.ts';
 import { expiryChip, statusChip } from '../../shell/header/expiry.ts';
+import { pageReveal } from '../../shell/page-reveal.ts';
 import { useStage, useTableSlot, useWall } from '../../shell/stage/use-stage.ts';
 import { useStore } from '../../shell/use-store.ts';
 import { UTILITY_CLASSES } from '../../styles/index.ts';
@@ -457,7 +458,7 @@ export function CheckCard({ model, keeping }: CheckCardProps) {
   );
   return (
     <section class={walled ? styles.walled : undefined} aria-label={t('onboarding.card.title')}>
-      <FocusZone id="check" layout="column" onBack={back}>
+      <FocusZone id="check" layout="column" onBack={back} reveal={pageReveal}>
         {walled ? (
           ui === 'desktop' && (
             <div class={styles.back}>

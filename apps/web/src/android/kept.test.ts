@@ -14,6 +14,7 @@ import {
 } from '../accounts.test-support.ts';
 import type { App } from '../app.ts';
 import { screenName, warmUpScreens, WELCOME } from '../screens.test-support.ts';
+import type { WebSession } from '../session.ts';
 import { startAndroid } from './start.ts';
 
 vi.mock('../platform/index.ts', () => import('./platform.ts'));
@@ -195,7 +196,7 @@ it('one login that Android can’t read closes that account alone, and nobody el
     'USER3',
   ]);
   if (lost === undefined) throw new Error('no account');
-  expect(await session.saved.activate(lost)).toEqual({ kind: 'done' });
+  expect(await (session as WebSession).saved.activate(lost)).toEqual({ kind: 'done' });
   expect(session.active.get()?.id).toBe(lost);
 });
 

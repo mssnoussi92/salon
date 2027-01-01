@@ -76,7 +76,7 @@ ADR-0021 §2, §7.4, §10, §11 · 03 §5.4, §5.6, §6.5 · [AND-03](AND-03.md)
 ## 7. Test plan
 - **JVM:** `KeptRulesTest` (real files and AES, keys in memory), `BridgeRulesTest` (order, log lines).
 - **Emulators:** `KeptTest` asks the bridge. `SalonTest` is Salon itself: it signs in, and looks for the login in every database of the page; then, in a second run with the app stopped in between, the account is there, and there again once the WebView's storage is deleted.
-- **Page:** real `salon-library` on the in-memory storage and the fake app: loss, start after start, refusals, a stop between two writes, Reset app. `apps/web/src/android/kept.test.ts`: the same through the app's own start.
+- **Page:** real `salon-library` on the in-memory storage and the fake app: loss, start after start, refusals, a stop between two writes, Reset app. `apps/web/src/android/kept.test.ts`: the same through the app's own start, and a login that can't be read at one start and can at the next, with somebody else's account saved in between. The three ways of §3 each have a test with another user name; the card, one on every screen of 05 §3.
 - **Device checks** (Fold 4, CHiQ): an account opens after a restart; a film's place after a power cut.
 
 ## 8. Budgets
