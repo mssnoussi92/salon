@@ -135,7 +135,8 @@ export function createKeptStorage(deps: KeptStorageDeps): KeptStorage {
     const { db } = library;
     try {
       const { copy } = await bridge.ask({ type: 'library.load' });
-      if (copy !== null) {
+      // An empty one is none: what "Reset app" leaves.
+      if (copy !== null && copy !== '') {
         log.info('library copy: given back', { accounts: await restoreCopy(library, copy) });
         return;
       }

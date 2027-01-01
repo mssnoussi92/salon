@@ -309,6 +309,8 @@ describe('Reset app', () => {
     const next = await on.start();
     expect(await next.favourites()).toEqual([]);
     expect(on.rows('accounts')).toEqual([]);
+    await next.quiet(QUIET);
+    expect(copyIn(app)).toMatchObject({ favourites: [], appAccounts: [] });
   });
 
   it('deletes nothing when the copy can’t be emptied', async () => {
