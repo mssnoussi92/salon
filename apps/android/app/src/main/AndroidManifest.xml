@@ -1,10 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- One app for the phone, the tablet and the TV (ADR-0021 §1). -->
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
 
     <uses-permission android:name="android.permission.INTERNET" />
     <!-- To say "offline" and not "unreachable". -->
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <!-- Media3 asks for it, to play with the screen off. Nothing plays then before AND-09. -->
+    <uses-permission
+        android:name="android.permission.WAKE_LOCK"
+        tools:node="remove" />
 
     <uses-feature
         android:name="android.software.leanback"
