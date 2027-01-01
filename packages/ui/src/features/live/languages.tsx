@@ -19,7 +19,7 @@ import type { LiveEntry, SalonLanguage } from './live-view.ts';
 import { LANGUAGES } from './lists.ts';
 
 /** The languages that have an entry, in the rail's order; "Adult" has none. */
-export const languagesOf = (rows: readonly LiveEntry[]): readonly SalonLanguage[] => [
+const languagesOf = (rows: readonly LiveEntry[]): readonly SalonLanguage[] => [
   ...new Set(
     rows.flatMap(({ salon }) => {
       const group = salon?.of?.group;
@@ -29,7 +29,7 @@ export const languagesOf = (rows: readonly LiveEntry[]): readonly SalonLanguage[
 ];
 
 /** The entry of `group` to land on, from the row `from`: the same theme, else its first. */
-export function entryIn(
+function entryIn(
   rows: readonly LiveEntry[],
   group: SalonLanguage,
   from: LiveEntry | undefined,

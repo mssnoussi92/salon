@@ -4,8 +4,14 @@
     "catalog": "warn"
   },
   "workspaces": {
+    ".": {
+      "entry": ["apps/android/app/src/check/assets/web/check/*.js"]
+    },
     "apps/web": {
       "entry": ["src/android/{main,data-worker}.ts"]
+    },
+    "server/companion": {
+      "entry": ["bench/{tmdb-share,tmdb-share-build}.ts"]
     },
     "tools": {
       "project": ["**/*.ts"],
