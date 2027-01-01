@@ -29,7 +29,7 @@ import { maskNickname } from '../accounts/nickname.ts';
 import { UNCHECKED } from '../accounts/records.ts';
 import { cleanNickname, outReason } from '../accounts/rules.ts';
 import type { AccountDraft, AccountView, Countdown } from '../accounts/types.ts';
-import { draftFrom, identityOf, savedOn, serverOf } from './same-account.ts';
+import { draftFrom, identityOf, savedOn, serverOf, type SavedThere } from './same-account.ts';
 import type {
   HandoffReceiver,
   HandoffServiceDeps,
@@ -60,6 +60,8 @@ interface Entry {
   queued: boolean;
   /** Was ticked by hand without an answer when it was checked again. */
   anyway: boolean;
+  /** The accounts saved here whose login is lost, as this row was matched. */
+  lost: SavedThere['lost'];
   row: ReceivedAccount;
 }
 
@@ -270,6 +272,7 @@ export function createReceiver(deps: HandoffServiceDeps): HandoffReceiver {
         nickname,
         queued: true,
         anyway: false,
+        lost: new Set(),
         row: {
           key: String(i),
           nickname: maskNickname(nickname, server, [username, password]),
@@ -292,12 +295,11 @@ export function createReceiver(deps: HandoffServiceDeps): HandoffReceiver {
 
   /** Which rows update an account saved here (ADR-0012 §9). */
   async function match(list: readonly Entry[]): Promise<void> {
-    const identities = list.map(({ server, draft }) => identityOf(server, draft.secrets.username));
-    const wanted = list.map(({ server }, i) => ({ server, identity: identities[i] ?? null }));
-    const saved = await savedOn(wanted, deps);
-    for (const [i, entry] of list.entries()) {
-      const identity = identities[i] ?? null;
-      const updates = identity === null ? undefined : saved.get(identity);
+    const { known, lost } = await savedOn(new Set(list.map((entry) => entry.server)), deps);
+    for (const entry of list) {
+      entry.lost = lost;
+      const identity = identityOf(entry.server, entry.draft.secrets.username);
+      const updates = identity === null ? undefined : known.get(identity);
       if (updates !== undefined) entry.row = { ...entry.row, updates };
     }
   }
@@ -362,9 +364,9 @@ export function createReceiver(deps: HandoffServiceDeps): HandoffReceiver {
 
   /**
    * ADR-0012 §10: a new account that answered Active is offered the place of a saved one of its
-   * server that is out, or nearly: the first in Accounts' order that no received account matches
-   * and no other row is offered. The checks of one server run in the list's order, so the first
-   * such row gets the first offer; an offer never moves.
+   * server that is out, or nearly, or whose login is lost: the first in Accounts' order that no
+   * received account matches and no other row is offered. The checks of one server run in the list's
+   * order, so the first such row gets the first offer; an offer never moves.
    */
   function offerOn(entry: Entry): void {
     if (entry.row.updates !== null || entry.row.offer !== null) return;
@@ -374,7 +376,7 @@ export function createReceiver(deps: HandoffServiceDeps): HandoffReceiver {
       if (row.offer !== null) taken.add(row.offer.id);
     }
     for (const view of session.accounts.get()) {
-      const why = offerable(view);
+      const why = entry.lost.has(view.id) ? 'lost' : offerable(view);
       if (why === null || taken.has(view.id)) continue;
       if (deps.account(view.id)?.sourceKey !== entry.server) continue;
       const { id, nickname, countdown } = view;

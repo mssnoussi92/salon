@@ -152,19 +152,19 @@ it('moves the login that an older build left in the database', async () => {
   expect(inDatabase(storage, 'secrets')).toEqual([]);
 });
 
-it('one login that Android lost closes that account alone; typed again, it is repaired', async () => {
+it('one login that Android can’t read closes that account alone, and nobody else’s takes its place', async () => {
   const storage = createMemoryStorage();
   const first = await start(storage);
   await addAccount(first);
   const good = first.session.active.get()?.id;
   await addAccount(first, 'USER2');
-  const inUse = first.session.active.get()?.id;
+  const lost = first.session.active.get()?.id;
   const between = (port: SalonNativePort): SalonNativePort => {
     const page: SalonNativePort = {
       onmessage: null,
       postMessage: (text) => port.postMessage(text),
     };
-    // As the app answers for a file whose key is gone.
+    // As the app answers for a file whose key is gone, or that the Keystore refuses for now.
     port.onmessage = ({ data }) =>
       page.onmessage?.({
         data: data.replace(
@@ -174,16 +174,29 @@ it('one login that Android lost closes that account alone; typed again, it is re
       });
     return page;
   };
-  const { session } = await start(storage, between);
-  expect(session.active.get()?.id).toBe(good);
-  expect(session.problem.get()).toBeNull();
-  const checked = await session.check(
-    { ...FIELDS, username: 'USER2' },
+  const second = await start(storage, between);
+  expect(second.session.active.get()?.id).toBe(good);
+  expect(second.session.problem.get()).toBeNull();
+  // A third person's account on that server: the card asks, and it is saved beside the lost one.
+  const checked = await second.session.check(
+    { ...FIELDS, username: 'USER3' },
     new AbortController().signal,
   );
   if (checked.kind !== 'checked') throw new Error(checked.kind);
-  expect(checked.replace?.id).toBe(inUse);
-  expect(inDatabase(storage, 'accounts')).toHaveLength(2);
+  expect(checked.replace).toMatchObject({ id: lost, lost: true });
+  await checked.account.save('Nour');
+
+  // The Keystore answers again: nothing was lost.
+  const { session } = await start(storage);
+  expect(inDatabase(storage, 'accounts')).toHaveLength(3);
+  expect(logins().map((login) => (login as { username?: unknown }).username)).toEqual([
+    'USER',
+    'USER2',
+    'USER3',
+  ]);
+  if (lost === undefined) throw new Error('no account');
+  expect(await session.saved.activate(lost)).toEqual({ kind: 'done' });
+  expect(session.active.get()?.id).toBe(lost);
 });
 
 it('the only login that Android lost: the account stays, and Salon says so without a loop', async () => {

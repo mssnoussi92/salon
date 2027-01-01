@@ -31,10 +31,11 @@ internal class TooLarge : IOException()
  * The app never reads what is in it. The one before the last stays too, and serves when the last is
  * damaged: gzip's own checksum tells. An empty copy means that the person wants none: both go.
  */
-internal class LibraryCopy(private val folder: File) {
+internal class LibraryCopy(private val folder: File, private val stream: (File) -> InputStream = { it.inputStream() }) {
     private val last = File(folder, "last")
     private val before = File(folder, "before")
 
+    /** Throws when Android can't read the last one now: it may be newer than the page knows, and stays. */
     fun save(copy: String) {
         if (copy.isEmpty()) {
             for (file in folder.listFiles().orEmpty()) Files.deleteIfExists(file.toPath())
@@ -45,23 +46,20 @@ internal class LibraryCopy(private val folder: File) {
             GZIPOutputStream(out).use { it.write(copy.toByteArray()) }
         }.toByteArray()
         // Never a damaged one over the good one before it. Stopped between the two moves, `before` serves.
-        if (isWhole(last)) Files.move(last.toPath(), before.toPath(), ATOMIC_MOVE)
+        if (last.exists() && twice { isWhole(last) }) Files.move(last.toPath(), before.toPath(), ATOMIC_MOVE)
         writeWhole(last, bytes)
     }
 
     /**
-     * Null: there is nothing to give back. None was ever kept, it was emptied, or both are damaged, and will
-     * be for ever. Throws when Android can't read one now: the page then leaves it as it is, and asks again.
+     * The last one, asked for twice before the one before it is given instead. Null: there is nothing to
+     * give back. None was ever kept, it was emptied, or both are damaged, and will be for ever. Throws when
+     * Android can't read one now: the page then leaves it as it is, and asks again.
      */
     fun load(): String? {
         var unread: IOException? = null
         for (file in listOf(last, before).filter { it.exists() }) {
             try {
-                return unpack(file) { String(it.readBytes()) }
-            } catch (_: ZipException) {
-                continue
-            } catch (_: EOFException) {
-                continue
+                return twice { whole(file) { String(it.readBytes()) } } ?: continue
             } catch (caught: IOException) {
                 unread = caught
             }
@@ -69,19 +67,21 @@ internal class LibraryCopy(private val folder: File) {
         return unread?.let { throw it }
     }
 
-    private fun isWhole(file: File): Boolean = try {
-        unpack(file) { unpacked ->
-            val some = ByteArray(16 * 1024)
-            do {
-                val read = unpacked.read(some)
-            } while (read >= 0)
-        }
-        true
-    } catch (_: IOException) {
-        false
-    }
+    private fun isWhole(file: File): Boolean = whole(file) { unpacked ->
+        val some = ByteArray(16 * 1024)
+        do {
+            val read = unpacked.read(some)
+        } while (read >= 0)
+    } != null
 
-    private fun <T> unpack(file: File, read: (InputStream) -> T): T = file.inputStream().use { read(GZIPInputStream(it)) }
+    /** Null: [file] is damaged, and will be for ever. Throws when Android can't read it now. */
+    private fun <T> whole(file: File, read: (InputStream) -> T): T? = try {
+        stream(file).use { read(GZIPInputStream(it)) }
+    } catch (_: ZipException) {
+        null
+    } catch (_: EOFException) {
+        null
+    }
 
     /** How long it is as [JSONObject] writes it, without building it. */
     private fun quoted(text: String): Int = text.sumOf(::width)

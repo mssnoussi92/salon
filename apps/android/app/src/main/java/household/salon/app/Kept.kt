@@ -6,6 +6,16 @@ import java.util.concurrent.Executor
 import java.util.concurrent.Executors
 import org.json.JSONObject
 
+private const val AGAIN_MS = 200L
+
+/** Android can refuse for a moment, its Keystore above all: it is asked again a moment later. */
+internal fun <T> twice(work: () -> T): T = try {
+    work()
+} catch (_: Exception) {
+    Thread.sleep(AGAIN_MS)
+    work()
+}
+
 /**
  * What the app keeps for its page, outside the WebView's own storage (AND-03b): the accounts' [Logins]
  * and the [LibraryCopy]. One thing at a time and in the order the page asked, on a thread of their own.

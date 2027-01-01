@@ -147,19 +147,10 @@ internal class Logins(private val folder: File, private val keys: KeyRing) {
 
     private fun bound(account: String) = "salon login $VERSION $account".toByteArray()
 
-    /** A Keystore can refuse for a moment, so it is asked again a moment later. */
-    private fun <T> twice(work: () -> T): T = try {
-        work()
-    } catch (_: Exception) {
-        Thread.sleep(AGAIN_MS)
-        work()
-    }
-
     private companion object {
         const val VERSION: Byte = 1
         const val AES_GCM = "AES/GCM/NoPadding"
         const val TAG_BITS = 128
-        const val AGAIN_MS = 200L
 
         /** A UUID's letters. */
         const val KEY_CHARS = 36

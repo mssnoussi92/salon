@@ -1,6 +1,7 @@
 package household.salon.app
 
 import java.io.File
+import java.io.IOException
 import java.util.Properties
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
@@ -179,6 +180,33 @@ class KeptRulesTest {
         File(copies, "last").run { delete(); writeBytes(byteArrayOf(1, 2, 3)) }
         File(copies, "before").writeBytes(byteArrayOf())
         assertNull(library.load())
+    }
+
+    @Test
+    fun `a last copy that can't be read for a moment is asked for again, and never written over`() {
+        var refusals = 0
+        val library = LibraryCopy(copies) { file ->
+            if (file.name == "last" && refusals > 0) {
+                refusals -= 1
+                throw IOException()
+            }
+            file.inputStream()
+        }
+        library.save("older")
+        library.save("newer")
+        refusals = 1
+        assertEquals("newer", library.load())
+        refusals = 1
+        library.save("newest")
+        // For longer than that: the one before it is given, and the last stays as it is.
+        refusals = 4
+        assertEquals("newer", library.load())
+        assertThrows(IOException::class.java) { library.save("since then") }
+        assertEquals(0, refusals)
+        assertEquals("newest", library.load())
+        library.save("since then")
+        File(copies, "last").delete()
+        assertEquals("newest", library.load())
     }
 
     @Test

@@ -754,14 +754,31 @@ describe('replace in place (US-08, over CORE-11a)', () => {
     started.accounts?.dispose();
   });
 
-  it('the add form: an account whose login is lost is the one replaced, when it is alone on that server (AND-03b)', async () => {
-    const { on, started, session, first } = await twoAccounts();
+  it('the add form: one of that server whose login is lost is offered, and said to be so; a new account goes beside it (AND-03b)', async () => {
+    const { on, started, session, first, second } = await twoAccounts();
     await started.stored?.db.delete('secrets', first);
-    const again = replaceOf(await session.check(FIELDS, signal()));
-    expect(again).toMatchObject({ id: first, nickname: 'Trial Monday', from: null });
-    expect(await again.replace()).toEqual({ kind: 'saved' });
+    // Its own user name or another: nobody can tell.
+    for (const username of ['USER', 'OTHER']) {
+      const maybe = replaceOf(await session.check({ ...FIELDS, username }, signal()));
+      expect(maybe).toMatchObject({ id: first, nickname: 'Trial Monday', from: null, lost: true });
+    }
+    // On another server it is nobody's matter.
+    expect(replaceOf(await session.check(SECOND, signal()))).toMatchObject({ id: second });
+    expect(replaceOf(await session.check(SECOND, signal())).lost).toBeUndefined();
+
+    const other = await session.check({ ...FIELDS, username: 'OTHER' }, signal());
+    if (other.kind !== 'checked') throw new Error(other.kind);
+    expect(await other.account.save('Another')).toEqual({ kind: 'saved' });
+    expect(libraryRows(on.memory)['accounts']).toHaveLength(3);
+    // Now that one is known by its user name, and it alone.
+    const again = replaceOf(await session.check({ ...FIELDS, username: 'OTHER' }, signal()));
+    expect(again).toMatchObject({ nickname: 'Another' });
+    expect(again.lost).toBeUndefined();
+
+    const mine = replaceOf(await session.check(FIELDS, signal()));
+    expect(await mine.replace()).toEqual({ kind: 'saved' });
     expect(session.active.get()?.id).toBe(first);
-    expect(libraryRows(on.memory)['accounts']).toHaveLength(2);
+    expect(libraryRows(on.memory)['accounts']).toHaveLength(3);
     started.accounts?.dispose();
   });
 

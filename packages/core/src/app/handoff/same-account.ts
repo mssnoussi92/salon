@@ -40,40 +40,30 @@ export function identityOf(server: SourceKey, username: string | undefined): str
   return user === '' ? null : `${server} ${user}`;
 }
 
-/** An account looked for among the saved ones. */
-export interface Wanted {
-  readonly server: SourceKey;
-  /** `identityOf`. */
-  readonly identity: string | null;
+/** The saved accounts on some servers. */
+export interface SavedThere {
+  /** By identity: the first in Accounts' order for each. */
+  readonly known: ReadonlyMap<string, AccountId>;
+  /**
+   * Their secrets are gone, or can't be read now (AND-03b). Nobody can tell whose they were, and the
+   * login may be fine at the next start: they match nothing, and only a person may replace one.
+   */
+  readonly lost: ReadonlySet<AccountId>;
 }
 
-/**
- * The saved accounts on the servers of `wanted`, by identity: the first in Accounts' order for each.
- * Nobody can tell whose one was when its secrets are gone or can't be read (AND-03b). Alone in that
- * case on its server, it is the one wanted account there that is nobody else's, if there is one only:
- * keeping it repairs the account instead of leaving it dead beside a second one. Otherwise it matches
- * nothing.
- */
 export async function savedOn(
-  wanted: readonly Wanted[],
+  servers: ReadonlySet<SourceKey>,
   deps: Pick<HandoffServiceDeps, 'session' | 'account' | 'secrets'>,
-): Promise<ReadonlyMap<string, AccountId>> {
-  const servers = new Set(wanted.map(({ server }) => server));
-  const found = new Map<string, AccountId>();
-  const lost: { readonly id: AccountId; readonly server: SourceKey }[] = [];
+): Promise<SavedThere> {
+  const known = new Map<string, AccountId>();
+  const lost = new Set<AccountId>();
   for (const { id } of deps.session.accounts.get()) {
     const server = deps.account(id)?.sourceKey;
     if (server === undefined || !servers.has(server)) continue;
     const stored = await deps.secrets.get(id).catch(() => undefined);
-    if (!holdsSecrets(stored)) lost.push({ id, server });
+    if (!holdsSecrets(stored)) lost.add(id);
     const identity = identityOf(server, stored?.username);
-    if (identity !== null && !found.has(identity)) found.set(identity, id);
+    if (identity !== null && !known.has(identity)) known.set(identity, id);
   }
-  for (const { id, server } of lost) {
-    if (lost.some((other) => other.server === server && other.id !== id)) continue;
-    const there = wanted.filter((each) => each.server === server).map((each) => each.identity);
-    const [one, ...more] = new Set(there.filter((each) => each !== null && !found.has(each)));
-    if (one != null && more.length === 0) found.set(one, id);
-  }
-  return found;
+  return { known, lost };
 }

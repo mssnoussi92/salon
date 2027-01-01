@@ -537,23 +537,23 @@ export function createSavedSession(deps: SavedSessionDeps): WebSession {
    * The saved account a login repeats (US-06's review: no second identical account): the first on
    * the same server (CORE-11a's `hostChange` says none) whose stored user name is the draft's.
    * Compared here only. After the browser deleted Salon's data, the leftovers go instead (`save`).
-   * Nobody can tell whose account it was when its login is lost (AND-03b): alone in that case on the
-   * server, it is the one the card replaces, by its name.
+   * With none, the first on that server whose login is lost, or can't be read now (AND-03b): nobody can
+   * tell whether it is this one, so the card asks (`lost`).
    */
   const sameAccount = async (draft: AccountDraft): Promise<Replacement | undefined> => {
     const user = draft.secrets.username;
     if (deps.details === undefined || user === undefined || problem.get() === 'storage-lost') {
       return undefined;
     }
-    const lost: AccountId[] = [];
+    let lost: AccountId | undefined;
     for (const view of session.accounts.get()) {
       if (accounts.hostChange(view.id, draft) !== null) continue;
       const stored = await deps.details.secrets.get(view.id).catch(() => undefined);
       if (stored?.username === user) return replacementOf(view.id, draft, true);
-      if (stored === undefined) lost.push(view.id);
+      if (stored === undefined) lost ??= view.id;
     }
-    const [only, ...more] = lost;
-    return only === undefined || more.length > 0 ? undefined : replacementOf(only, draft, true);
+    const maybe = lost === undefined ? undefined : replacementOf(lost, draft, true);
+    return maybe === undefined ? undefined : { ...maybe, lost: true };
   };
 
   /**
