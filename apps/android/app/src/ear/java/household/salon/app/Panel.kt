@@ -16,6 +16,7 @@ import kotlin.concurrent.thread
  * - `movie/<file>`: the file, whole or in parts; `live/<file>`: the file, then silence, never an end;
  * - `hls/<file>`: a playlist and what it names; `plain/<file>`: whole, whatever part is asked for;
  * - `say-<status>/…`, `hang/…` (no answer), `words/…` (a 200 with a page in it);
+ * - `keep/<file>`: as `movie`, but the line that sends elsewhere stays until the player leaves it;
  * - `cut/<file>`: breaks in the middle, once; `cuts/<file>`: there, and at once each time after.
  */
 internal class Panel(private val file: (String) -> ByteArray) : AutoCloseable {
@@ -27,7 +28,8 @@ internal class Panel(private val file: (String) -> ByteArray) : AutoCloseable {
 
     /** Every connection, both ways in. A playlist's parts come side by side: [most] isn't for them. */
     private val calls = CopyOnWriteArrayList<Call>()
-    val open: Int get() = calls.count { !isOver(it.socket) }
+    private val there: List<Call> get() = calls.filter { !it.isAnswered && !isOver(it.socket) }
+    val open: Int get() = there.size
 
     /** The most there were at one time, looked at as each one comes. */
     @Volatile var most = 0
@@ -39,6 +41,9 @@ internal class Panel(private val file: (String) -> ByteArray) : AutoCloseable {
 
     private class Call(val socket: Socket) {
         @Volatile var asks = "nothing yet"
+
+        /** All is said, and we are closing it ourselves: nobody watches anything on it. */
+        @Volatile var isAnswered = false
     }
 
     init {
@@ -46,7 +51,7 @@ internal class Panel(private val file: (String) -> ByteArray) : AutoCloseable {
             while (!door.isClosed) {
                 val call = Call(runCatching { door.accept() }.getOrNull() ?: break)
                 // The one before has said goodbye before this one came, or it hasn't.
-                val before = calls.filter { !isOver(it.socket) }
+                val before = there
                 val came = System.nanoTime()
                 most = maxOf(most, before.size + 1)
                 // Read before anyone looks at it: [isOver] is for what comes after a request.
@@ -63,7 +68,7 @@ internal class Panel(private val file: (String) -> ByteArray) : AutoCloseable {
                 if (before.isNotEmpty()) explain(call, before, came)
                 thread(isDaemon = true) {
                     try {
-                        call.socket.use { serve(it, lines) }
+                        call.socket.use { serve(call, lines) }
                     } catch (_: IOException) {
                         // The player has gone.
                     }
@@ -103,17 +108,22 @@ internal class Panel(private val file: (String) -> ByteArray) : AutoCloseable {
         return head.toString("ISO-8859-1").trim().lines()
     }
 
-    private fun serve(call: Socket, lines: List<String>) {
+    private fun serve(from: Call, lines: List<String>) {
+        val call = from.socket
         val path = lines.first().split(' ')[1]
         val range = lines.firstOrNull { it.startsWith("Range:", ignoreCase = true) }?.substringAfter("bytes=")
         if (path.startsWith("/t/")) return send(call, path.removePrefix("/t/").substringBefore('?'), range)
         val (way, _, _, name) = path.removePrefix("/").split('/', limit = 4)
         asked += listOfNotNull("$way/$name", range).joinToString(" ")
+        from.isAnswered = way != "hang" && way != "keep"
         when {
             way.startsWith("say-") -> call.say("${way.removePrefix("say-")} Said", body = "no".toByteArray())
             way == "hang" -> wait(call)
             way == "words" -> call.say("200 OK", "Content-Type: text/html", body = "<p>Too many screens</p>".toByteArray())
-            else -> call.say("302 Found", "Location: $address/t/$way/$name?token=SALONTOKEN")
+            else -> {
+                call.say("302 Found", "Location: $address/t/$way/$name?token=SALONTOKEN")
+                if (way == "keep") wait(call)
+            }
         }
     }
 
