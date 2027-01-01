@@ -235,6 +235,19 @@ jobs:
             grep --line-buffered -vE '^INSTRUMENTATION_STATUS: (id|numtests|current|stream|class)=|^\s+at (android|java|junit|org\.junit)|^$' || true
           grep -qE '^OK \([1-9][0-9]* tests?\)' tests.txt
 
+      # Each run of `am instrument` is a process of its own. -4 is a test that had nothing to do.
+      - name: What the app keeps outlives its process
+        if: startsWith(matrix.tests, '-e notClass')
+        run: |
+          for step in write read; do
+            adb -s emulator-5554 shell am force-stop household.salon.app.check
+            timeout 120 adb -s emulator-5554 shell am instrument -w -r -e kept "${step}" \
+              -e class "household.salon.app.KeptAcrossTest#${step}" \
+              household.salon.app.check.test/androidx.test.runner.AndroidJUnitRunner | tr -d '\r' | tee "${step}.txt"
+            grep -qE '^OK \(1 test\)' "${step}.txt"
+            if grep -q 'STATUS_CODE: -4' "${step}.txt"; then exit 1; fi
+          done
+
       - name: The last words, when something failed
         if: failure()
         run: |

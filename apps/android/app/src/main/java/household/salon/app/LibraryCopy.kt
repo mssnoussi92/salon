@@ -1,0 +1,77 @@
+package household.salon.app
+
+import java.io.ByteArrayOutputStream
+import java.io.File
+import java.io.IOException
+import java.io.InputStream
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption.ATOMIC_MOVE
+import java.util.zip.GZIPInputStream
+import java.util.zip.GZIPOutputStream
+import org.json.JSONObject
+
+/** All of it or nothing: what was there stays until the new bytes are on the disk. */
+internal fun writeWhole(file: File, bytes: ByteArray) {
+    Files.createDirectories(requireNotNull(file.parentFile).toPath())
+    val next = File(file.path + ".new")
+    next.outputStream().use {
+        it.write(bytes)
+        it.fd.sync()
+    }
+    Files.move(next.toPath(), file.toPath(), ATOMIC_MOVE)
+}
+
+/** The app's answer wouldn't fit in a message: a copy that could never be given back isn't taken. */
+internal class TooLarge : IOException()
+
+/**
+ * The page's library in a file of the app's (ADR-0021 §2; AND-03b), for a page that has lost its own.
+ * The app never reads what is in it. The one before the last stays too, and serves when the last is
+ * damaged: gzip's own checksum tells. An empty copy means that the person wants none: both go.
+ */
+internal class LibraryCopy(private val folder: File) {
+    private val last = File(folder, "last")
+    private val before = File(folder, "before")
+
+    fun save(copy: String) {
+        if (copy.isEmpty()) {
+            for (file in folder.listFiles().orEmpty()) Files.deleteIfExists(file.toPath())
+            return
+        }
+        if (quoted(copy) > MAX_CHARS_LONG - 1024) throw TooLarge()
+        val bytes = ByteArrayOutputStream().also { out ->
+            GZIPOutputStream(out).use { it.write(copy.toByteArray()) }
+        }.toByteArray()
+        // Never a damaged one over the good one before it. Stopped between the two moves, `before` serves.
+        if (isWhole(last)) Files.move(last.toPath(), before.toPath(), ATOMIC_MOVE)
+        writeWhole(last, bytes)
+    }
+
+    /** Null: none was ever kept, or it was emptied. Throws when there is one and none can be read. */
+    fun load(): String? {
+        val kept = listOf(last, before).filter { it.exists() }
+        val whole = kept.firstOrNull(::isWhole) ?: return if (kept.isEmpty()) null else throw IOException()
+        return unpack(whole) { String(it.readBytes()) }
+    }
+
+    private fun isWhole(file: File): Boolean = try {
+        unpack(file) { unpacked ->
+            val some = ByteArray(16 * 1024)
+            while (unpacked.read(some) >= 0) Unit
+        }
+        true
+    } catch (_: IOException) {
+        false
+    }
+
+    private fun <T> unpack(file: File, read: (InputStream) -> T): T = file.inputStream().use { read(GZIPInputStream(it)) }
+
+    /** How long it is as [JSONObject] writes it, without building it. */
+    private fun quoted(text: String): Int = text.sumOf(::width)
+
+    private fun width(sign: Char): Int = when {
+        sign == '"' || sign == '\\' || sign == '/' -> 2
+        sign < ' ' -> 6
+        else -> 1
+    }
+}

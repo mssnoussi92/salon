@@ -56,7 +56,7 @@ class BridgeTest : InTheApp() {
         Thread.sleep(1000)
         js("SalonNative.postMessage(JSON.stringify({ type: 'library.load', id: 2 })); 0")
         eventually("the app still knows it") { js("early.length") == 3 }
-        assertEquals("error unsupported", js("early[2]"))
+        assertEquals("library.copy", js("early[2]"))
     }
 
     @Test
@@ -171,8 +171,10 @@ class BridgeTest : InTheApp() {
         eventually("the load fails") { heard() == "player.error 2001 network 1,player.released 1" }
         js("heard.length = 0; 0")
         say("{ type: 'secrets.set', id: 3, account: '00112233445566778899aabbccddeeff', secrets: { $login } }")
+        eventually("the login is kept") { heard() == "ok" }
         say("{ type: 'SALONUSER', id: 4 }")
-        eventually("two refusals") { heard() == "error unsupported,error unknown-type" }
+        say("{ type: 'secrets.clear', id: 5 }")
+        eventually("a refusal, and the login is gone") { heard() == "ok,error unknown-type,ok" }
         var log = ""
         eventually("the log is readable") {
             log = shell("logcat -d -b all")
