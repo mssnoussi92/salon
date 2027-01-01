@@ -8,7 +8,7 @@
 | Reviewer | A different agent |
 | Design PR first? | no: ADR-0021 §4 and the contract of `AND-01` are the design |
 | Brief written by, date | PLT for the orchestrator, 2027-01-01 |
-| Status | In progress (PR #267, the app's side) |
+| Status | In progress (PR #267, the app's side; PR #274, the page's) |
 
 ## 1. Goal
 Films and channels play in the Android app with Android's own player, Media3, drawn under the page. The app keeps a second lock on the provider's one stream, which holds when the page is wrong, hidden or gone. The page then sees one more engine, `media3`, beside the web's.
