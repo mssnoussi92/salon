@@ -17,7 +17,8 @@
 //   5. the input source (US-11b: the device's key map, key phases, data-input and data-key-repeat,
 //      the key log, kept by Diagnostics; US-12: the history trap, so the browser's Back and the
 //      Android back gesture stay in Salon) and the page lifecycle (PLY-01e: `hidden` also writes
-//      what Diagnostics holds); the one `<video>`;
+//      what Diagnostics holds); the one `<video>`, which the Android app's page never shows (its
+//      picture is under the page: android/platform.ts);
 //   6. the PlaybackController (PLY-01a) with the html5 (PLY-01c) and hls.js (PLY-01d, a lazy
 //      chunk) engines, the web ExternalPlayerPort (US-45a: Copy stream link on the desktop), the
 //      RouteSelector (US-43: the capability table refined by the engines'
@@ -126,7 +127,6 @@ import {
   createImagePipeline,
   createLinkWarning,
   createPressFeedback,
-  createShell,
   diagnosticsPage,
   engineFocusKeeper,
   expiryLine,
@@ -188,6 +188,7 @@ import {
   createHlsjsEngineFactory,
   createHtml5EngineFactory,
   createInputSource,
+  createShell,
   createWebExternalPlayer,
   createWebLifecycle,
   keyMapFor,
