@@ -417,7 +417,7 @@
 }
 
 .overlay[data-layout] .top {
-  padding-block-start: var(--space-4);
+  padding-block-start: calc(var(--space-4) + var(--safe-area-top));
 }
 
 .topGap {
