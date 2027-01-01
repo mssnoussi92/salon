@@ -19,7 +19,7 @@ Arabic films are where Arabic films are looked for, whatever list a provider put
 *The cache and the match (PR 2)*
 - **K1** A film found by its number keeps, from one request: genres, year, rating, votes, original language, two countries, TMDB's number, IMDb's. A series too.
 - **K2** A film found by its name keeps what the search says. Only when that leaves the group or the region open (Arabic, or no language) is it asked a second time, by its TMDB number.
-- **K3** `answers.bin` of the release before: what was found serves at once and is asked once more; a "nothing" by name isn't asked again; a "nothing" by number is. The file stays byte for byte as it was while none of its records is 180 days old, and the code of before opens it.
+- **K3** `answers.bin` of the release before: what was found serves at once and is asked once more; a "nothing" by name isn't asked again; a "nothing" by number is. Nothing is copied from it: it is read beside the new file, for what that one doesn't have yet. It stays byte for byte as it was while none of its records is 180 days old, and goes with its last one.
 - **K4** No record of either file is older than 180 days after a night, whatever the key's state; taking the key away deletes both files.
 - **K5** A number that isn't confirmed (another title, a year two away, a 404) leads to a search by name when the title has a year, by the same rule as without a number. The two answers are remembered apart, so a second copy without a number costs nothing.
 - **K6** With a number, a year one beside the title's is accepted, and then only when the whole titles are the same: `Gala Night 2023` isn't `Gala Night 2024`.
@@ -52,14 +52,14 @@ Arabic films are where Arabic films are looked for, whatever list a provider put
 | 0 | 8 | A hash of the question, the same as `CMP-06`'s |
 | 8 | 2 | The day, since 1970 |
 | 10 | 2 | Genres, a bit each |
-| 12 | 1 | 1 found, 2 nothing sure; 3 and 4 the same, taken from `answers.bin` |
+| 12 | 1 | 1 found, 2 nothing sure |
 | 13 | 1 | The year, since 1899 |
-| 14 | 2 | The rating, in hundredths |
+| 14 | 2 | The rating, in thousandths, as TMDB gives it |
 | 16 | 2 | Votes, 65,535 at most |
 | 18 | 2 | The original language, two letters |
 | 20 | 4 | Two countries, two letters each: Arab ones first, a Gulf one after the others |
 | 24 | 4 | TMDB's number |
-| 28 | 4 | IMDb's number, without its `tt`; 0: not known |
+| 28 | 4 | IMDb's number, without its `tt`; 0: not known, as for a film found by its name that isn't Arabic |
 
 **The index file** (`search-index/DESIGN.md` §5), format 2: two optional lists, **not** in `FACT_LISTS`, so that a file without them is whole. `origins`, 2 bytes: bits 0 to 7 the groups (`ar fr en turkish asian indian spanish other`), bits 8 to 12 the regions (`egypt tunisia gulf levant`, another Arab country). `scores`, 2 bytes, hundredths. `tmdbFilled` gets two marks: 8, the origin is TMDB's; 16, the score is.
 
