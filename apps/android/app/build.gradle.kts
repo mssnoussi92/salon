@@ -6,7 +6,7 @@ plugins {
     id("com.android.application")
 }
 
-/** The web build (`pnpm build`), as assets, without what only a web server needs. */
+/** The app's page (`pnpm build` makes it, in dist/android), as assets, without Vite's own list of files. */
 abstract class PageAssets : DefaultTask() {
     @get:InputDirectory
     abstract val web: DirectoryProperty
@@ -20,13 +20,13 @@ abstract class PageAssets : DefaultTask() {
     @TaskAction
     fun copy() {
         files.sync {
-            from(web) { exclude("**/*.gz", ".vite/**") }
+            from(web) { exclude(".vite/**") }
             into(assets.dir("web"))
         }
     }
 }
 
-val webBuild = rootDir.resolve("../../dist/web")
+val webBuild = rootDir.resolve("../../dist/android")
 val buildId = webBuild.resolve("version.json").let { file ->
     require(file.isFile) { "Run pnpm build first: ${file.name} isn't there" }
     requireNotNull(Regex("\"buildId\":\\s*\"([^\"]+)\"").find(file.readText())).groupValues[1]
