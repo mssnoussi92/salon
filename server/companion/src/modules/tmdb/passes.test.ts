@@ -260,7 +260,7 @@ describe('five failures in a row: the way may be cut', () => {
   const cut = (counts: Partial<StretchCounts> = { asked: 0 }, more = {}) =>
     endOf({ why: 'failures', failed: ['x'], failuresInRow: 5, ...more }, counts);
 
-  it('it goes on by itself after 5 minutes, then 15, then each hour, where it was', async () => {
+  it('goes on by itself after 5 minutes, then 15, then each hour, where it was', async () => {
     const { clock, passes, started, lines, end } = setup();
     passes.open();
     await end(cut({ asked: 40 }));
