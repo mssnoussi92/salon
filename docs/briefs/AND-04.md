@@ -18,15 +18,16 @@ ADR-0021 §4, and "The player" in `core/ports/native.ts`. Each is a test that pa
 
 | # | Check | PR | Proved by |
 |---|---|---|---|
-| 1 | A load opens only when the connection before it is closed: ten zaps, never two connections at once | a | unit; emulator, counted by the provider's side |
+| 1 | A load opens only when the connection before it is closed: ten zaps, never two streams at once, counted by the provider's side. A login's line isn't counted once it is answered: the provider closes it | a | unit, emulator |
 | 2 | `player.released` once for each load, when no connection is left, whoever ended it; nothing else of an older load | a | unit, emulator |
+| 2b | A player that hangs in its decoder doesn't keep the next film out: after 3 s its sockets are closed by us, and its thread and its surface are never used again | a | unit (the connections), emulator (another surface) |
 | 3 | A command reaches the load it names, also one that still waits; another's is dropped | a | unit |
-| 4 | Hidden: closed by the app 2 s later; a load that comes meanwhile is `aborted`, then released | a | unit, emulator |
+| 4 | Hidden: closed by the app 2 s later; a load that comes meanwhile, or that was waiting, is `aborted`, then released | a | unit, emulator |
 | 5 | The page loaded again, a new `hello`, a lost renderer, `app.exit`: closed at once, nobody is told | a | unit, emulator |
 | 6 | MP4, MKV, MPEG-TS and HLS play, a film from a given place, a channel without an end | a | emulator |
 | 7 | Sounds and subtitles are listed and chosen; a sound with no decoder is `playable: false` and another one plays; a picture with none is `decode` with `soundAlone` | a | unit, emulator |
 | 8 | 401, 403, 404 and 503 come with their status, asked once; a page in place of a film is `network`; a hang is left at once; a line that breaks is taken up where it was | a | unit, emulator |
-| 9 | Redirects: `http(s)`, ten at most, never from a public address to a home one, also between the parts of one load | a | unit |
+| 9 | Redirects: `http(s)`, ten at most, never from a public address to a home one, also between the parts of one load. The address that the person typed may be at home at each new try | a | unit |
 | 10 | The film is seen through the page, at `player.layout`'s place; subtitles at its lift and size | a | emulator (a picture of the screen) |
 | 11 | The screen stays on while it plays, not when it is paused, ended or closed | a | emulator |
 | 12 | Logcat has no login, token, address or file name after films, channels, errors and a crash; an address prints `<redacted>` and is forgotten at the release | a | unit, emulator |
@@ -37,7 +38,7 @@ ADR-0021 §4, and "The player" in `core/ports/native.ts`. Each is a test that pa
 **Frozen** (`AND-01`, ADR-0005): the `player.*` messages, `PlayerEngine`, `PlayerEngineFactory`, `EngineError`. What `AND-04` settled inside them:
 - **One Media3 player for each load,** closed with it. Nothing of an older one can speak, and after a decoder's error there is always a new one.
 - **The app's own connections** (`Wire.kt`), not Media3's: each is closed after use, never kept for later, and `released` means that all are gone. Media3 knows a load as `salon-media://load/<seq>`; the real address is asked for again at each new try, for a fresh token. At this level too, no load connects while another has a place, even if Android makes the window again.
-- **Tries.** Before anything has come: none, the page decides (its 15 s, its one quiet retry). Later a broken line is taken up at once, then after 1 s and 2 s. Never after a 4xx, but for a 404 or 410 on a piece of a playlist.
+- **Tries.** Before anything has come: none, the page decides (its 15 s, its one quiet retry). Later a broken line is taken up at once, then after 1 s and 2 s, and the count starts again when a try has brought something. So a provider that cuts one of two screens is asked again for as long as each stall is short, about as the web does. Never after a 4xx, but for a 404 or 410 on a piece of a playlist.
 - **Errors.** Status → `http`; no answer in 20 s → `timeout`; 3xxx → `network` when Media3 reads that container, else `format`; 4xxx and 5xxx → `decode`; the rest → `network`. `code` is Media3's number.
 - **Tracks** are named by their place in the film (`audio:1`), the same at each opening. `isDefault` is the one that plays now, as with the web's engines. Subtitles start off.
 - **Time:** twice a second, and after a seek or a pause. A channel's counts from its opening, with no length. `buffered` starts at the present place: nothing is kept behind it, or a 4K film would fill the TV's 32 MB with what was seen.
