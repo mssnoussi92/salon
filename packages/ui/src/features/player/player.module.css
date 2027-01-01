@@ -416,8 +416,9 @@
     visibility 0s linear var(--motion-base);
 }
 
+/* `--inset-top`: the Android app's status bar (shell/underlay/, AND-05a). A browser never has it. */
 .overlay[data-layout] .top {
-  padding-block-start: var(--space-4);
+  padding-block-start: calc(var(--space-4) + var(--inset-top, 0px));
 }
 
 .topGap {

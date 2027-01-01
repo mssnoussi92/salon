@@ -32,7 +32,7 @@
 // (05 §4.11.8); at the end of the list the chip says so.
 // Full screen is the whole page's, not this screen's element: the shell draws the dialogs, the
 // menus and the toasts beside it, and they must show there too (US-35 AC3).
-import { writable, type ReadableStore } from '@salon/core/ports';
+import { writable, type ReadableStore, type UiMode } from '@salon/core/ports';
 import type { ComponentChildren, JSX } from 'preact';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { cx } from '../../components/control.ts';
@@ -43,6 +43,7 @@ import { Icon } from '../../icons/index.ts';
 import { useApp } from '../../shell/context.ts';
 import { FocusZone, useFocusEngine, useFocusItem } from '../../shell/focus/index.ts';
 import { accountScreen } from '../../shell/account-page.tsx';
+import { useTouchLayout } from '../../shell/touch-layout.ts';
 import type { PageAccount, ScreenModule, ScreenProps } from '../../shell/types.ts';
 import { useStore } from '../../shell/use-store.ts';
 import { UTILITY_CLASSES } from '../../styles/index.ts';
@@ -139,9 +140,15 @@ function leaveFullscreen(): void {
  * element, and the shell draws dialogs, menus and toasts beside the screens. "Still watching?" stops
  * the playback when nobody answers, so it must be seen (US-35 AC3). The player covers the page in
  * both. Closing the screen leaves full screen.
+ *
+ * In the Android app it is the page's own state (AND-05a): on a tablet the picture takes the whole
+ * window, and the system's bars are the app's. A phone has no key for it: its picture grows by turning
+ * the phone, which a page can't do there.
  */
-function useFullscreen(allowed: boolean): FullscreenControl {
-  const enabled = allowed && fullscreenEnabled();
+function useFullscreen(mode: UiMode): FullscreenControl {
+  const { under } = useApp().video;
+  const tablet = useTouchLayout(mode) === 'tablet';
+  const enabled = under === undefined && mode !== 'tv' && fullscreenEnabled();
   const [on, setOn] = useState(false);
   const closed = useRef(false);
   useEffect(() => {
@@ -163,6 +170,9 @@ function useFullscreen(allowed: boolean): FullscreenControl {
       leaveFullscreen();
     };
   }, [enabled]);
+  if (under !== undefined) {
+    return { enabled: tablet, on: on && tablet, toggle: () => setOn(!on) };
+  }
   return {
     enabled,
     on,
@@ -195,6 +205,18 @@ function useVideo(stage: { readonly current: HTMLElement | null }): void {
       element.classList.remove(styles.video ?? '');
     };
   }, [video, stage]);
+}
+
+/** In the Android app the picture is under the page (AND-05a): where, and whether there is one to see. */
+function useUnder(
+  root: { readonly current: HTMLElement | null },
+  stage: { readonly current: HTMLElement | null },
+  plays: boolean,
+): void {
+  const { under } = useApp().video;
+  // After each render: the layout, the table over the picture and what plays are this screen's.
+  useLayoutEffect(() => under?.show(root.current, stage.current, plays));
+  useLayoutEffect(() => () => under?.show(null, null, false), [under]);
 }
 
 /**
@@ -493,7 +515,7 @@ function PlayerScreenView({
   const root = useRef<HTMLElement>(null);
   const stage = useRef<HTMLDivElement>(null);
   useVideo(stage);
-  const fullscreen = useFullscreen(model.uiMode !== 'tv');
+  const fullscreen = useFullscreen(model.uiMode);
   const layout = useTableLayout(model, fullscreen.on);
   // The upright Fold's second page is always there (J17): no panel over the picture, whatever it shows.
   const docked = layout === 'fold';
@@ -513,6 +535,7 @@ function PlayerScreenView({
   useStillWatching(model.autoplay, leave);
   const film = !model.live;
   const phase = view.s;
+  useUnder(root, stage, phase === 'playing');
   useCueLift(root, `${phase} ${String(shown)} ${layout}`);
   /** The options sheet of a channel, as the table's part opens it (./table-controls.tsx). */
   const options = useRef<MoreMenuControl | null>(null);
@@ -574,7 +597,7 @@ function PlayerScreenView({
   const rowUp = useStore(model.stepped) && phase === 'starting';
   // What has the focus before this render's changes: the engine moves it when its button goes.
   const held = engine.focused.get()?.id;
-  const { overlays } = useApp();
+  const { overlays, video } = useApp();
   const covered = useStore(overlays.dialogOpen);
   const wasCovered = useRef(covered);
   const afterPanel = useRef(false);
@@ -650,9 +673,17 @@ function PlayerScreenView({
   // The picture: OK on it plays or pauses (keys.ts); a click of the mouse or the LG pointer and a
   // tap show or hide the controls (05 §5.6, §5.8), or turn the sound on after a muted start.
   // Registered by the screen, beside the `player` zone and not in it: it answers Back itself.
+  const onBack = (): boolean => {
+    if (sheets.cancel()) return true;
+    // A browser's Back leaves full screen by itself; the app's comes here. A film's controls go first.
+    const full = video.under !== undefined && fullscreen.on && !(film && shown);
+    if (!full) return model.onBack();
+    if (model.autoplay?.cancel() !== true) fullscreen.toggle();
+    return true;
+  };
   const picture = useFocusItem('picture', {
     onAction: (event) => handleKey(host, event, 'picture'),
-    onBack: () => sheets.cancel() || model.onBack(),
+    onBack,
   });
   const banner = useStore(model.banner) !== null;
   // The live table: with the controls, by itself after a zap, always on the upright Fold.
@@ -725,7 +756,7 @@ function PlayerScreenView({
           id="player"
           layout="column"
           defaultChild="picture"
-          onBack={() => sheets.cancel() || model.onBack()}
+          onBack={onBack}
           onAction={(event) => {
             model.input();
             light();

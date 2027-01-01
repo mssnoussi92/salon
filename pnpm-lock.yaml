@@ -452,6 +452,10 @@ importers:
       preact:
         specifier: 'catalog:'
         version: 10.29.8
+    devDependencies:
+      '@salon/test-fixtures':
+        specifier: workspace:*
+        version: link:../test-fixtures
 
   server/companion:
     dependencies:

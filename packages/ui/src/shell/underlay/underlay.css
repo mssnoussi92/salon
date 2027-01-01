@@ -1,0 +1,35 @@
+/* The page over the Android app's picture (AND-05a; UX §3.7). In the Android build alone, and not a
+   `.module.css`: one more of those would rename the web's classes (tools/short-class-names.ts). Its
+   attributes are underlay.ts's. */
+
+/* While the picture is to be seen, no layer of the page lies between it and the controls: not the page's own
+   colour, not the wall, not the player's ground. */
+:root[data-underlay],
+:root[data-underlay] [data-underlay-screen] {
+  background-color: transparent;
+}
+
+:root[data-underlay] body::before {
+  display: none;
+}
+
+/* Around the picture the ground is as it was, under the controls, up to the very pixel where the picture
+   ends. It is the one way to leave a hole that moves with the picture's place. The screen cuts it. */
+:root[data-underlay] [data-underlay-stage] {
+  box-shadow: 0 0 0 200vmax var(--color-bg-canvas);
+}
+
+/* The app knows what its bars and the camera cover, on every version; what the WebView says of them by
+   itself depends on its age (ADR-0021 §6), and serves until the app has spoken. Physical, as in
+   tokens.css. */
+html:root[data-ui='touch'] {
+  --safe-area-top: var(--inset-top, env(safe-area-inset-top, 0px));
+  --safe-area-bottom: var(--inset-bottom, env(safe-area-inset-bottom, 0px));
+  --safe-area-start: var(--inset-left, env(safe-area-inset-left, 0px));
+  --safe-area-end: var(--inset-right, env(safe-area-inset-right, 0px));
+}
+
+html:root[data-ui='touch'][dir='rtl'] {
+  --safe-area-start: var(--inset-right, env(safe-area-inset-right, 0px));
+  --safe-area-end: var(--inset-left, env(safe-area-inset-left, 0px));
+}
