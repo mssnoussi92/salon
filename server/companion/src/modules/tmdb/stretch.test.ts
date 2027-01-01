@@ -1,9 +1,10 @@
-// A stretch of a pass (CMP-06; US-73 AC1 to AC5; docs/briefs/CMP-06.md §5, §7): real files, a stand-in
+// A stretch of a pass (CMP-06, CMP-08; US-73 AC1 to AC5; docs/briefs/CMP-08.md §2): real files, a stand-in
 // for TMDB without a network, and a clock that is at once where the stretch waits for it to be. Every
 // film and series is invented, and so is every number.
-import { mkdirSync, mkdtempSync, rmSync, statSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { crc32 } from 'node:zlib';
 import type { IndexId, ItemSummary } from '@salon/core/domain';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { FILL_AGAIN_MS } from '../search-index/fill-file.ts';
@@ -11,7 +12,9 @@ import { category, item, putIndex } from '../search-index/index.test-support.ts'
 import { indexFileOf, openIndexFile } from '../search-index/index-file.ts';
 import { createIndexFiles } from '../search-index/index-files.ts';
 import type { IndexFiles } from '../search-index/types.ts';
+import { keyOf } from './cache.ts';
 import type { TmdbClient, TmdbFailure } from './client.ts';
+import { questionsOf } from './question.ts';
 import { AFTER_FAILURE_MS, runStretch, type StretchOrder } from './stretch.ts';
 import { jumpingClock, mockTmdb, type Invented } from './tmdb.test-support.ts';
 
@@ -29,7 +32,7 @@ beforeEach(() => {
   vi.stubEnv('TZ', 'UTC');
   const base = mkdtempSync(join(tmpdir(), 'salon-stretch-'));
   dir = join(base, 'index');
-  cacheFile = join(base, 'tmdb', 'answers.bin');
+  cacheFile = join(base, 'tmdb', 'titles.bin');
   for (const folder of ['index', 'tmdb']) mkdirSync(join(base, folder));
   clock = jumpingClock(NOON);
   files = createIndexFiles({ dir, budgetBytes: 1024 ** 3, now: () => clock.now() });
@@ -57,6 +60,27 @@ const film = (at: number, more: Partial<ItemSummary> = {}): ItemSummary =>
   });
 const films = (count: number, more: Partial<ItemSummary> = {}): ItemSummary[] =>
   Array.from({ length: count }, (_, at) => film(at + 1, more));
+
+/** `answers.bin` as the release before wrote it (cache.test.ts has its bytes): comedies, asked today. */
+function fileOfBefore(found: readonly ItemSummary[], nothing: readonly ItemSummary[] = []): Buffer {
+  const all = [...found, ...nothing];
+  const records = Buffer.concat(
+    all.map((title) => {
+      const [question] = questionsOf(title, []);
+      if (question === undefined) throw new Error('no question');
+      const record = Buffer.alloc(16);
+      Buffer.from(keyOf(question), 'base64url').copy(record);
+      record.writeUInt16LE(Math.floor(clock.now() / DAY), 8);
+      record.writeUInt16LE(0b100, 10);
+      record.set(found.includes(title) ? [1, 127, 72, 6] : [2], 12);
+      return record;
+    }),
+  );
+  const header = Buffer.from('SALTMDB1--------');
+  header.writeUInt32LE(all.length, 8);
+  header.writeUInt32LE(crc32(records), 12);
+  return Buffer.concat([header, records]);
+}
 
 interface TmdbOptions {
   readonly all?: readonly Invented[];
@@ -120,17 +144,20 @@ async function withGenre(indexId: IndexId = A): Promise<number> {
 }
 
 describe('a stretch', () => {
-  it('asks about what lacks something, and what it learns is in the file at its end', async () => {
+  it('asks about every title, and what it learns is in the file at its end', async () => {
+    // The fourth lacks nothing that the file has a place for, and nobody knows where it was made.
     await putIndex(files, A, [...films(3), film(4, { genre: 'Drama', rating: 6 })]);
     const { client, numbers } = tmdb();
     const end = await stretch(client);
-    expect(numbers()).toEqual([1, 2, 3]);
+    expect(numbers()).toEqual([1, 2, 3, 4]);
     expect(end).toMatchObject({ why: 'done', failed: [], failuresInRow: 0 });
     expect(end.counts).toEqual({
       ...{ titles: 4, withNumber: 4, noGenre: 3, noYear: 0, noRating: 3, filled: 3 },
-      ...{ files: 1, written: 1, withoutNumbers: 0, requests: 3, kb: 3 },
-      ...{ asked: 3, byNumber: 3, ownNumber: 3, byTitle: 0, matched: 3, secondLanguage: 0 },
-      ...{ failed: 0, left: 0 },
+      ...{ files: 1, written: 1, withoutNumbers: 0, requests: 4, kb: 4 },
+      ...{ asked: 4, byNumber: 4, ownNumber: 4, byTitle: 0, matched: 4, secondLanguage: 0 },
+      ...{ forCountry: 0, afterNumber: 0, foundAfterNumber: 0, failed: 0, left: 0 },
+      ...{ recentAsked: 4, recentFound: 4, unconfirmedAsked: 0, unconfirmedFound: 0 },
+      ...{ othersAsked: 0, othersFound: 0, againAsked: 0, againFound: 0 },
     });
     expect(await withGenre()).toBe(4);
   });
@@ -152,8 +179,89 @@ describe('a stretch', () => {
     const { counts } = await stretch(client);
     expect(counts).toMatchObject({
       ...{ titles: 5, withNumber: 2, noGenre: 5, noYear: 1 },
-      ...{ asked: 4, byNumber: 2, ownNumber: 1, byTitle: 2, matched: 2, secondLanguage: 1 },
+      // The second is asked about by its name too.
+      ...{ asked: 5, byNumber: 2, ownNumber: 1, byTitle: 3, matched: 3, secondLanguage: 1 },
+      ...{ afterNumber: 1, foundAfterNumber: 1 },
     });
+  });
+
+  it('looks for a title by its name, at once, when its number isn’t confirmed (K5)', async () => {
+    const wrong = { tmdbId: 2_000_000_099 };
+    await putIndex(files, A, [
+      film(1, wrong),
+      // Without a year its name says too little.
+      item('movie', '2', 'Larkhollow Part 2', { ...wrong, addedAt: 1 }),
+      // The same film without a number: the same question, asked once.
+      item('movie', '3', 'Larkhollow Part 1', { year: 2026 }),
+    ]);
+    const { client, asked } = tmdb();
+    const { counts } = await stretch(client);
+    expect(asked.map(({ address }) => address.split('?')[0])).toEqual([
+      ...['movie/2000000099', 'search/movie', 'movie/2000000099'],
+    ]);
+    expect(counts).toMatchObject({ asked: 3, afterNumber: 1, foundAfterNumber: 1, filled: 2 });
+    expect((await stretch(client)).counts).toMatchObject({ asked: 0, left: 0 });
+  });
+
+  it('a stop between the two requests loses nothing: the name is asked by the next one (K5, K7)', async () => {
+    await putIndex(files, A, [film(1, { tmdbId: 2_000_000_099 })]);
+    const stop = new AbortController();
+    const first = tmdb({ before: (at) => void (at === 1 && stop.abort()) });
+    await stretch(first.client, {}, stop.signal);
+    const { client, asked } = tmdb();
+    const { counts } = await stretch(client);
+    expect(asked.map(({ address }) => address.split('?')[0])).toEqual(['search/movie']);
+    expect(counts).toMatchObject({ asked: 1, afterNumber: 1, foundAfterNumber: 1 });
+    expect(await withGenre()).toBe(1);
+  });
+
+  it('counts the films asked about once more for their countries (K2)', async () => {
+    const arabic = { ...invented(1), language: 'ar', countries: ['TN'] };
+    await putIndex(files, A, [item('movie', '1', 'Larkhollow Part 1', { year: 2026 }), film(2)]);
+    const { client } = tmdb({ all: [arabic, invented(2)] });
+    expect((await stretch(client)).counts).toMatchObject({
+      ...{ asked: 2, requests: 3, forCountry: 1, secondLanguage: 0 },
+    });
+  });
+
+  it('counts the answers of each step of the order, so that it can be judged (K7)', async () => {
+    const old = { ...invented(4), date: '1998-03-01' };
+    const wrong = { tmdbId: 2_000_000_099 };
+    const unconfirmed = item('movie', '6', 'Larkhollow Part 4', {
+      year: 1998,
+      tmdbId: 2_000_000_098,
+    });
+    await putIndex(files, A, [
+      film(1),
+      item('movie', '2', 'Nobody Knows It', { year: 2026 }),
+      item('movie', '4', 'Larkhollow Part 4', { year: 1998, tmdbId: 2_000_000_004 }),
+      item('movie', '5', 'Larkhollow Part 5', { ...wrong, year: 1998 }),
+      unconfirmed,
+    ]);
+    writeFileSync(join(cacheFile, '..', 'answers.bin'), fileOfBefore([], [unconfirmed]));
+    const { client } = tmdb({ all: [invented(1), old] });
+    const { counts } = await stretch(client);
+    expect(counts).toMatchObject({
+      ...{ recentAsked: 2, recentFound: 1 },
+      // By its number, whose rule is another one since, then by its name.
+      ...{ unconfirmedAsked: 2, unconfirmedFound: 1 },
+      ...{ othersAsked: 3, othersFound: 1, againAsked: 0, asked: 7, matched: 3 },
+    });
+  });
+
+  it('what the release before kept serves at once, and is asked once more (K3)', async () => {
+    await putIndex(files, A, films(2));
+    const before = join(cacheFile, '..', 'answers.bin');
+    writeFileSync(before, fileOfBefore([film(1)]));
+    let atFirst: Promise<number> | undefined;
+    const { client, numbers } = tmdb({ before: () => void (atFirst ??= withGenre()) });
+    await stretch(client);
+    expect(await atFirst).toBe(1);
+    expect(numbers()).toEqual([1, 2]);
+    expect(readFileSync(before).equals(fileOfBefore([film(1)]))).toBe(true);
+    const next = tmdb();
+    await stretch(next.client);
+    expect(next.asked).toEqual([]);
   });
 
   it('asks once about a title of two accounts, and fills both', async () => {
@@ -383,7 +491,7 @@ describe('the age of an answer (US-73 AC4)', () => {
     expect(await withGenre()).toBe(0);
     expect(files.get(A)?.filledAt).toBeUndefined();
     // A header, and a record: cache.ts.
-    expect(statSync(cacheFile).size).toBe(32);
+    expect(statSync(cacheFile).size).toBe(48);
     clock.spend(21 * DAY);
     await stretch(undefined);
     expect(statSync(cacheFile).size).toBe(16);

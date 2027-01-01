@@ -15,7 +15,7 @@ import {
   type TmdbClient,
 } from './client.ts';
 import { lookUp } from './look-up.ts';
-import { questionOf } from './question.ts';
+import { questionsOf } from './question.ts';
 import { mockTmdb, startMockTmdb, testClock, TOKEN, type MockServer } from './tmdb.test-support.ts';
 
 vi.setConfig({ testTimeout: 60_000 });
@@ -345,7 +345,7 @@ describe('what leaves the house (US-73 AC2)', () => {
       genre: 'Drame',
     } as const;
     for (const item of [film, { ...film, tmdbId: 2_000_000_001 }]) {
-      const question = questionOf(item, ['en']);
+      const [question] = questionsOf(item, ['en']);
       const found = question && (await lookUp(client, question, never));
       expect(found).toMatchObject({ ok: true, value: { year: 122 } });
       nextTurn(clock);
