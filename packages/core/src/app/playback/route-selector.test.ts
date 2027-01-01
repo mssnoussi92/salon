@@ -305,6 +305,7 @@ describe('prerequisites (03 §3.7: no hls.js without MSE, no relay without the s
         searchIndex: false,
         titles: false,
         salonTitles: false,
+        titleOrigins: false,
         relay: on,
         sync: false,
         catalogueCache: false,

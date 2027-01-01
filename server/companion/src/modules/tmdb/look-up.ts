@@ -4,8 +4,9 @@
 //
 // - With the provider's number: one of the titles that TMDB has for it, in any language, has the same
 //   words, and its year is the same when the provider gives one, or the one beside it: providers often
-//   have the year of another country's release. Else nothing: the title is then looked for by its name
-//   (answer.ts), as if it had no number.
+//   have the year of another country's release. But a film that has its own year in one of its titles
+//   is only that one. Else nothing: the title is then looked for by its name (answer.ts), as if it had
+//   no number.
 // - Without a number: one single film of the same words and the same year, and the whole answer on one
 //   page. A second page may hold another one.
 //
@@ -55,7 +56,7 @@ const MOST_COUNTRIES = 2;
 const MOST_ID = 2 ** 32 - 1;
 
 /** A proposal (docs/briefs/CMP-06.md §3). */
-export const VOTES_THAT_COUNT = 50;
+const VOTES_THAT_COUNT = 50;
 
 /** The rating, in tenths, when enough people gave it and it is to be believed; else 0. */
 export const countedRating = ({ rating, votes }: Pick<TmdbFacts, 'rating' | 'votes'>): number =>
@@ -94,8 +95,11 @@ function yearOf(entry: Entry, kind: SmartKind): number | undefined {
 /**
  * Whether one of these titles, and the year, are the ones asked about. All the words of TMDB's title
  * count: only a list writes a code or a quality mark into one, so there `The Backup Plan` is never
- * `The Plan`. `yearsApart`: how far its year may be. In another year than ours a year among its words
- * counts too: `Gala Night 2024` is never the one of 2023.
+ * `The Plan`. `yearsApart`: how far its year may be.
+ *
+ * In another year than ours a year among its words counts too: `Gala Night 2024` is never the one of
+ * 2023. And when one of its titles says its own year, those without it say nothing: its French
+ * `Gala Night` may be the show of any year.
  */
 function isSame(
   question: TmdbQuestion,
@@ -107,13 +111,14 @@ function isSame(
   const itsYear = yearOf(entry, kind);
   const apart = year === undefined ? 0 : Math.abs(year - (itsYear ?? Infinity));
   if (apart > yearsApart) return false;
-  return titles.some((title) => {
-    if (typeof title !== 'string') return false;
-    const own = foldWords(title);
-    return (apart === 0 ? [own, withoutYear(own, itsYear)] : [own])
-      .map((one) => one.join(' '))
-      .some((one) => one !== '' && (one === words || one === alsoWords));
-  });
+  const all = titles.flatMap((title) => (typeof title === 'string' ? [foldWords(title)] : []));
+  const dated = all.filter((own) => own.includes(String(itsYear)));
+  const inOtherYear = dated.length > 0 ? dated : all;
+  const compared =
+    apart === 0 ? all.flatMap((own) => [own, withoutYear(own, itsYear)]) : inOtherYear;
+  return compared
+    .map((own) => own.join(' '))
+    .some((own) => own !== '' && (own === words || own === alsoWords));
 }
 
 const textThat = (pattern: RegExp, value: unknown): string =>

@@ -77,6 +77,7 @@ describe('GET /api/v1/capabilities', () => {
         searchIndex: true,
         titles: true,
         salonTitles: true,
+        titleOrigins: false,
         relay: false,
         sync: false,
         catalogueCache: false,

@@ -28,7 +28,12 @@ import {
   type NativeBridge,
   type ServerAddress,
 } from '@salon/platform-android';
-import { createInputSource as createPageInput, type HomeServerAddress } from '@salon/ui';
+import {
+  createInputSource as createPageInput,
+  createShell as createPageShell,
+  type HomeServerAddress,
+} from '@salon/ui';
+import { createUnderlay } from '@salon/ui/underlay';
 import { webDevice as deviceOfPage } from '../platform/device.ts';
 import type * as Web from '../platform/index.ts';
 
@@ -178,6 +183,27 @@ export const createInputSource: typeof Web.createInputSource = ({ history, ...op
     clock: options.clock,
     ...(options.keyLog === undefined ? {} : { keyLog: options.keyLog }),
   });
+};
+
+/**
+ * The app draws the picture under the page (AND-05a): the player's screen has a place for it, and the
+ * `<video>` that app.ts makes never comes into the page. The app's engine asks for no place.
+ */
+export const createShell: typeof Web.createShell = (options) => {
+  const { bridge } = app();
+  const underlay = createUnderlay(
+    (layout) => void bridge.tell({ type: 'player.layout', ...layout }),
+  );
+  const deaf = bridge.on('insets', (edges) => underlay.cover(edges));
+  const shell = createPageShell({ ...options, video: underlay.video });
+  return {
+    ...shell,
+    unmount() {
+      shell.unmount();
+      deaf();
+      underlay.dispose();
+    },
+  };
 };
 
 /** The family and the screens come from `hello`: the user agent has nothing of ours. */

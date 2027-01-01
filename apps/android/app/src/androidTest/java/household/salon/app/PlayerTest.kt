@@ -237,9 +237,9 @@ class PlayerTest : InTheApp() {
         Thread.sleep(500)
         app.moveToState(Lifecycle.State.RESUMED)
         eventually("the page has heard it all") {
-            heard().endsWith(
-                "lifecycle hidden,player.released 1,player.error aborted 2,player.released 2,lifecycle visible",
-            )
+            // Until the app stops it, two seconds after it is hidden, the stream may still wait and go on.
+            heard().substringAfter("lifecycle hidden,").split(",").filterNot { it == "player.stalled 1" || it == "player.playing 1" } ==
+                listOf("player.released 1", "player.error aborted 2", "player.released 2", "lifecycle visible")
         }
         assertEquals(1, panel.asked.size)
         channel(3)

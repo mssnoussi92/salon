@@ -1,7 +1,7 @@
 // The search index's calls to the companion (CORE-01e, CORE-16; ADR-0011 §1, §2; 03 §3.4.8, §4.4,
 // §6.2): ask for a build, ask how it goes, stop it, search, and read the titles that meet a filter
 // (US-64). When to call them is core/app/search's to say, and core/app/smart's. `items` is the data
-// worker's (CMP-05: core/data/index-pages.ts).
+// worker's (CMP-05: core/data/index-pages.ts). `shelves` is the rail's of films and series (US-74).
 //
 // - None is ever retried here. A search and a page of titles have 3 s, the others 10 s. `ensure` can
 //   be asked again at any time: the companion joins a build that runs, and answers `ready` when the
@@ -11,7 +11,8 @@
 // - With `retryAfterMs`, the refusal means "later", not "not there": on `ensure`, a 503 while
 //   another account's build runs. A 409 is `ensure`'s alone: the provider's server had its build of the
 //   day, and `retryAfterMs` is what is left of it (`onceADay`). A 404 on `status` and `search`: nobody has built that index, or it
-//   is gone. On `titles` it may also be there without what a filter asks (a file of format 1).
+//   is gone. On `titles` and `shelves` it may also be there without what a filter asks (a file of
+//   format 1).
 // - `ensure` sends the account's login. Nothing here logs, and an error names fields, never values.
 import { fail, type OperationId, type Result } from '../../domain/index.ts';
 import type {
@@ -25,6 +26,7 @@ import {
   IndexStatusSchema,
   parseWith,
   SearchResultsSchema,
+  ShelvesSchema,
   TitlesPageSchema,
 } from '../../schemas/index.ts';
 import { jsonOf, unanswered } from './answers.ts';
@@ -142,6 +144,10 @@ export function createIndexCalls(deps: IndexCallsDeps): IndexCalls {
     titles: (indexId, request, signal) =>
       askIndex(post(`/${indexId}/titles`, request, 'index-titles'), signal, (body) =>
         parseWith(TitlesPageSchema, body),
+      ),
+    shelves: (indexId, request, signal) =>
+      askIndex(post(`/${indexId}/shelves`, request, 'index-shelves'), signal, (body) =>
+        parseWith(ShelvesSchema, body),
       ),
   };
 }
