@@ -29,9 +29,11 @@
   padding-inline-start: var(--space-2);
 }
 
-/* The first season's word stands under the title's; the ring has its room. */
+/* The first season's word stands under the title's; the ring has its room. The line ends where the safe area
+   does, as the series' page's: a season scrolled to its end is whole (UX §2.16). */
 :root[data-ui='tv'] .seasons {
   overflow: hidden;
+  margin-inline-end: 6rem;
   padding-block-start: var(--space-3);
   padding-block-end: var(--space-3);
   padding-inline-start: 2.25rem;
