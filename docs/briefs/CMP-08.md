@@ -8,7 +8,7 @@
 | Reviewer | A different agent for each; the TL for the contract |
 | Design PR first? | Yes, this one: ADR-0024 §1.1 to §1.3, §2, §6.1, §9, §9.1 (AM-77) and this brief |
 | Brief written by, date | BE-2, 2027-01-01; to be reviewed by the TL |
-| Status | In progress (PR 1, the design: #269; PR 2, the cache, the match, the order: #270) |
+| Status | In progress (PR 1, the design: #269; PR 2, the cache, the match, the order: #270; a cut of the internet no longer ends the pass: #276; PR 3, the index files and the measure: #277) |
 
 ## 1. Goal
 Arabic films are where Arabic films are looked for, whatever list a provider puts them in, and one finds them by year (OD-34 point 4). The film database says it title by title; the provider's list decides only where the database doesn't know. The server goes first: it needs 20 to 26 hours of slow requests before a screen has anything to show.
@@ -22,17 +22,17 @@ Arabic films are where Arabic films are looked for, whatever list a provider put
 - **K3** `answers.bin` of the release before: what was found serves at once and is asked once more; a "nothing" by name isn't asked again; a "nothing" by number is. Nothing is copied from it: it is read beside the new file, for what that one doesn't have yet. It stays byte for byte as it was while none of its records is 180 days old, and goes with its last one.
 - **K4** No record of either file is older than 180 days after a night, whatever the key's state; taking the key away deletes both files.
 - **K5** A number that isn't confirmed (another title, a year two away, a 404) leads to a search by name when the title has a year, by the same rule as without a number. The two answers are remembered apart, so a second copy without a number costs nothing.
-- **K6** With a number, a year one beside the title's is accepted, and then only when the whole titles are the same: `Gala Night 2023` isn't `Gala Night 2024`.
+- **K6** With a number, a year one beside the title's is accepted, and then only when the whole titles are the same: `Gala Night 2023` isn't `Gala Night 2024`, nor when this one is `Gala Night` in French. *(From the review of PR 2, done in PR 3.)* What PR 2 kept by its wider rule is found by the year that is in the file, serves meanwhile, and is asked once more, one request each: TMDB's titles aren't kept, so the year says which ones are in doubt and not which ones are wrong. Nothing else is asked again.
 - **K7** The order: the title's own year is 2020 or later (films and series together, newest added first); then a number that isn't confirmed; then the rest, newest added first; at night only, what was asked 150 days ago. A pass that is stopped goes on where it was. The log counts the answers of each step, and those that said something, so that the order can be judged.
 
 *The index (PR 3)*
 - **K8** `originOf`: each language of ADR-0024's table gives its one group; the regions, two regions, the Gulf beside another, a country outside the Arab world, no country, no language.
-- **K9** The fallback: the tags and words of the lists; a subtitled, a dubbed and a "foreign" list never give Arabic; two lists give two groups; nothing said gives none.
+- **K9** The fallback: the tags and words of the lists; a subtitled, a dubbed and a "foreign" list never give Arabic, and with subtitles nor French; two lists give two groups; no list says one: the title's own mark; nothing said gives none. **Dubbed and subtitled in French, English and Arabic, in every form, before the language or after it, with every separator that the name rules know;** and every people of the table, masculine, feminine and plural, with its accents and without. *(From the review of PR 3.)*
 - **K10** The year: the title's own, then TMDB's, then the list's.
 - **K11** The score: under 50 votes none; the weight; a concert and a documentary none; a film whose genres are drama and music has one.
 - **K12** A file from before gets its two lists at the first stretch, without a build; a companion of before opens the new file, answers as it did, and keeps the lists when it writes the file again.
-- **K13** A fact of more than 150 days leaves the file at the next stretch, its group and its score with it; the title then has the fallback.
-- **K14** The measure prints, by kind, how many titles are in each group, region and year or decade, TMDB's and the lists' apart; no title, list, account or host; a number under 10 is `<10`, others to the ten.
+- **K13** A fact is asked again from day 150 on, at night, **and stays in the files until day 170,** its group and its score with it: the nights that ask again must not come with an empty Top 500. Then the title has the fallback. So that none is in a file for 180 days, a file with TMDB's facts is written again after 9 days (29 until then), and removed when that hasn't worked for 10. *(The orchestrator's decision, from the review of PR 3.)*
+- **K14** The measure prints, by kind, how many titles are in each group, region and year or decade, TMDB's and the lists' apart; and, to judge the rules by, the Arabic titles that a Gulf country beside another Arab one took out of Khaliji, and those of an Arab country beside one outside the table of regions; and how many numbers were confirmed with the year beside, and how many of these are to be asked once more (K6). No title, list, account or host; a number under 10 is `<10`, others to the ten.
 
 ## 3. Contracts and types
 **The requests** (TMDB's API version 3; its public documentation, read on 2027-01-01). Those of `CMP-06` §3, with these fields more:
@@ -52,7 +52,7 @@ Arabic films are where Arabic films are looked for, whatever list a provider put
 | 0 | 8 | A hash of the question, the same as `CMP-06`'s |
 | 8 | 2 | The day, since 1970 |
 | 10 | 2 | Genres, a bit each |
-| 12 | 1 | 1 found, 2 nothing sure |
+| 12 | 1 | 1 found; 2 nothing sure; 3 found by its number, of the year beside, by the rule of PR 3 (PR 2 reads it as "nothing sure") |
 | 13 | 1 | The year, since 1899 |
 | 14 | 2 | The rating, in thousandths, as TMDB gives it |
 | 16 | 2 | Votes, 65,535 at most |
@@ -103,9 +103,9 @@ Vitest with the mock TMDB and **invented titles and countries' answers only**: T
 ## 9. Budgets
 | What | Limit | Today |
 |---|---|---|
-| The companion with a stretch and a person searching | 300 MB (ADR-0011) | 180 MB with 133,647 answers kept |
-| A page; a search, beside a stretch | P95 100 ms; 200 ms | 2; 10 |
-| `titles.bin` | 64 MB, else it is refused | about 13 MB expected |
+| The companion with a stretch and a person searching | 300 MB (ADR-0011) | 180 MB with 133,647 answers kept. *Measured* with 400,000 in the new file and 132,390 in the old one: 186 MB (PR 2), 212 (PR 3); 231 in the build that follows |
+| A page; a search, beside a stretch | P95 100 ms; 200 ms | 2; 10. *Measured:* 12 and 32 on a busy machine (PR 2), 2 and 10 (PR 3) |
+| `titles.bin` | 64 MB, else it is refused | 14.2 MB with 400,000 answers |
 | Requests | one at a time, 4 a second, none during a build | the same |
 
 ## 10. Privacy and safety

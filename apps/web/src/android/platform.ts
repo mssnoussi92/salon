@@ -2,24 +2,24 @@
 // Android build puts this file in that one's place (vite.android.config.ts), so app.ts is the same code
 // in both. main.ts calls `enterApp` once, after `hello` and before startApp: nothing here works earlier.
 //
-// Not there yet: the app's player (AND-04), so no engine is available and nothing plays; another app
-// for a stream (AND-11).
+// Not there yet: another app for a stream (AND-11).
 import { BOOT_MARKER_KEY, createCompanionClient as createClient } from '@salon/core/app';
 import {
   ANDROID_APP_CAPABILITY_TABLE as CAPABILITY_TABLE,
   ANDROID_APP_KEY_MAP_TABLE as KEY_MAP_TABLE,
   capabilityProfileFor as profileIn,
   keyMapFor as keyMapIn,
+  withDeviceFacts,
 } from '@salon/core/capabilities';
 import {
   nativeDeviceFamily,
   type Clock,
-  type EngineId,
   type ExternalPlayerPort,
   type NativeFacts,
   type PlayerEngineFactory,
 } from '@salon/core/ports';
 import {
+  createMedia3EngineFactory,
   createNativeLifecycle,
   createNativeSecretStore,
   createNativeTransport,
@@ -38,7 +38,7 @@ export { CAPABILITY_TABLE, KEY_MAP_TABLE };
 /** What `hello` gave. */
 export interface NativeApp {
   readonly bridge: NativeBridge;
-  readonly facts: Pick<NativeFacts, 'ui'>;
+  readonly facts: Pick<NativeFacts, 'ui' | 'decoders' | 'outputs'>;
   readonly clock: Clock;
   readonly storage: () => Storage;
 }
@@ -141,7 +141,7 @@ export const createLibrarySecretStore: typeof Web.createLibrarySecretStore = ({ 
 export const capabilityProfileFor: typeof Web.capabilityProfileFor = (
   device,
   table = CAPABILITY_TABLE,
-) => profileIn(device, table);
+) => withDeviceFacts(profileIn(device, table), app().facts);
 
 export const keyMapFor: typeof Web.keyMapFor = (device, table = KEY_MAP_TABLE) =>
   keyMapIn(device, table);
@@ -150,16 +150,16 @@ export const createFetchTransport: typeof Web.createFetchTransport = ({ clock, i
   transport(clock, isOnline);
 
 /** Not the web's two engines: every stream in the app goes through its one player (ADR-0021 §4). */
-const noEngine = (id: EngineId): PlayerEngineFactory => ({
-  id,
-  presentation: 'embedded',
-  isAvailable: () => false,
-  create: () => Promise.reject(new Error('no such engine in the Android app')),
-});
-export const createHtml5EngineFactory: typeof Web.createHtml5EngineFactory = () =>
-  noEngine('html5');
-export const createHlsjsEngineFactory: typeof Web.createHlsjsEngineFactory = () =>
-  noEngine('hlsjs');
+export const createHtml5EngineFactory: typeof Web.createHtml5EngineFactory = ({ clock }) =>
+  createMedia3EngineFactory({ bridge: app().bridge, clock });
+/** There is no second one: no row of the app's table names it. */
+export const createHlsjsEngineFactory: typeof Web.createHlsjsEngineFactory =
+  (): PlayerEngineFactory => ({
+    id: 'hlsjs',
+    presentation: 'embedded',
+    isAvailable: () => false,
+    create: () => Promise.reject(new Error('no such engine in the Android app')),
+  });
 
 export const createWebExternalPlayer: typeof Web.createWebExternalPlayer =
   (): ExternalPlayerPort => ({

@@ -1,5 +1,6 @@
 // What the tests of the search share (CMP-03b): finished indexes of a few invented titles.
 import { readFileSync, writeFileSync } from 'node:fs';
+import { gunzipSync, gzipSync } from 'node:zlib';
 import {
   itemTitleOf,
   type CatalogueKind,
@@ -57,6 +58,29 @@ const putTogether = (path: string, header: object, ...content: Buffer[]): void =
   writeFileSync(path, Buffer.concat([Buffer.from(`${JSON.stringify(header)}\n`), ...content]));
 };
 
+const sumOf = (sizes: readonly number[]): number => sizes.reduce((all, size) => all + size, 0);
+
+/** A list beside the facts, two bytes a title, in the order of the rows. Undefined: it has none. */
+export function pairsIn(path: string, name: string): readonly number[] | undefined {
+  const { header, content } = takenApart(path);
+  const lists = Object.entries(header.facts ?? {});
+  const place = lists.findIndex(([list]) => list === name);
+  if (place < 0) return undefined;
+  const from = sumOf([...header.matcher, ...lists.slice(0, place).map(([, size]) => size)]);
+  const list = gunzipSync(content.subarray(from, from + (lists[place]?.[1] ?? 0)));
+  return Array.from({ length: list.length / 2 }, (_, row) => list.readUInt16LE(row * 2));
+}
+
+/** The file with a list that a later release puts beside the facts. */
+export function withList(path: string, name: string, list: Uint8Array): void {
+  const { header, content } = takenApart(path);
+  const facts = header.facts ?? {};
+  const at = sumOf([...header.matcher, ...Object.values(facts)]);
+  const member = gzipSync(list);
+  const later = { ...header, facts: { ...facts, [name]: member.byteLength } };
+  putTogether(path, later, content.subarray(0, at), member, content.subarray(at));
+}
+
 /** The file without the rules that made it, as before CHORE-SEARCH-17: whole otherwise. */
 export function withoutRules(path: string): void {
   const { header, content } = takenApart(path);
@@ -82,9 +106,8 @@ export function asFormat1(path: string): void {
   const { rules, facts, ...others } = header;
   if (rules === undefined || facts === undefined) throw new Error('asFormat1: it is no format 2');
   const { titles, languages } = rules;
-  const sum = (sizes: readonly number[]) => sizes.reduce((all, size) => all + size, 0);
-  const from = sum(header.matcher);
-  const to = from + sum(Object.values(facts));
+  const from = sumOf(header.matcher);
+  const to = from + sumOf(Object.values(facts));
   const old = { ...others, format: FORMAT_WITHOUT_FACTS, rules: { titles, languages } };
   putTogether(path, old, content.subarray(0, from), content.subarray(to));
 }

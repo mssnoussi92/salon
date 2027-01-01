@@ -36,7 +36,9 @@ import {
 } from '../src/modules/search-index/index-file.ts';
 import { openTmdbCache } from '../src/modules/tmdb/cache.ts';
 import { tmdbFolder } from '../src/modules/tmdb/folder.ts';
+import type { TmdbFacts } from '../src/modules/tmdb/look-up.ts';
 import { questionsOf } from '../src/modules/tmdb/question.ts';
+import { withFirstRule } from '../src/modules/tmdb/tmdb.test-support.ts';
 
 const REPO = fileURLToPath(new URL('../../..', import.meta.url));
 const A = 'a1'.repeat(16) as IndexId;
@@ -80,6 +82,18 @@ function titles(
   });
 }
 
+/** What TMDB says of twenty series each: the language, and two countries as the cache keeps them. */
+const MADE: Readonly<Record<string, readonly [language: string, countries: readonly string[]]>> = {
+  Sandmoor: ['ar', ['EG', 'SA']],
+  Dunecrest: ['ar', ['TN', 'FR']],
+  Saltpan: ['ar', ['MA', 'LB']],
+  Reedfen: ['ar', []],
+  Kiteley: ['ko', ['KR']],
+};
+
+/** Of 2021 in its list, and of 2022 for TMDB, which finds them by their numbers. */
+const NEXT_YEAR = 'Kiteley';
+
 const FULL = { rating: 7, genre: 'Comedy' };
 const inA = (): ItemSummary[] => [
   ...titles(40, 'Brumeval', 'fr'),
@@ -94,6 +108,9 @@ const inA = (): ItemSummary[] => [
   ...titles(20, 'Fogmarch', 'none', {}, { kind: 'series' }),
   ...titles(20, 'Brumeval', 'en', {}, { kind: 'series' }),
   ...titles(1, 'Nullwick', 'en', {}, { kind: 'series' }),
+  ...Object.keys(MADE).flatMap((word) =>
+    titles(20, word, 'ar', word === NEXT_YEAR ? { tmdbId: 7000 } : {}, { kind: 'series' }),
+  ),
 ];
 /** The same films under a list that says more, and nothing of them is missing. */
 const inB = (): ItemSummary[] => titles(40, 'Brumeval', 'comedy', FULL);
@@ -125,21 +142,27 @@ async function putIndex(indexId: IndexId, items: readonly ItemSummary[]): Promis
 /** As a stretch does it: the answers saved, then what is sure put into the file. */
 async function askAbout(indexId: IndexId): Promise<void> {
   const cache = await openTmdbCache(answers(), Date.now);
-  const facts = {
-    ...{ genres: COMEDY, year: yearByte(2021), rating: 7000, votes: 5_000 },
-    ...{ language: 'en', countries: [], tmdbId: 0, imdbId: 0 },
+  const factsOf = (name: string): TmdbFacts => {
+    const [word = ''] = name.split(' ');
+    const [language, countries] = MADE[word] ?? ['en', []];
+    const year = yearByte(word === NEXT_YEAR ? 2022 : 2021);
+    return {
+      ...{ genres: COMEDY, year, rating: 7000, votes: 5_000 },
+      ...{ language, countries, tmdbId: 0, imdbId: 0 },
+    };
   };
-  const filling: Filling = { genres: COMEDY, years: facts.year, ratings: 70 };
+  const filling: Filling = { genres: COMEDY, years: yearByte(2021), ratings: 70 };
   const end = await fillIndexFile({
     ...{ dir: indexes(), indexId, now: Date.now, signal: new AbortController().signal },
     unbroken: (make) => make(),
     known: ({ item, categoryTags, isAdult }) => {
       const questions = questionsOf(item, categoryTags);
-      if (isAdult || !/Brumeval|Nullwick/.test(item.name)) return undefined;
-      const isSure = item.name.startsWith('Brumeval');
+      const [word = ''] = item.name.split(' ');
+      const isSure = word === 'Brumeval' || Object.hasOwn(MADE, word);
+      if (isAdult || !(isSure || word === 'Nullwick')) return undefined;
       // By the number, and then by the name when that finds nothing.
       for (const question of isSure ? questions.slice(0, 1) : questions) {
-        cache.set(question, isSure ? facts : null);
+        cache.set(question, isSure ? factsOf(item.name) : null);
       }
       return isSure ? filling : undefined;
     },
@@ -208,7 +231,7 @@ function row(output: string, table: number, name: string): string[] {
 }
 
 const PRIVATE =
-  /brumeval|nullwick|larkhollow|undatum|mothwing|velvetine|fogmarch|nombre|zorblax|زوربلاكس|qu[a-j]{2}x|a1a1|b2b2|stand-in|\.rows/i;
+  /brumeval|nullwick|larkhollow|undatum|mothwing|velvetine|fogmarch|sandmoor|dunecrest|saltpan|reedfen|kiteley|nombre|zorblax|زوربلاكس|qu[a-j]{2}x|a1a1|b2b2|stand-in|\.rows/i;
 
 describe('the measure of what TMDB recognises', () => {
   const filesNow = () =>
@@ -281,6 +304,53 @@ describe('the measure of what TMDB recognises', () => {
     expect(stdout).toContain('from the provider 0, from TMDB alone 20, no genre though asked 50');
     expect(stdout).toContain('copies left out as adult: 10');
   });
+
+  it('says where the titles were made, TMDB’s word and the lists’ apart (CMP-08, K14)', () => {
+    const { stdout } = run;
+    const made = (table: number, name: string) => row(stdout, table, name);
+    // titles, by TMDB, by the lists: 60 of an English film, 70 of a list `FR`, under 10 of one `EN`.
+    expect(made(4, 'English')).toEqual(['70', '60', '<10']);
+    expect(made(4, 'French')).toEqual(['70', '0', '70']);
+    expect(made(4, 'Arabic')).toEqual(['30', '0', '30']);
+    expect(made(4, '- no country said')).toEqual(['30', '0', '30']);
+    expect(made(4, 'not said')).toEqual(['50', '0', '50']);
+    expect(made(6, 'Arabic')).toEqual(['80', '80', '0']);
+    expect(made(6, '- Egyptian')).toEqual(['20', '20', '0']);
+    expect(made(6, '- Tunisian')).toEqual(['20', '20', '0']);
+    expect(made(6, '- Syrian, Lebanese')).toEqual(['20', '20', '0']);
+    expect(made(6, '- other Arab')).toEqual(['20', '20', '0']);
+    expect(made(6, '- Khaliji')).toEqual(['0', '0', '0']);
+    expect(made(6, '- no country said')).toEqual(['20', '20', '0']);
+    expect(made(6, 'Asian')).toEqual(['20', '20', '0']);
+    // What the rules of ADR-0024 §1.1 did, so that they can be judged.
+    expect(stdout).toContain('beside another Arab one, so not under Khaliji 20\n');
+    expect(stdout).toContain(
+      'beside one outside the Arab world 20, a region beside an Arab country of no region 20\n',
+    );
+  });
+
+  it('says of which year they are, in each group (K14)', () => {
+    // all, Arabic, French, English, Turkish, Asian, Indian, Spanish, other, not said
+    expect(row(run.stdout, 5, '2021')).toEqual(
+      ['200', '30', '70', '70', '0', '0', '0', '0', '0', '30'], // 195 films
+    );
+    expect(row(run.stdout, 5, 'not known').slice(0, 2)).toEqual(['20', '0']);
+    expect(run.stdout).toContain(
+      'who says the year: the title 200, TMDB 0, the name of a list 0, nobody 20\n',
+    );
+  });
+
+  it('counts the films of the year beside, and those that the first rule let through (K6)', async () => {
+    const said = "confirmed, of the year before or after the title's:";
+    const none = `${said} 0, of these to be asked once more 0\n`;
+    expect(run.stdout.split(none)).toHaveLength(3);
+    expect(run.stdout.split(`${said} 20, of these to be asked once more 0\n`)).toHaveLength(3);
+    await prepare();
+    writeFileSync(answers(), withFirstRule(readFileSync(answers())));
+    const { stdout } = runStep();
+    expect(stdout.split(none)).toHaveLength(3);
+    expect(stdout.split(`${said} 20, of these to be asked once more 20\n`)).toHaveLength(3);
+  }, 60_000);
 
   it('prints no group under 10, and no word of a title, a list, an index or the log', () => {
     const { stdout, all } = run;

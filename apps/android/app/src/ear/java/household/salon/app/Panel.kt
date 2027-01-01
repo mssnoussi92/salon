@@ -18,8 +18,9 @@ import kotlin.concurrent.thread
  * - `say-<status>/…`, `hang/…` (no answer), `words/…` (a 200 with a page in it);
  * - `keep/<file>`: as `movie`, but the line that sends elsewhere stays until the player leaves it;
  * - `cut/<file>`: breaks in the middle, once; `cuts/<file>`: there, and at once each time after.
+ * `/player_api.php?…` gets what [api] says. A `live` playlist is one of `hls`.
  */
-internal class Panel(private val file: (String) -> ByteArray) : AutoCloseable {
+internal class Panel(private val api: (String) -> String? = { null }, private val file: (String) -> ByteArray) : AutoCloseable {
     private val door = ServerSocket(0, 50, InetAddress.getByName("127.0.0.1"))
     val address = "http://127.0.0.1:${door.localPort}"
 
@@ -113,6 +114,11 @@ internal class Panel(private val file: (String) -> ByteArray) : AutoCloseable {
         val path = lines.first().split(' ')[1]
         val range = lines.firstOrNull { it.startsWith("Range:", ignoreCase = true) }?.substringAfter("bytes=")
         if (path.startsWith("/t/")) return send(call, path.removePrefix("/t/").substringBefore('?'), range)
+        if (path.startsWith("/player_api.php?")) {
+            from.isAnswered = true
+            val said = api(path) ?: return call.say("404 Not Found")
+            return call.say("200 OK", "Content-Type: application/json", "Connection: close", body = said.toByteArray())
+        }
         val (way, _, _, name) = path.removePrefix("/").split('/', limit = 4)
         asked += listOfNotNull("$way/$name", range).joinToString(" ")
         from.isAnswered = way != "hang" && way != "keep"
@@ -121,7 +127,8 @@ internal class Panel(private val file: (String) -> ByteArray) : AutoCloseable {
             way == "hang" -> wait(call)
             way == "words" -> call.say("200 OK", "Content-Type: text/html", body = "<p>Too many screens</p>".toByteArray())
             else -> {
-                call.say("302 Found", "Location: $address/t/$way/$name?token=SALONTOKEN")
+                val next = if (way == "live" && name.endsWith(".m3u8")) "hls" else way
+                call.say("302 Found", "Location: $address/t/$next/$name?token=SALONTOKEN")
                 if (way == "keep") wait(call)
             }
         }

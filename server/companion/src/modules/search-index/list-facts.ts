@@ -44,7 +44,7 @@ function genresIn(kind: CatalogueKind, themes: readonly ThemeId[], phrases: read
  * A name has a few words. The reader goes over them again for each one, so a name of a megabyte, which
  * a header has room for, would take the build's five minutes.
  */
-const MOST_NAME_LETTERS = 200;
+export const MOST_NAME_LETTERS = 200;
 
 function factsOfName(kind: CatalogueKind, name: string): ListFacts {
   const { themes, matched, years } = readCategory(name.slice(0, MOST_NAME_LETTERS), kind);

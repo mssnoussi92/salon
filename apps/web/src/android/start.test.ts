@@ -1,9 +1,18 @@
 // The Android composition in happy-dom, against the fake app (AND-03): app.ts with android/platform.ts
-// in the place that vite.android.config.ts gives it. The data worker is a stand-in that answers nothing.
+// in the place that vite.android.config.ts gives it. The data worker is a stand-in that answers one thing:
+// where a film is.
 // The built page is tried in a real Chromium, with the app's CSP, by hand (docs/briefs/AND-03.md §7).
 import { BOOT_MARKER_KEY } from '@salon/core/app';
-import { NATIVE_PROTOCOL, type SalonNativePort } from '@salon/core/ports';
 import {
+  accountIdFromBytes,
+  itemKeyOf,
+  libraryKeyOf,
+  sourceKeyOf,
+  type ItemSummary,
+} from '@salon/core/domain';
+import { NATIVE_PROTOCOL, type PlayContext, type SalonNativePort } from '@salon/core/ports';
+import {
+  FAKE_FACTS,
   createFakeSalonNative,
   type FakeSalonNativeOptions,
 } from '@salon/test-fixtures/salon-native';
@@ -37,6 +46,16 @@ type Listener = (event: { readonly data: unknown }) => void;
 let requests: string[] = [];
 let workers = 0;
 
+const FILM = 'http://provider.example:8080/movie/USER/PASS/1.mkv';
+
+/** The worker's answer to the one call it knows (CORE-02's wire format). */
+function whereFilmsAre(message: unknown): object | undefined {
+  const { kind, id, method } = message as { kind?: unknown; id?: unknown; method?: unknown };
+  return kind === 'call' && method === 'resolvePlayback'
+    ? { rpc: 1, kind: 'result', id, value: { url: FILM, mode: 'vod', container: 'mkv' } }
+    : undefined;
+}
+
 async function start(
   options: FakeSalonNativeOptions = {},
   language = 'en-GB',
@@ -61,6 +80,7 @@ async function start(
   };
   const said: Listener[] = [];
   const reload = vi.fn();
+  const worker = (data: unknown): void => said.forEach((listener) => listener({ data }));
   app = await startAndroid({
     browser: {
       window,
@@ -77,7 +97,10 @@ async function start(
     worker: () => {
       workers += 1;
       return {
-        postMessage: () => undefined,
+        postMessage: (message: unknown) => {
+          const answer = whereFilmsAre(message);
+          if (answer !== undefined) setTimeout(() => worker(answer), 0);
+        },
         addEventListener: (type: string, listener: (...args: never[]) => void) => {
           if (type === 'message') said.push(listener as unknown as Listener);
         },
@@ -85,7 +108,6 @@ async function start(
       };
     },
   });
-  const worker = (data: unknown): void => said.forEach((listener) => listener({ data }));
   return { native, history, reload, worker, root };
 }
 
@@ -108,6 +130,75 @@ it.each(['tv', 'touch'] as const)('opens the web’s screens on a %s, by the app
   worker({ salonNativeAbort: '01ab-1' });
   expect(native.heard[native.heard.length - 1]).toMatchObject({ type: 'http.abort' });
   expect(native.refused).toEqual([]);
+});
+
+const film = (id: string): PlayContext & { readonly item: ItemSummary } => ({
+  accountId: accountIdFromBytes(new Array<number>(16).fill(1)),
+  item: {
+    kind: 'movie',
+    id,
+    name: 'Example',
+    title: 'Example',
+    categoryIds: ['1'],
+    container: 'mkv',
+  },
+  itemKey: itemKeyOf(
+    libraryKeyOf(sourceKeyOf('xtream', { scheme: 'http', host: 'provider.example', port: 8080 })),
+    'movie',
+    id,
+  ),
+});
+
+it('plays with the app’s own player, one film after the other, and lets go of the last', async () => {
+  const { native } = await start();
+  const state = () => app?.playback.state.get();
+  await app?.playback.play(film('1'));
+  await vi.waitFor(() => expect(state()).toMatchObject({ s: 'playing', muted: false }));
+  expect(native.heard).toContainEqual(
+    expect.objectContaining({ type: 'player.load', url: FILM, mode: 'vod', container: 'mkv' }),
+  );
+  await app?.playback.play(film('2'));
+  await vi.waitFor(() => expect(native.player.history).toEqual(['open 1', 'close 1', 'open 2']));
+  await vi.waitFor(() => expect(state()).toMatchObject({ s: 'playing' }));
+  await app?.playback.stop('back');
+  expect(native.player.history).toEqual(['open 1', 'close 1', 'open 2', 'close 2']);
+  expect(native.refused).toEqual([]);
+  // The page's own `<video>` has nothing to do here.
+  expect([...document.querySelectorAll('video')].filter((v) => v.hasAttribute('src'))).toEqual([]);
+});
+
+it('waits for a far seek as for any other wait', async () => {
+  vi.useFakeTimers();
+  try {
+    const starting = start();
+    await vi.advanceTimersByTimeAsync(1_000);
+    const { native } = await starting;
+    void app?.playback.play(film('1'));
+    await vi.advanceTimersByTimeAsync(1_000);
+    native.player.time(10, 5400);
+    await vi.advanceTimersByTimeAsync(0);
+    app?.playback.seekTo(4000);
+    native.player.stall();
+    // The web opens the film again after 3 s.
+    await vi.advanceTimersByTimeAsync(9_000);
+    expect(native.player.sec).toBe(4000);
+    expect(native.player.history).toEqual(['open 1']);
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+it('knows from `hello.ok` what this device can’t play', async () => {
+  const sayOf = (codecs: { readonly video?: string; readonly audio?: string }) =>
+    app?.shell.context.services.playability?.playability(film('1').item, { codecs }).badge;
+  await start({ ui: 'touch' });
+  expect(sayOf({ audio: 'eac3' })).toBe('no-sound-likely');
+  await app?.stop();
+  document.body.replaceChildren();
+  // The same phone with a soundbar that takes it, and no MPEG-2.
+  await start({ ui: 'touch', facts: { ...FAKE_FACTS.touch, outputs: { audio: ['eac3'] } } });
+  expect(sayOf({ audio: 'eac3' })).toBeNull();
+  expect(sayOf({ video: 'mpeg2video' })).toBe('format-unsupported');
 });
 
 it('leaves at once when Back has nowhere to go, without a question (05 §5.2 row 10)', async () => {

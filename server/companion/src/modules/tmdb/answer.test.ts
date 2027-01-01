@@ -1,7 +1,7 @@
 // What is known of a title and what is asked next (CMP-08, K3, K5; docs/briefs/CMP-08.md §2). Every
 // title is invented.
 import { describe, expect, it } from 'vitest';
-import { AGAIN_DAYS, answerTo } from './answer.ts';
+import { AGAIN_DAYS, answerTo, SERVES_DAYS } from './answer.ts';
 import type { TmdbCache } from './cache.ts';
 import type { TmdbFacts } from './look-up.ts';
 import { questionsOf, type TmdbQuestion } from './question.ts';
@@ -63,12 +63,24 @@ describe('an answer of the release before (K3)', () => {
   });
 });
 
-describe(`an answer of ${String(AGAIN_DAYS)} days`, () => {
-  it('serves no more, and is asked again at night', () => {
-    const again = { question: byNumber, why: 'again', askedDaysAgo: AGAIN_DAYS };
-    expect(answer(found(7, AGAIN_DAYS), undefined)).toEqual({ next: again });
-    expect(answer(found(7, AGAIN_DAYS - 1), undefined)).toEqual({ facts: facts(7) });
-    expect(answer(nothing(AGAIN_DAYS), nothing(AGAIN_DAYS))).toEqual({ next: again });
+describe('an old answer (K13)', () => {
+  const again = (askedDaysAgo: number) => ({ question: byNumber, why: 'again', askedDaysAgo });
+
+  it('is asked again at night from day 150 on, and serves until day 170', () => {
+    expect([AGAIN_DAYS, SERVES_DAYS]).toEqual([150, 170]);
+    expect(answer(found(7, 149), undefined)).toEqual({ facts: facts(7) });
+    expect(answer(found(7, 150), undefined)).toEqual({ facts: facts(7), next: again(150) });
+    expect(answer(found(7, 169), undefined)).toEqual({ facts: facts(7), next: again(169) });
+    expect(answer(found(7, 170), undefined)).toEqual({ next: again(170) });
+    expect(answer(nothing(150), nothing(150))).toEqual({ next: again(150) });
+    expect(answer(nothing(150), found(8, 150))).toEqual({ facts: facts(8), next: again(150) });
+  });
+
+  it('of the release before, too', () => {
+    expect(answer(ofBefore(found(7, 160)), undefined)).toEqual({
+      facts: facts(7),
+      next: again(160),
+    });
   });
 
   it('a younger one by the name serves meanwhile', () => {
