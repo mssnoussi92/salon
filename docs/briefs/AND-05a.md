@@ -8,7 +8,7 @@
 | Reviewer | A different agent |
 | Design PR first? | no: ADR-0021 §4, 05 §3.7 and the contract of `AND-01` are the design |
 | Brief written by, date | FE-1 for the orchestrator, 2027-01-01 |
-| Status | In progress (PR #272). Stands on `feat/and-04-engine` (#274) |
+| Status | In progress (PR #272) |
 
 ## 1. Goal
 In the Android app the film is drawn by Android, under the page. So the page becomes clear where the picture is, tells the app where that is, and keeps its controls off the system's bars. Nothing else of the look changes, and the web build stays what it was.
