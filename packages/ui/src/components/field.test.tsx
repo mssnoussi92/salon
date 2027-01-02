@@ -106,6 +106,17 @@ describe('TextField', () => {
     },
   );
 
+  it('on a TV, an arrow held since before the field was opened is let go: it is still typed in (AND-04)', () => {
+    k = kit('en', 'tv');
+    k.show(field());
+    k.focus('f');
+    k.press('down');
+    k.press('ok');
+    k.press('ok', 'up');
+    k.press('down', 'up');
+    expect(document.activeElement).toBe(inputOf(k));
+  });
+
   it('on a TV, Down with nothing under the field ends editing, and the arrow is not the browser’s', () => {
     k = kit('en', 'tv');
     k.show(field());

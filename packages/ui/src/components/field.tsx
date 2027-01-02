@@ -21,7 +21,7 @@ import { useApp, useUiMode } from '../shell/context.ts';
 import { useFocusEngine } from '../shell/focus/index.ts';
 import { FOCUS_RING_CLASSES } from '../styles/index.ts';
 import { ToggleButton } from './button.tsx';
-import { cx, useControl, type FocusableProps } from './control.ts';
+import { cx, leavesField, useControl, type FocusableProps } from './control.ts';
 import styles from './field.module.css';
 import { useStill } from './pointer-press.ts';
 
@@ -81,7 +81,7 @@ export function TextField(props: TextFieldProps) {
         if (event.phase === 'down') startEditing();
         return true;
       }
-      if (tv && (event.action === 'up' || event.action === 'down')) {
+      if (tv && leavesField(event)) {
         stopEditing();
         return undefined;
       }
