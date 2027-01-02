@@ -117,6 +117,11 @@ export interface OriginsView {
     poster: number | undefined,
     language: number | undefined,
   ) => WallWords;
+  /**
+   * What it says in the grid's place in its own words: the home server is silent and the entry isn't
+   * loaded, or nothing is in it. Null: the words of every rail.
+   */
+  readonly missing: (what: 'away' | 'empty') => string | null;
 }
 
 export interface BrowseModel extends ScreenModel {

@@ -405,11 +405,16 @@ function SalonEmpty({ model }: { readonly model: BrowseModel }) {
   const { t } = useTranslator();
   const id = useStore(model.selected)?.id ?? '';
   const isWithout = useWithout(model);
+  // What the rail by language says of it changes with its answers.
+  useStore(model.across?.salon?.reading ?? NO_READING);
   const year = /^movie\/[^/]+\/(\d{4})$/.exec(id)?.[1];
   const retry = { id: EMPTY_RETRY, label: t('browse.retry'), onPress: () => model.retry() };
   return (
     <EmptyState
-      text={year === undefined ? t('browse.salon.empty') : t('browse.salon.empty.year', year)}
+      text={
+        model.origins?.missing('empty') ??
+        (year === undefined ? t('browse.salon.empty') : t('browse.salon.empty.year', year))
+      }
       {...(isWithout ? { action: retry } : {})}
     />
   );
@@ -449,7 +454,10 @@ function PanelWords(props: PanelProps) {
         icon="info"
         alert={isAway}
         title={title}
-        sentence={t(isAway ? 'browse.salon.away' : 'browse.failed.cancelled')}
+        sentence={
+          (isAway ? model.origins?.missing('away') : undefined) ??
+          t(isAway ? 'browse.salon.away' : 'browse.failed.cancelled')
+        }
         actions={[{ id: 'retry', label: t('browse.retry'), onPress: retry }]}
       />
     );

@@ -41,9 +41,12 @@ export function browseFeature(section: BrowseSection, deps: BrowseDeps): Feature
   };
   /** Salon's own categories, once they are there. The next opening asks again for what didn't load. */
   let salon: BrowseSalon | null = null;
-  const loadSalon = async (isTv: boolean): Promise<void> => {
+  const loadSalon = async (isSeveral: boolean, isTv: boolean): Promise<void> => {
     if (salon !== null || deps.salon === undefined) return;
-    const [lists] = await Promise.all([deps.salon(isTv), ownList.load().catch(() => undefined)]);
+    const asked = deps.salon(isTv);
+    // With one account, a home server alone makes them of use.
+    if (!isSeveral && (await asked) === null) return;
+    const [lists] = await Promise.all([asked, ownList.load().catch(() => undefined)]);
     const models = ownList.views.get();
     if (lists !== null && models !== null)
       salon = { lists, models, chosen: null, genres: new Map() };
@@ -57,7 +60,7 @@ export function browseFeature(section: BrowseSection, deps: BrowseDeps): Feature
       look.load(),
       isSeveral && several.load(),
       // With one account the TV alone has something of it: the rail by language and by year (UI-22).
-      (isSeveral || isTv(ctx)) && loadSalon(isTv(ctx)),
+      (isSeveral || isTv(ctx)) && loadSalon(isSeveral, isTv(ctx)),
     ]);
     const parts = look.views.get();
     if (parts === null) throw new Error('Movies and Series have no look');

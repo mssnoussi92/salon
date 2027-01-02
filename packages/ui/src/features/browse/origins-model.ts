@@ -171,6 +171,10 @@ function readings(
   };
 }
 
+/** The entry of the titles whose year or language nobody knows yet, while the home server sorts. */
+const isBeingSorted = ({ open: { place, row }, isSorting }: OriginRail): boolean =>
+  isSorting && (row.by === 'undated' || place === 'unsaid');
+
 /** What the wall adds to the words of every rail. */
 function sayOf(
   names: OriginNames,
@@ -181,7 +185,6 @@ function sayOf(
   words: Parameters<NonNullable<BrowseModel['origins']>['say']>[0],
   poster?: number,
 ) => typeof words {
-  const { kind } = model.section;
   return (words, poster) => {
     const origin = (model.selected.get() as SalonRailEntry | null)?.origin?.entry;
     const now = railOf(visit);
@@ -192,9 +195,8 @@ function sayOf(
       const { format } = ctx.i18n.translator.get();
       add.push(names.say().rank(format.number(poster + 1)), words.facts);
     } else {
-      const isUnsaid = origin.row.by === 'undated' || origin.place === 'unsaid';
-      if (!isUnsaid || !now.isSorting) return words;
-      add.push(words.facts, names.say().sorting[kind]);
+      if (!isBeingSorted(now)) return words;
+      add.push(words.facts, names.say().sorting);
     }
     return { ...words, facts: add.filter((each) => each !== '').join(' · ') };
   };
@@ -240,6 +242,11 @@ export function createOriginsModel(
       say: (words, poster, language) =>
         (language === undefined ? null : places.say(language, ctx.i18n.translator.get().t)) ??
         say(words, poster),
+      missing(what) {
+        if (what === 'away') return names.say().away;
+        const now = railOf(visit);
+        return now !== null && isBeingSorted(now) ? names.say().sorts[kind] : null;
+      },
     },
     dispose() {
       const origin = openId();

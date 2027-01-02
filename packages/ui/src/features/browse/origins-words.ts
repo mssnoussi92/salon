@@ -28,7 +28,12 @@ interface Words {
   readonly opens: string;
   /** A place in the Top 500. */
   readonly rank: (place: string) => string;
-  readonly sorting: Readonly<Record<BrowseKind, string>>;
+  /** On the wall, after the number of films: its one line has room for this much. */
+  readonly sorting: string;
+  /** In the grid's place, which has nothing yet: the whole of it. */
+  readonly sorts: Readonly<Record<BrowseKind, string>>;
+  /** An entry that isn't loaded, and the home server is silent. */
+  readonly away: string;
   /** All years is longer than the device can hold. */
   readonly older: Readonly<Record<BrowseKind, string>>;
 }
@@ -52,12 +57,14 @@ const EN: Words = {
   levant: 'Syria, Lebanon',
   opens: 'OK opens its years',
   rank: (place) => `No. ${place}`,
-  sorting: {
+  sorting: 'still sorting',
+  sorts: {
     movie:
       'Your home server is still sorting. These films will find their place in the coming days.',
     series:
       'Your home server is still sorting. These series will find their place in the coming days.',
   },
+  away: 'Your home server doesn’t answer, and it alone can make this list.',
   older: {
     movie: 'The older ones are under their years.',
     series: 'The older ones are under their years.',
@@ -83,12 +90,14 @@ const FR: Words = {
   levant: 'Syrie, Liban',
   opens: 'OK ouvre ses années',
   rank: (place) => `N° ${place}`,
-  sorting: {
+  sorting: 'tri en cours',
+  sorts: {
     movie:
       'Le serveur de la maison trie encore. Ces films trouveront leur place dans les prochains jours.',
     series:
       'Le serveur de la maison trie encore. Ces séries trouveront leur place dans les prochains jours.',
   },
+  away: 'Le serveur de la maison ne répond pas, et lui seul peut faire cette liste.',
   older: {
     movie: 'Les plus anciens sont rangés par année.',
     series: 'Les plus anciennes sont rangées par année.',

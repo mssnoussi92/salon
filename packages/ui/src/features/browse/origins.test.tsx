@@ -715,14 +715,31 @@ describe('what is missing (B9)', () => {
   it('one still sorts: said on the year not known and the language not said, and nowhere else', async () => {
     const fake = answered({ start: 'undated', facts: { isSorting: true } });
     const b = await start(fake);
-    const SORTING =
-      'Your home server is still sorting. These films will find their place in the coming days.';
     await press(b, 'left');
-    expect(wall(b)).toEqual(['Arabic · Year not known', `80 films · ${SORTING}`]);
+    expect(wall(b)).toEqual(['Arabic · Year not known', '80 films · still sorting']);
     await press(b, 'up', 'ok', 'left');
     expect(wall(b)).toEqual(['Arabic · Before 1950', '80 films']);
     await press(b, 'left', ...times(10, 'down'), 'ok');
-    expect(wall(b)).toEqual(['Language not said · Before 1950', `80 films · ${SORTING}`]);
+    expect(wall(b)).toEqual(['Language not said · Before 1950', '80 films · still sorting']);
+  });
+
+  it('and nothing there yet: the whole sentence in the grid’s place, as long as the server sorts', async () => {
+    const fake = answered({ start: 'undated', facts: { isSorting: true } });
+    fake.salon.setTitles(fake.id('ar', 'undated'), titlesOf([]));
+    fake.salon.setTitles(fake.id('ar', 'before-1950'), titlesOf([]));
+    const b = await start(fake);
+    const SORTING =
+      'Your home server is still sorting. These films will find their place in the coming days.';
+    expect(main(b)).toContain(SORTING);
+    fake.set({ isSorting: false });
+    await settle();
+    expect(main(b)).not.toContain(SORTING);
+    expect(main(b)).toContain(browseEn['browse.salon.empty']);
+    fake.set({ isSorting: true });
+    await press(b, 'up');
+    await rested(b);
+    expect(b.heading()).toBe('Arabic · Before 1950 · 0 films');
+    expect(main(b)).toContain(browseEn['browse.salon.empty']);
   });
 
   it('the server went away: the rail stays, an entry that isn’t loaded says it, and Try again asks', async () => {
@@ -737,12 +754,51 @@ describe('what is missing (B9)', () => {
     await press(b, 'left', 'down');
     await rested(b);
     expect(main(b)).toContain('Couldn’t load Arabic · 2024');
-    expect(main(b)).toContain(browseEn['browse.salon.away']);
+    // The other years are the home server's too: not "The others still work".
+    expect(main(b)).toContain('Your home server doesn’t answer, and it alone can make this list.');
+    expect(main(b)).not.toContain('others');
     await press(b, 'right', 'ok');
     expect(fake.retried.times).toBe(1);
     expect(fake.salon.retryTitles).toHaveBeenCalledOnce();
     await press(b, 'left', 'up', 'right');
     expect([isOnPoster(b), b.heading()]).toEqual([true, 'Arabic · 2025 · 80 films']);
+  });
+
+  it('OK on the row of an entry that failed is a Try again; on one that is there it isn’t', async () => {
+    const fake = answered({ start: '2025' });
+    const b = await start(fake);
+    await press(b, 'left', 'ok');
+    expect(fake.salon.retryTitles).not.toHaveBeenCalled();
+    fake.salon.setTitles(fake.id('ar', '2024'), {
+      s: 'failed',
+      accountId: MONDAY.id,
+      error: appError('PROVIDER_UNREACHABLE', 'load-category'),
+    });
+    // The first OK went into its films.
+    expect(isOnPoster(b)).toBe(true);
+    await press(b, 'left', 'down');
+    await rested(b);
+    await press(b, 'ok');
+    expect(fake.salon.retryTitles).toHaveBeenCalledOnce();
+    expect(onRow(b)).toBe('2024');
+  });
+
+  it('a row whose lists come later: its cards are given them, nothing is opened again', async () => {
+    const fake = answered({ start: 'ramadan' });
+    const b = await start(fake);
+    await press(b, 'right');
+    const asked = [...fake.salon.asked];
+    const { open, entries } = fake.rail();
+    const now = { ...open, opens: { ...open.opens } };
+    fake.set({ open: now, entries: entries.map((each) => (each === open ? now : each)) });
+    await settle();
+    expect(fake.salon.updated).toEqual([fake.id('ar', 'ramadan')]);
+    expect(fake.salon.asked).toEqual(asked);
+    expect([isOnPoster(b), b.index(), b.heading()]).toEqual([
+      true,
+      1,
+      'Arabic · Ramadan · 80 films',
+    ]);
   });
 
   it('a row of the lists’ names that couldn’t be asked for: Try again asks for the rail and for the cards', async () => {
@@ -879,6 +935,28 @@ describe('leaving and coming back', () => {
     await settle();
     expect([isOnPoster(b), b.heading()]).toEqual([true, 'Favourites · 1 film']);
     expect(fake.rail().place).toBe('fr');
+  });
+
+  it('Back to another language than the one that is open since: that one again, its year and its poster', async () => {
+    const fake = answered({ start: '2026' });
+    const b = await start(fake, {
+      sections: [MOVIES],
+      root: '/movies',
+      details: { open: opens() },
+    });
+    await press(b, 'right', 'ok');
+    // From the film's page to a category's own address, over it: the same rail, and another language there.
+    await b.open('/movies/c/100');
+    while (isOnPoster(b)) await press(b, 'left');
+    await press(b, 'left', 'down', 'right');
+    expect(b.heading()).toBe('French · 2026 · 80 films');
+    const back = async (): Promise<void> => {
+      sync(() => void b.shell.context.navigation.back());
+      await settle();
+    };
+    await back();
+    await back();
+    expect([isOnPoster(b), b.index(), b.heading()]).toEqual([true, 1, 'Arabic · 2026 · 80 films']);
   });
 
   it('another section and back: where it was left; another choice of accounts: from the start', async () => {
