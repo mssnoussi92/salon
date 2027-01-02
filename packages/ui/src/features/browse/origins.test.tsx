@@ -1016,6 +1016,23 @@ describe('nothing with the filters (B9)', () => {
     expect([b.focused(), onRow(b)]).toEqual(['rail', '2026']);
   });
 
+  it('the rows that they had taken away come back above it: the remote stays on the open entry', async () => {
+    const fake = answered({ start: '2026', facts: { filters: of(['horror'], 8), top: null } });
+    leaves(fake, fake.id('ar', '2026'), 'horror 8', 0);
+    const b = await start(fake);
+    const { entries, open } = fake.rail();
+    fake.set({ entries: entries.filter((each) => each === open || each.row.by === 'all') });
+    await settle();
+    expect(written(b)).toEqual(['Horror +1', 'ArabicAll years', '2026Horror +1', WAY]);
+    await press(b, 'left', 'right');
+    expect(b.focused()).toBe('retry');
+    await press(b, 'ok');
+    expect(written(b)[3]).toBe('Best rated');
+    expect([b.focused(), onRow(b)]).toEqual(['rail', '2026']);
+    await rested(b);
+    expect(b.heading()).toBe('Arabic · 2026 · 80 films');
+  });
+
   it('the sentence follows: still sorting, once they are off', async () => {
     const o = { start: 'undated', facts: { isSorting: true, filters: of(['horror']) } };
     const fake = answered(o);
