@@ -3,7 +3,7 @@
 // two, let go with the root, and a chunk that didn't load leaves the account in use's Live TV and
 // is tried again. Then the parts over stand-ins (over real ones: ./across-accounts.test.ts).
 // Placeholders only (AGENTS.md rule 2).
-import type { AccountItem, AccountView, TitleCard } from '@salon/core/app';
+import type { AccountItem, AccountView, People, TitleCard } from '@salon/core/app';
 import { capabilityProfileFor } from '@salon/core/capabilities';
 import {
   accountIdFromBytes,
@@ -27,12 +27,14 @@ import {
   createGroupedLiveSlot,
   type GroupedLiveDeps,
   type LoadGroupedParts,
+  type LoadPeople,
   type LoadSalonChoices,
   type LoadSalonLive,
   type LoadSalonTitles,
 } from './grouped-live.ts';
 import { createSalonChoicesPart } from './salon-choices.ts';
 import type { SalonLiveParts } from './salon-live-parts.ts';
+import type { PeopleHome } from './people-parts.ts';
 import type { SalonIndexes, SalonTitlesParts } from './salon-titles-parts.ts';
 
 const idOf = (byte: number): AccountId => accountIdFromBytes(new Array<number>(16).fill(byte));
@@ -80,7 +82,7 @@ function settingsDb() {
 }
 
 /** The search's indexes. */
-const HOME = {} as SalonIndexes;
+const HOME = {} as SalonIndexes & PeopleHome;
 
 /** The root's parts, with `count` accounts saved: no category is asked for. */
 function deps(count: number) {
@@ -281,8 +283,38 @@ describe('the slot in the first download', () => {
       .mockImplementationOnce(() => Promise.reject(new TypeError('offline')));
     const slot = createGroupedLiveSlot(deps(2).given, fakeLoader().load, loadSalon);
     expect(await slot.live.salon?.()).toBeNull();
-    expect(warnings).toEqual(['grouped live: Salon’s categories did not load']);
+    expect(warnings).toEqual(['grouped live: a part of Salon’s did not load']);
     expect(await slot.live.salon?.()).toBe(live);
+  });
+
+  it('the actors (US-75): over the same parts and the search’s indexes, with one saved account too, made once', async () => {
+    const { given, accounts } = deps(1);
+    const loader = fakeLoader();
+    const stop = vi.fn();
+    const people = { dispose: stop } as unknown as People;
+    const createPeoplePart = vi.fn(() => people);
+    const loadPeople = vi
+      .fn<LoadPeople>(() => Promise.resolve({ createPeoplePart }))
+      .mockImplementationOnce(() => Promise.reject(new TypeError('offline')));
+    const slot = createGroupedLiveSlot(
+      ...([given, loader.load, undefined, undefined, undefined, loadPeople] as const),
+    );
+    expect(loadPeople).not.toHaveBeenCalled();
+    warnings.length = 0;
+    expect(await slot.people()).toBeNull();
+    expect(warnings).toEqual(['grouped live: a part of Salon’s did not load']);
+    // The next page asks again, and two of them have the same.
+    expect(await Promise.all([slot.people(), slot.people()])).toEqual([people, people]);
+    expect(createPeoplePart).toHaveBeenCalledExactlyOnceWith(expect.anything(), loader.parts, HOME);
+    // Everybody else has one account's screens, as before, until a second one is saved.
+    expect([slot.across.loaded(), await slot.live.lists()]).toEqual([null, null]);
+    accounts.set([view(A, 1), view(B, 2)]);
+    expect(slot.across.loaded()).toBe(loader.parts);
+    expect(await slot.people()).toBe(people);
+    expect(loader.load).toHaveBeenCalledOnce();
+    slot.dispose();
+    expect(stop).toHaveBeenCalledOnce();
+    expect(await slot.people()).toBeNull();
   });
 
   it('what the household chose about them: one instance for Live TV and Settings, read again after an import', async () => {
