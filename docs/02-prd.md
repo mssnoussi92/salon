@@ -987,7 +987,7 @@ The stories are grouped into twelve epics. Every v0.1 and v0.2 feature ID is cov
 - **AC8** **Live TV doesn't change.** What the household hid, its favourites and its own filters stay as they are.
 
 #### US-75 · The actors of a film or a series, and what we have with them — `MOV-11` (M) (OD-33, `UI-23`, v0.2)
-(new 2027-01-02, with ADR-0024 §9.2; the words are a proposal until the pull request is approved)
+(new 2027-01-02, with ADR-0024 §9.2; the owner's answers: OD-36)
 *As P1, I want to see who plays in a film, and with one press all that we have with that actor.*
 - **AC1** **On a film's or a series' page,** given the home server with the film database's key and a title that it knows: up to twenty actors in the order of the credits, each with a photo, the name as the database writes it, and the role. Without a photo, two initials.
 - **AC2** **OK on an actor** opens their page: the photo, the name, and the films and the series of every account in the view, one card a title, with one account too, the newest first, without what the household hides.

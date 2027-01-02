@@ -1735,7 +1735,7 @@ On the TV it is a side sheet; its text is one block that has the focus, Up and D
 
 
 #### 4.9.1 The actors (S21, `UI-23`)
-(new 2027-01-02, US-75; the third feature of OD-33. The facts, where they come from and what a device may have of them: [ADR-0024](adr/0024-salon-categories.md) §9.2.)
+(new 2027-01-02, US-75; the third feature of OD-33; the owner's answers: OD-36. The facts, where they come from and what a device may have of them: [ADR-0024](adr/0024-salon-categories.md) §9.2.)
 
 **Purpose:** see who plays in a film or a series, and open what the household's accounts have with one of them.
 
@@ -1774,9 +1774,10 @@ Pictures: [TV, a film](design/tv-film-actors.webp) · [TV, a series](design/tv-s
 | It has the film without actors | The same |
 | The home server is off, hasn't sorted this account yet, or has no key; the film database doesn't answer | The same. The row is there at the next opening |
 | One account of several doesn't answer on an actor's page | The others' films after 1.5 s; its own come after them, at the end of the row, and move nothing |
-| The film database stops answering between the row and OK | The name and the photo of the row stay; on the table §4.14's panel: "Couldn’t load the films with ‹name›. The film database doesn’t answer.", with **Try again** |
+| The film database stops answering between the row and OK | The name and the photo of the row stay; at the first such answer no other account is asked; on the table §4.14's panel: "Couldn’t load the films with ‹name›. The film database doesn’t answer.", with **Try again** |
 | The home server stops answering | The same panel: "… Your home server doesn’t answer." |
 | An account has no index, or its index hasn't met the film database yet | The others' films, and **still sorting** in place of the number. Nobody has anything yet: "Nothing with ‹name› for now. Your home server is still sorting." |
+| An account's index can't be made (its build was refused or failed) | The others' films, without a number and **without the word:** nothing is being sorted. Nobody has anything: "Nothing with ‹name› for now." alone |
 | Every account has answered, and nobody here has anything (an address opened by hand) | "None of your accounts has a film or a series with ‹name›." and **Back** |
 
 One account or twenty: the same page. Each index is asked once for films and once for series.
@@ -1802,6 +1803,9 @@ One account or twenty: the same page. Each index is asked once for films and onc
 | still sorting | tri en cours |
 | Nothing with ‹name› for now. Your home server is still sorting. | Rien avec ‹name› pour l’instant. Le serveur de la maison trie encore. |
 | None of your accounts has a film or a series with ‹name›. | Aucun de vos comptes n’a de film ni de série avec ‹name›. |
+| this person, in place of ‹name› | cette personne |
+
+**Without the name.** A page opened from the browser's history or after a reload has only the address. While the film database is silent nobody can say who it is: the wall then has no name and the window no letters, and each sentence above says **this person** where the name stands: "Couldn’t load the films with this person. The film database doesn’t answer."
 
 **Left out, and why.** Biographies, awards, and films that nobody here has: not asked for, and a remote can do nothing with them. "23 others that your accounts don't have" would often be wrong: a film that is here and that the film database didn't recognise would count among them. Directors' pages, an actor's name in the search, similar films: later (07 §6.2).
 
@@ -3474,7 +3478,7 @@ The header is shared by all top-level screens: **Up from the tabs** goes straigh
 | Live TV | categories (or, in their place, the languages) · channels | Remembered channel, else the first channel of the selected category | Left from the channels → the categories, on the selected one · Left from the categories, with Salon's own → the languages, Back → the category again (§4.6) · Right or OK from there → the channels (remembered one of that category, else first) · Right on a channel → its side sheet (favourite first, Down → its sources, over the evening) · Up from the first row → tabs | §5.2 rows 7, 9 |
 | Movies / Series | categories · grid | The remembered poster; first visit: the first poster of the first category | Right or OK from the categories → grid (remembered item, else first) · toward inline-start from column 1 → the categories, on the selected one · Up from grid row 1 → tabs; on the laptop → From, Sort and ⋯ on the wall, then the tabs | §5.2 rows 7, 9 |
 | Movies / Series by language and by year (§4.7.1, TV) | years (or, in their place, the languages) · grid | As above; the first visit ever: the first poster of All years, in the household's first language | Left from the years → the languages, on the open one · there Right or OK → the years, on the same year; OK on the open language → its countries · OK on **Filters** → the sheet, on the genre in use; closing it → the open entry · Up from grid row 1 → tabs | §5.2 rows 7, 9; from the languages: the years |
-| Movie details | ‹ Back (pointer) · the plot's line · keys · the actors · In the same category | The first action (Play, Resume or Open in VLC) | Down → the actors, then In the same category (each when there; they take one place, §4.9.1) · Up → the plot's line (OK: About this film), then ‹ Back | Previous screen; focus on the poster it came from |
+| Movie details | ‹ Back (pointer) · the plot's line · keys · the actors · In the same category (laptop: the category first) | The first action (Play, Resume or Open in VLC) | Down → on the TV the actors, then In the same category (each when there; they take one place, §4.9.1); on the laptop In the same category, then the actors under it · Up → the plot's line (OK: About this film), then ‹ Back | Previous screen; focus on the poster it came from |
 | Series details | The plot's line · Favourite, More · episodes · seasons · the actors | **The next episode to watch** | Down from the episodes → seasons (selected) → the actors (§4.9.1) · Up from the seasons → episodes · Up from the episodes → Favourite → the plot's line (OK: About this series) | Previous screen |
 | An actor (§4.9.1) | Films · Series | The first card of the kind one came from | Down, Up between the two rows, each on its remembered card | The page it was opened from; focus on the person |
 | Search (v0.2) | field · filter (the laptop's, on the table) · result rails | The field (TV: keyboard closed) | Down from the field → the filter, else the first non-empty rail · Up from the first rail → the filter, else the field · Up from the field → tabs | The TV: a row → field. The laptop: a rail → its first card → field; a filter → All. Field → Home |
