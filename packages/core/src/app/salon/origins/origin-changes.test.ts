@@ -10,7 +10,6 @@ import {
   randomOf,
   type Panel,
 } from '../titles.test-support.ts';
-import type { SalonEntryVisit } from '../types.ts';
 import {
   closeOrigins,
   filmOf,
@@ -19,16 +18,15 @@ import {
   railIn,
   rowsIn,
   setupOrigins,
+  showCards,
 } from './origins.test-support.ts';
 import { NO_FILTERS } from './places.ts';
-import type { OriginEntry, OriginRailVisit } from './types.ts';
+import type { OriginRailVisit } from './types.ts';
 
 afterEach(() => {
   closeOrigins();
   closeTitles();
 });
-
-type Setup = Awaited<ReturnType<typeof setupOrigins>>;
 
 /** What a screen went through: each state's name, or the rows with the open one in brackets. */
 function watch(visit: OriginRailVisit): string[] {
@@ -40,27 +38,6 @@ function watch(visit: OriginRailVisit): string[] {
   see();
   visit.state.subscribe(see);
   return seen;
-}
-
-/** The cards as a screen has them: another row's are opened, the same row's are told what has changed. */
-function showCards({ cards }: Pick<Setup, 'cards'>, visit: OriginRailVisit): () => SalonEntryVisit {
-  let last: OriginEntry | undefined;
-  let shown: SalonEntryVisit | undefined;
-  const show = (): void => {
-    if (visit.state.get().s !== 'ready') return;
-    const { open } = railIn(visit);
-    if (open.id !== last?.id) {
-      shown?.close();
-      shown = cards.open(open.opens);
-    } else if (open.opens !== last.opens) shown?.update(open.opens);
-    last = open;
-  };
-  visit.state.subscribe(show);
-  show();
-  return () => {
-    if (shown === undefined) throw new Error('no cards are open');
-    return shown;
-  };
 }
 
 describe('who takes part changes while the section is open', () => {
@@ -368,6 +345,40 @@ describe('nobody answers', () => {
     await passing(t, 1_000);
     expect(rowsIn(visit)).toEqual(['all', '2026']);
     expect(railIn(visit).isAway).toBe(false);
+  });
+
+  it('once the filter that was refused is off again, the home server is asked, and is there', async () => {
+    const { t, open, answer } = await setupOrigins({ 1: ONE });
+    const visit = await open();
+    answer.status = () => 500;
+    visit.filter({ ...NO_FILTERS, genres: ['comedy'] });
+    await passing(t, 1_000);
+    expect(railIn(visit).isAway).toBe(true);
+    answer.status = () => undefined;
+    visit.filter(NO_FILTERS);
+    await passing(t, 1_000);
+    expect(rowsIn(visit)).toEqual(['all', '2026', '2024']);
+    expect(railIn(visit)).toMatchObject({ isAway: false, isAsking: false });
+  });
+
+  it('today’s rail stays when an account joins: which rail it is, the next opening says', async () => {
+    const { t, open, origins, answer } = await setupOrigins({
+      1: ONE,
+      2: { 'AR | CINEMA': [filmOf(61, 2023, 'egypt')] },
+    });
+    await t.view.chooseAccount(t.id(1));
+    answer.ms = () => 60_000;
+    const visit = await open(undefined, 4_000);
+    expect(visit.state.get().s).toBe('today');
+    const seen = watch(visit);
+    await t.view.chooseAll();
+    await passing(t, 4_000);
+    expect(new Set(seen)).toEqual(new Set(['today']));
+    visit.close();
+    answer.ms = () => 20;
+    const next = origins.movie.open();
+    await passing(t, 1_000);
+    expect(rowsIn(next)).toEqual(['all', '2026', '2024', '2023']);
   });
 });
 

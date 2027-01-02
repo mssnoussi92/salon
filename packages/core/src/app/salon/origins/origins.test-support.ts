@@ -13,6 +13,7 @@ import type { TestGrouped } from '../../sources/grouped-live.test-support.ts';
 import { createSalonEntryTitles } from '../entry-titles.ts';
 import { setupIndexed, type IndexedOptions } from '../indexes.test-support.ts';
 import { passing, type Panel, type Title } from '../titles.test-support.ts';
+import type { SalonEntryVisit } from '../types.ts';
 import { cardsOf } from './cards-of.ts';
 import { createOriginRails, type OriginLimits } from './origin-rails.ts';
 import type { OriginEntry, OriginRail, OriginRails, OriginRailVisit } from './types.ts';
@@ -171,4 +172,27 @@ export function watchRail(visit: OriginRailVisit): OriginRail[] {
   see();
   visit.state.subscribe(see);
   return seen;
+}
+/** The cards as a screen has them: another row's are opened, the same row's are told what has changed. */
+export function showCards(
+  { cards }: Pick<Awaited<ReturnType<typeof setupOrigins>>, 'cards'>,
+  visit: OriginRailVisit,
+): () => SalonEntryVisit {
+  let last: OriginEntry | undefined;
+  let shown: SalonEntryVisit | undefined;
+  const show = (): void => {
+    if (visit.state.get().s !== 'ready') return;
+    const { open } = railIn(visit);
+    if (open.id !== last?.id) {
+      shown?.close();
+      shown = cards.open(open.opens);
+    } else if (open.opens !== last.opens) shown?.update(open.opens);
+    last = open;
+  };
+  visit.state.subscribe(show);
+  show();
+  return () => {
+    if (shown === undefined) throw new Error('no cards are open');
+    return shown;
+  };
 }

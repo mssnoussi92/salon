@@ -132,6 +132,7 @@ A smart category uses the search's `AccountIndexes` (`core/app/search`), so ther
 | None will have one: refused, busy, expired | `failed`, without an error of ours | The search's "limited" |
 | The companion is gone | `failed`, with Try again; cards that are there stay | "Limited" |
 
+- **An account that joins is asked alone:** the others keep what they gave. They begin anew when one of them leaves, or is asked something else.
 - **An account that joins late changes no card on screen.** It is the usual first evening, not a corner: an account passes the 400 ms, or its index becomes ready. The grids' `placeCards` isn't enough here: there a later account never changes the copy a card shows, and here the newest copy leads. So the rule is the search's (`placed`), in `mergePages`, for the cards **held**: those up to the last one on screen, once the person is among them. While nobody is (the remote is in the rail), nothing is held and the list is made anew, in order, as in the grids.
   1. **A held card** keeps its place, its key and the copy it shows. The other copies go behind it. It stays when no page has it any more, and when 500 newer ones came.
   2. **After them** everything is newest first at once, and a film counts by its copies **at or below the last held card**. When it has one it stands there and shows it, and a newer copy goes behind. So the cards just under the screen stay when the account that comes has the same films, all dated by one later import: that is what cards are for, and the person is about to reach them.
