@@ -104,6 +104,7 @@ class MainActivity : ComponentActivity() {
     override fun onStop() {
         started = false
         shown.hide()
+        sound.hidden()
         super.onStop()
     }
 

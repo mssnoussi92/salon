@@ -45,13 +45,18 @@ class SoundTest {
     }
 
     @Test
-    fun `a zap asks for nothing`() {
+    fun `a zap asks again, and nothing is given back in between`() {
         playing()
         sound.closed()
         pass(Sound.KEPT_FOR_MS - 1)
         open("b")
         pass(60_000)
-        heard("b plays")
+        heard("ask", "b plays")
+        // A no takes nothing away.
+        answer = Answer.NO
+        sound.closed()
+        open("c")
+        heard("ask", "c plays")
     }
 
     @Test
@@ -82,8 +87,24 @@ class SoundTest {
     fun `and at once when the app is hidden`() {
         playing()
         hidden = true
+        sound.hidden()
+        heard()
         sound.closed()
         heard("give back")
+    }
+
+    /** The page closes a stream that a call has paused for 30 s. */
+    @Test
+    fun `also when nothing is open any more, and a call goes on`() {
+        playing()
+        sound.heard(AUDIOFOCUS_LOSS_TRANSIENT)
+        sound.closed()
+        pass(600_000)
+        heard("a waits")
+        sound.hidden()
+        heard("give back")
+        sound.hidden()
+        heard()
     }
 
     @Test
@@ -98,7 +119,7 @@ class SoundTest {
         sound.pause()
         sound.play()
         pass(60_000)
-        heard("a waits", "a plays")
+        heard("a waits", "ask", "a plays")
     }
 
     @Test
@@ -227,6 +248,39 @@ class SoundTest {
         playing()
         sound.heard(AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK)
         heard()
+    }
+
+    /** Android 12 and later tell it to the one who has lost the sound 2 s late, after fading it out. */
+    @Test
+    fun `a late word about an older ask pauses nobody`() {
+        val context = RuntimeEnvironment.getApplication()
+        val phone = shadowOf(context.getSystemService(AudioManager::class.java))
+        lateinit var ours: Sound
+        ours = Sound(PhoneSpeaker(context, { ours.heard(it) }, {})) { false }
+        fun play(name: String) = ours.open { said += if (it) "$name plays" else "$name waits" }
+        ours.at("#/play/live/1")
+        play("a")
+        val first = phone.lastAudioFocusRequest
+        // Another app takes it here, and nobody tells us. A zap:
+        ours.closed()
+        play("b")
+        assertEquals("only once the next is asked for", first.audioFocusRequest, phone.lastAbandonedAudioFocusRequest)
+        first.listener.onAudioFocusChange(AUDIOFOCUS_LOSS)
+        heard("a plays", "b plays")
+        // Left, and another one opened:
+        val second = phone.lastAudioFocusRequest
+        ours.at("#/live")
+        ours.closed()
+        ours.at("#/play/live/3")
+        play("c")
+        second.listener.onAudioFocusChange(AUDIOFOCUS_LOSS)
+        heard("c plays")
+        // And a no leaves the ask before it in its place.
+        val third = phone.lastAudioFocusRequest
+        phone.setNextFocusRequestResponse(AudioManager.AUDIOFOCUS_REQUEST_FAILED)
+        ours.play()
+        third.listener.onAudioFocusChange(AUDIOFOCUS_LOSS)
+        heard("c plays", "c waits")
     }
 
     /** With Android's own classes, as Robolectric has them. */
