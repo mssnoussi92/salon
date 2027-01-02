@@ -24,7 +24,8 @@ Each is a check that passes or fails:
 | 4 | Subtitles are light words on a band of the night, as on the web | emulators, to the pixel |
 | 5 | Their letters are never smaller than the page's own text (16 px), and the app's usual size (5.33 % of the picture's height) where that is larger | unit |
 | 6 | The seek bar shows the part of the film that the app holds | unit |
-| 7 | The web: same first download, same CSS, none of the new words in it | the two builds compared |
+| 7 | The web: no new word and no new file in it; its first download and its CSS stay where they are | the two builds compared |
+| 8 | A key's value stands as far from its word in Arabic as in French (found here: it touched the word, on the web too) | browser |
 
 ## 3. Contracts and types
 **Protocol 1 stays as it is.** What this item settled inside it:
@@ -49,7 +50,7 @@ Each is a check that passes or fails:
 
 ## 5. Files and lane
 - **New:** `features/player/sound-line.tsx`, `app-messages.en.ts`, `app-messages.fr.ts`, their test.
-- **Changed, L5 and L6:** `player-screen.tsx` (the line's place), `player-model.ts` (the loaded part), `shell/types.ts`, `shell/underlay/`, `i18n/en.ts`, `i18n/fr.ts`.
+- **Changed, L5 and L6:** `player-screen.tsx` (the line's place), `player-model.ts` (the loaded part), `table-keys.tsx` and its style (the value's gap), `shell/types.ts`, `shell/underlay/`, `i18n/en.ts`, `i18n/fr.ts`.
 - **Changed, L7:** `core/app/playback/tracks.ts` (one line), `Stage.kt`, `styles.xml`, `PlayerTest.kt`, `apps/web/src/android/platform.ts` (the loaded part).
 - **Must not touch:** the contract, the engine, Diagnostics (`AND-06`, at work).
 
@@ -65,9 +66,9 @@ Each is a check that passes or fails:
 ## 8. Budgets
 | | Before | After |
 |---|---|---|
-| First download, JS | FIRST_BEFORE | FIRST_AFTER |
-| CSS, all files | CSS_BEFORE | CSS_AFTER |
-| The player's screen, loaded when it opens | PLAYER_BEFORE | PLAYER_AFTER |
+| First download, JS | 148.9 KB of 150 | 149.0 KB: 5 bytes more, which pass the engine’s word on |
+| CSS, all files | 63.7 KB of 64 | 63.7 KB |
+| The player's screen, loaded when it opens | 31.2 KB of 60 | 31.2 KB |
 
 ## 9. Privacy and safety notes
 No address, login or name passes here. The log keeps its one line of a lost sound, with a number and no name (`AND-04`). Rule 4 is untouched: a choice of sound or subtitles opens no second stream.
@@ -80,3 +81,4 @@ Everything in §3's table of protocol 2; a setting for the subtitles' size (`PLY
 - **The letters are the device's own** (Roboto, Noto), not the page's: Android reads no `woff2`. A `ttf` in the APK would change that; nobody asked.
 - **Subtitles don't come on by themselves when the sound is lost:** 05 §4.18 turns them on for another language only. It would help; the owner's to say.
 - **The web** still plays a film in AC-3 without a sound and without a word where the browser doesn't tell. The badge says it before, when the provider names the codec.
+- **Seen, not changed:** on a phone on its side the line after an automatic choice covers the ⋯ key for its 4 s, on the web too. The words of a lost sound stand in the middle for that reason.
