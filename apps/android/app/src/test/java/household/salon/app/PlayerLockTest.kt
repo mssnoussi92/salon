@@ -18,7 +18,7 @@ class PlayerLockTest {
         said += listOf(type.removePrefix("player."), fields.opt("kind"), fields.get("seq")).filterNotNull().joinToString(" ")
     }
 
-    private fun load(seq: Long) = lock.load(Load(seq, Address(ADDRESS), live = true, container = "ts", startAtSec = 0.0, muted = false))
+    private fun load(seq: Long) = lock.load(Load(seq, Address(ADDRESS), live = true, container = "ts", startAtSec = 0.0, muted = false, paused = false))
     private fun opened() = streams.map { it.load.seq }
 
     @Test
