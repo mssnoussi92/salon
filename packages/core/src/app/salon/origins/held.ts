@@ -4,18 +4,17 @@
 import {
   ARAB_REGIONS,
   GENRES_OF,
-  originAmong,
   type Category,
   type FilmYear,
   type GenreId,
-  type ListOrigin,
+  type Origin,
   type SmartKind,
   type SmartLanguage,
 } from '../../../domain/index.ts';
 import type { Shelves } from '../../../ports/index.ts';
 import type { CategoryGroupMember } from '../../sources/types.ts';
-import { isByLanguage, type OriginAt, type PlaceHeld, type RailWhere } from './places.ts';
-import type { OriginPlace } from './types.ts';
+import { isByLanguage, type PlaceHeld, type RailWhere } from './places.ts';
+import type { OriginPlace, OriginRow } from './types.ts';
 
 export interface Held {
   /** By the film database; else by the names of its lists. */
@@ -95,14 +94,13 @@ function yearsOf({ about }: Category): readonly FilmYear[] {
   return length > LONGEST_SPAN ? said : Array.from({ length }, (_, n) => first + n);
 }
 
-/** `saidBy`: the list's own origin (`originOfList`). */
+/** `saidBy`: where its name says that its titles were made. */
 export function namedList(
   kind: SmartKind,
   member: CategoryGroupMember,
-  saidBy: ListOrigin,
+  { groups, places }: Origin,
 ): NamedList {
   const { category } = member;
-  const { groups, places } = originAmong([saidBy], category.langTags);
   const genres = (category.about?.themes ?? []).flatMap((theme) => GENRES_OF[kind][theme] ?? []);
   return {
     member,
@@ -149,19 +147,23 @@ export function heldByNames(lists: readonly NamedList[], where: RailWhere): Held
   return { isSorted: true, places, languages, markedAdult: false };
 }
 
-/** The lists whose names say an entry. None for what no name can say. */
+/** The lists whose names say a place, for a question of the rail. */
+export const listsIn = (
+  lists: readonly NamedList[],
+  place: OriginPlace,
+  where: RailWhere,
+): readonly NamedList[] => lists.filter((one) => one.places.includes(place) && meets(one, where));
+
+/** Those of a place that say a row of it too. None for what no name can say. */
 export function listsSaying(
   lists: readonly NamedList[],
-  { place, row }: OriginAt,
-  where: RailWhere,
+  row: OriginRow,
 ): readonly CategoryGroupMember[] {
   if (row.by === 'best' || row.by === 'undated' || row.by === 'theme') return [];
   const isIn = (year: FilmYear): boolean =>
     row.by === 'years'
       ? row.from <= year && year <= row.to
       : row.by === 'before' && year < row.year;
-  return lists
-    .filter((one) => one.places.includes(place) && meets(one, where))
-    .filter((one) => row.by === 'all' || one.years.some(isIn))
-    .map(({ member }) => member);
+  const those = row.by === 'all' ? lists : lists.filter((one) => one.years.some(isIn));
+  return those.map(({ member }) => member);
 }

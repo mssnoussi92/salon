@@ -171,7 +171,8 @@ export interface SalonRails {
    * The section opens, or the player's list: its entries are decided now. `open`: the entry it opens on,
    * as for `hold`: the one left last, or the one that the channel playing was chosen in.
    *
-   * `isBehind`: another rail is on screen and needs what the accounts say (./origins). The indexes aren't
+   * `isBehind`: another rail is on screen and needs what the accounts say (./origins): this one has no
+   * entry then. The indexes aren't
    * asked for what this one lacks.
    */
   open(open?: SalonCategoryId | null, options?: { readonly isBehind?: boolean }): SalonRailVisit;

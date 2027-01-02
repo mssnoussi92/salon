@@ -34,6 +34,7 @@ import type { GroupedParts, GroupedPartsDeps } from './grouped-live-parts.ts';
 
 /** The home server: the search's indexes, one instance. */
 export type SalonIndexes = Pick<IndexEntriesDeps, 'index' | 'capabilities'> &
+  Pick<OriginRailsDeps, 'index'> &
   Pick<SectionBuildsDeps, 'indexes'> & {
     /** Asks what it offers, when nobody knows. */
     readonly askCapabilities: () => Promise<unknown>;
@@ -70,7 +71,7 @@ export function createSalonTitlesParts(
   grouped: GroupedParts,
   home: SalonIndexes,
 ): SalonTitlesParts {
-  const { languages, turns, shareCards } = grouped;
+  const { languages, turns } = grouped;
   const { choices, clock, maxCategoryBytes } = deps;
   const { capabilities } = home;
   const shared = { ...deps, ...home, languages, turns };
@@ -97,7 +98,7 @@ export function createSalonTitlesParts(
       year: year.get,
       haveSameLists,
       // 20 KB, for an account that no index answers for.
-      readNames: () => import('./list-names.ts').then(({ originOfList }) => originOfList),
+      readNames: () => import('./list-names.ts').then(({ readOrigin }) => readOrigin),
     });
   const origins = { movie: originsOf('movie'), series: originsOf('series') };
   const titles = createSalonEntryTitles({
@@ -115,7 +116,7 @@ export function createSalonTitlesParts(
     last = undefined;
     titles.forget();
   };
-  const cards = shareCards({
+  const cards = grouped.shareCards({
     held() {
       const state = last?.state.get();
       return state?.s === 'ready' ? state.rows : [];

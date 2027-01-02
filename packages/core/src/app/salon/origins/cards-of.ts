@@ -11,7 +11,7 @@ export interface CardsThere {
 }
 
 /** The Top 500 and Best rated end there, whoever has more. */
-export const TOP_CARDS = 500;
+const TOP_CARDS = 500;
 
 /**
  * Of the entry that is open. Whole: every page of every account was read. An account that is there by the

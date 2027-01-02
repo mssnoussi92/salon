@@ -11,7 +11,7 @@ import {
 } from '../../../domain/index.ts';
 import type { CategoryGroup } from '../../sources/types.ts';
 import type { SalonEntry, SalonRails } from '../types.ts';
-import { heldByNames, inAll, listsSaying, type Held, type NamedList } from './held.ts';
+import { heldByNames, inAll, listsIn, listsSaying, type Held, type NamedList } from './held.ts';
 import {
   hasFilter,
   idOf,
@@ -60,7 +60,7 @@ export interface RowsDeps {
   readonly named: (id: AccountId) => readonly NamedList[];
 }
 
-export const TOP: OriginAt = { place: 'all', row: { by: 'best' } };
+const TOP: OriginAt = { place: 'all', row: { by: 'best' } };
 const isSameAt = (a: OriginAt, b: OriginAt): boolean =>
   a.place === b.place && isSameRow(a.row, b.row);
 export const isTop = (at: OriginAt): boolean => isSameAt(at, TOP);
@@ -89,6 +89,8 @@ interface MadeOf {
   readonly parts: readonly unknown[];
   /** The accounts that an index answers for. */
   readonly who: string;
+  /** What the names of lists say of each place, once it was asked for. */
+  readonly named: Map<OriginPlace, readonly NamedList[]>;
 }
 
 export function createRows(kind: SmartKind, deps: RowsDeps) {
@@ -161,9 +163,14 @@ export function createRows(kind: SmartKind, deps: RowsDeps) {
   function openingOf(at: OriginAt, { main, filters }: RowFacts): SalonEntry {
     const id = idOf(kind, at.place, at.row);
     const where = whereOfFilters(kind, filters, at.place);
-    const members = [...main.said].flatMap(([account, said]) =>
-      said === 'names' ? listsSaying(deps.named(account), at, where) : [],
-    );
+    const { named } = basisOf({ main, filters });
+    const inPlace =
+      named.get(at.place) ??
+      [...main.said].flatMap(([account, said]) =>
+        said === 'names' ? listsIn(deps.named(account), at.place, where) : [],
+      );
+    named.set(at.place, inPlace);
+    const members = listsSaying(inPlace, at.row);
     const lists: CategoryGroup = { key: id, name: members[0]?.category.name ?? '', members };
     return {
       // No category of US-72: the question is `where`, and the words are the row's.
@@ -177,14 +184,14 @@ export function createRows(kind: SmartKind, deps: RowsDeps) {
   }
 
   /** What every opening is made of: when none of it has changed, none of them has. */
-  let madeOf: MadeOf = { parts: [], who: '' };
-  function basisOf({ main, filters }: RowFacts): MadeOf {
+  let madeOf: MadeOf = { parts: [], who: '', named: new Map() };
+  function basisOf({ main, filters }: Pick<RowFacts, 'main' | 'filters'>): MadeOf {
     const said = [...main.said];
     const names = said.flatMap(([id, one]) => (one === 'names' ? [deps.named(id)] : []));
     const parts = [main.said, filters, ...names];
     if (!sameList(madeOf.parts, parts)) {
       const who = said.flatMap(([id, one]) => (typeof one === 'object' ? [id] : [])).join();
-      madeOf = { parts, who };
+      madeOf = { parts, who, named: new Map() };
     }
     return madeOf;
   }

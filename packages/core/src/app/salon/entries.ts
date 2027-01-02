@@ -298,13 +298,16 @@ export function entriesSaying(
   group: SalonGroup,
   themes: readonly ThemeId[],
 ): readonly SalonEntry[] {
-  const all = accounts.flatMap((account) => placedIn(account, SIGNAL_RULES));
-  return themes.flatMap((theme): SalonEntry[] => {
-    const lists = all.filter((list) => {
-      if (theme === 'adult' || list.isAdult) return theme === 'adult' && list.isAdult;
-      const isOfGroup = group === 'all' || list.groups.includes(group);
-      return isOfGroup && themesOf(kind, list.member.category).includes(theme);
-    });
+  const byTheme = new Map(themes.map((theme): [ThemeId, Placed[]] => [theme, []]));
+  for (const list of accounts.flatMap((account) => placedIn(account, SIGNAL_RULES))) {
+    if (list.isAdult) byTheme.get('adult')?.push(list);
+    else if (group === 'all' || list.groups.includes(group)) {
+      for (const theme of themesOf(kind, list.member.category)) {
+        if (theme !== 'adult') byTheme.get(theme)?.push(list);
+      }
+    }
+  }
+  return [...byTheme].flatMap(([theme, lists]): SalonEntry[] => {
     if (lists.length === 0) return [];
     const category = salonCategory(kind, group, theme);
     const ordered = inOrder(group, lists);

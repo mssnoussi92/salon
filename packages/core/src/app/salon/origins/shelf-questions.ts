@@ -41,7 +41,7 @@ export interface ShelfQuestionsDeps extends Pick<
 }
 
 /** `none`: this index has none to give. `away`: nobody answers, or not now: no use to ask for others. */
-export type ShelfAnswer = Held | 'none' | 'away';
+type ShelfAnswer = Held | 'none' | 'away';
 
 export interface ShelfQuestions {
   /** It has an index, the companion has the route, and it didn't say that it has no shelves. */

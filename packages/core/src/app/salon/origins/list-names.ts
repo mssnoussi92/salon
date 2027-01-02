@@ -5,7 +5,8 @@ import type {
   AccountId,
   CatalogueKind,
   Category,
-  ListOrigin,
+  LangTag,
+  Origin,
   SmartKind,
 } from '../../../domain/index.ts';
 import type { Clock, Unsubscribe } from '../../../ports/index.ts';
@@ -15,8 +16,8 @@ import { categoriesShown, isAdult } from '../../sources/shown.ts';
 import type { SalonRails } from '../types.ts';
 import { namedList, type NamedList } from './held.ts';
 
-/** `originOfList` (domain/salon). */
-export type ReadsOrigin = (name: string, kind: CatalogueKind) => ListOrigin;
+/** Where a list's name, and its language tags, say that its titles were made (domain/salon). */
+type ReadsOrigin = (name: string, kind: CatalogueKind, tags: readonly LangTag[]) => Origin;
 
 export interface ListNamesDeps extends Pick<SalonRailsDeps, 'account' | 'languages' | 'log'> {
   readonly rail: Pick<SalonRails, 'categories'>;
@@ -39,7 +40,8 @@ export interface ListNames {
 
 export function createListNames(kind: SmartKind, deps: ListNamesDeps): ListNames {
   const { rail, account, languages, clock } = deps;
-  const origins = new Map<string, ListOrigin>();
+  /** By the list's name: its tags are in it. */
+  const origins = new Map<string, Origin>();
   const made = new Map<
     AccountId,
     {
@@ -52,7 +54,7 @@ export function createListNames(kind: SmartKind, deps: ListNamesDeps): ListNames
   let rules: Promise<ReadsOrigin> | undefined;
   /** They didn't load: such an account gives nothing, and the foot names it all the same. */
   let hasFailed = false;
-  const left = new Set<string>();
+  const left = new Map<string, readonly LangTag[]>();
   let stopNext: Unsubscribe | undefined;
 
   function ended(): void {
@@ -64,21 +66,22 @@ export function createListNames(kind: SmartKind, deps: ListNamesDeps): ListNames
   function goOn(read: ReadsOrigin): void {
     const until = clock.monotonic() + deps.sliceMs;
     do {
-      const [name] = left;
-      if (name === undefined) {
+      const [next] = left;
+      if (next === undefined) {
         stopNext = undefined;
         ended();
         return;
       }
+      const [name, tags] = next;
       left.delete(name);
-      origins.set(name, read(name, kind));
+      origins.set(name, read(name, kind, tags));
     } while (clock.monotonic() < until);
     stopNext = clock.after(0, () => goOn(read));
   }
 
-  function start(names: readonly string[], changed: () => void): void {
+  function start(lists: readonly Category[], changed: () => void): void {
     if (!waiting.includes(changed)) waiting.push(changed);
-    for (const name of names) left.add(name);
+    for (const { name, langTags } of lists) left.set(name, langTags);
     if (stopNext !== undefined || rules !== undefined) return;
     rules = deps.readNames();
     rules.then(
@@ -106,7 +109,7 @@ export function createListNames(kind: SmartKind, deps: ListNamesDeps): ListNames
       if (before?.of === of && before.by === by) return before.lists;
       const isShown = categoriesShown(by, kind, of);
       const shown = of.filter((category) => isShown(category) && !isAdult(category));
-      const unread = shown.filter(({ name }) => !origins.has(name)).map(({ name }) => name);
+      const unread = shown.filter(({ name }) => !origins.has(name));
       if (unread.length > 0) {
         if (hasFailed) return [];
         start(unread, changed);

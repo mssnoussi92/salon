@@ -78,6 +78,9 @@ export interface SalonRailsDeps extends Pick<
 const MAY_ANSWER_LATER: readonly ErrorCode[] = ['PROVIDER_UNREACHABLE', 'PROVIDER_DOWN'];
 
 const NO_CATEGORIES: readonly Category[] = [];
+const NO_ENTRIES: ReturnType<typeof arrangeRail> = {
+  ...{ blocks: [], yearsByLanguage: [], adult: null, late: [] },
+};
 
 /** A visit, and what it does when something changes behind it. */
 interface Visit extends SalonRailVisit {
@@ -347,20 +350,23 @@ export function createSalonRails(kind: CatalogueKind, deps: SalonRailsDeps): Sal
         else if (state.get().s !== 'loading') state.set({ s: 'loading' });
         return;
       }
-      const { late, ...entries } = arrangeRail(accounts, {
-        kind,
-        choices: choices.value.get(),
-        year,
-        open,
-        before: rail && { ...rail, adult: rail.adult ?? adult },
-        isSettled,
-        ...(byIndex === undefined ? {} : { byIndex: byIndex.now() }),
-      });
+      // Nobody sees the entries of one that is behind: 20 accounts' take a laptop 80 ms.
+      const { late, ...entries } = isBehind
+        ? NO_ENTRIES
+        : arrangeRail(accounts, {
+            kind,
+            choices: choices.value.get(),
+            year,
+            open,
+            before: rail && { ...rail, adult: rail.adult ?? adult },
+            isSettled,
+            ...(byIndex === undefined ? {} : { byIndex: byIndex.now() }),
+          });
       adult = entries.adult ?? adult;
       if (!isSettled) {
         if (isAllIn(ids)) settle();
         // While there is no entry nothing can move: it takes the first ones, however late.
-        else if (stopSettling.length === 0 && entriesOf(entries).length > 0) {
+        else if (stopSettling.length === 0 && (isBehind || entriesOf(entries).length > 0)) {
           stopSettling = [
             clock.after(limits.railSettlesAfterMs, () => {
               isDue = true;
@@ -422,7 +428,7 @@ export function createSalonRails(kind: CatalogueKind, deps: SalonRailsDeps): Sal
       // What has answered since the last drawing is in it.
       draw();
       if (isSettled) return;
-      if (rail === undefined || entriesOf(rail).length === 0) {
+      if (rail === undefined || (!isBehind && entriesOf(rail).length === 0)) {
         // The household has hidden what there was: the time starts again with the next entry.
         forgetTimers();
         return;

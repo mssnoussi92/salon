@@ -1,6 +1,12 @@
 // The rail of films and series by language and by year over the invented accounts and indexes of
 // ../indexes.test-support.ts (US-74), imported by tests only. Invented names and placeholders only.
-import { NO_ORIGIN, originOfList, type Origin, type SmartKind } from '../../../domain/index.ts';
+import {
+  NO_ORIGIN,
+  originAmong,
+  originOfList,
+  type Origin,
+  type SmartKind,
+} from '../../../domain/index.ts';
 import { writable, type ServerCapabilities } from '../../../ports/index.ts';
 import { TITLES } from '../../smart/smart-titles.test-support.ts';
 import type { TestGrouped } from '../../sources/grouped-live.test-support.ts';
@@ -77,7 +83,8 @@ export async function setupOrigins(
       replacedSince: () => false,
       readNames: () => {
         names.loads += 1;
-        return names.works ? Promise.resolve(originOfList) : Promise.reject(new Error('not here'));
+        if (!names.works) return Promise.reject(new Error('not here'));
+        return Promise.resolve((name, of, tags) => originAmong([originOfList(name, of)], tags));
       },
       askCapabilities: async () => {
         home.asks += 1;
@@ -108,7 +115,7 @@ export function railIn(visit: OriginRailVisit): OriginRail {
   return state.rail;
 }
 /** Its row, with `!` when nothing is in it. */
-export const rowIn = ({ id, isEmpty }: OriginEntry): string =>
+const rowIn = ({ id, isEmpty }: OriginEntry): string =>
   `${id.slice(id.lastIndexOf('/') + 1)}${isEmpty === true ? '!' : ''}`;
 export const rowsIn = (visit: OriginRailVisit): string[] => railIn(visit).entries.map(rowIn);
 /** The open entry without its kind. */

@@ -18,14 +18,12 @@ import type {
   GroupedZapLists,
   LiveAccounts,
   LoadLanguageServers,
-  SalonTitleLists,
 } from '@salon/ui';
 import type { GroupedLiveSetting, SmartSettingDeps } from '@salon/core/app';
 import type { GroupedParts, GroupedPartsDeps } from './grouped-live-parts.ts';
 import type { SalonChoicesPart } from './salon-choices.ts';
 import type { SalonLiveDeps, SalonLiveParts } from './salon-live-parts.ts';
 import type { SalonIndexes, SalonTitlesParts, SalonTitlesPartsDeps } from './salon-titles-parts.ts';
-import { createStoredSetting } from './stored-setting.ts';
 
 export interface GroupedLiveDeps extends GroupedPartsDeps {
   /** What Salon's own categories need besides. */
@@ -124,15 +122,6 @@ export function createGroupedLiveSlot(
   const several = (): boolean => deps.accounts.get().length >= 2;
   /** Made for one saved account: for its films by language alone. */
   let areOnes = false;
-  const years = createStoredSetting(
-    { db: deps.salon.db, clock: deps.clock, log: deps.log },
-    {
-      key: 'salon.years',
-      name: 'films by year',
-      initial: false,
-      is: (value): value is boolean => typeof value === 'boolean',
-    },
-  );
   const loaded = (): GroupedParts | null => {
     if (several()) areOnes = false;
     return areOnes ? null : parts;
@@ -188,13 +177,12 @@ export function createGroupedLiveSlot(
     let part: T | null = null;
     let makingPart: Promise<T | null> | null = null;
     async function makePart(alsoForOne: boolean): Promise<T | null> {
-      if (alsoForOne && !several()) {
-        await years.load();
-        if (!deps.salon.offersOrigins() && !years.value.get()) return null;
-      }
-      const grouped = await (alsoForOne ? makeParts() : made());
-      if (grouped === null) return null;
       try {
+        if (alsoForOne && !several() && !deps.salon.offersOrigins()) {
+          if (!(await years()).value.get()) return null;
+        }
+        const grouped = await (alsoForOne ? makeParts() : made());
+        if (grouped === null) return null;
         const [make, choice] = await Promise.all([load(), chosen()]);
         if (choice === null) return null;
         const one = make(grouped, choice);
@@ -226,11 +214,13 @@ export function createGroupedLiveSlot(
     return (grouped, chosen) =>
       createSalonLive({ ...deps, ...deps.salon, choices: chosen }, grouped);
   });
+  const years = async () =>
+    (await import('./salon-years.ts')).openYears({ ...deps, db: deps.salon.db });
   const salonTitles = oneOfSalon(async () => {
-    const [chunk, home] = await Promise.all([loadTitles(), deps.salon.home(), years.load()]);
+    const [chunk, home, hadYears] = await Promise.all([loadTitles(), deps.salon.home(), years()]);
     return (grouped, chosen) =>
       chunk.createSalonTitlesParts(
-        { ...deps, ...deps.salon, choices: chosen, hadYears: years },
+        { ...deps, ...deps.salon, choices: chosen, hadYears },
         grouped,
         home,
       );
