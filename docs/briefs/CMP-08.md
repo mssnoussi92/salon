@@ -8,7 +8,7 @@
 | Reviewer | A different agent for each; the TL for the contract |
 | Design PR first? | Yes, this one: ADR-0024 §1.1 to §1.3, §2, §6.1, §9, §9.1 (AM-77) and this brief |
 | Brief written by, date | BE-2, 2027-01-01; to be reviewed by the TL |
-| Status | In progress (PR 1, the design: #269; PR 2, the cache, the match, the order: #270; a cut of the internet no longer ends the pass: #276; PR 3, the index files and the measure: #277; PR 4, the contract: #280; PR 5, the companion's answers: #284; PR 8, names alone and Arabic names: #289; PR 9, twenty accounts at once: in review) |
+| Status | In progress (PR 1, the design: #269; PR 2, the cache, the match, the order: #270; a cut of the internet no longer ends the pass: #276; PR 3, the index files and the measure: #277; PR 4, the contract: #280; PR 5, the companion's answers: #284; PR 8, names alone and Arabic names: #289; PR 9, twenty accounts at once: #292; PR 6, the device's service, in two: the rail in review, then the cards) |
 
 ## 1. Goal
 Arabic films are where Arabic films are looked for, whatever list a provider puts them in, and one finds them by year (OD-34 point 4). The film database says it title by title; the provider's list decides only where the database doesn't know. The server goes first: it needs 20 to 26 hours of slow requests before a screen has anything to show.
@@ -134,7 +134,7 @@ ADR-0024 §1.1 to §1.3, §6.1, §9, §9.1; `CMP-06` §3, §5; `server/companion
 | **3** | **The index files and the measure:** `core/domain/salon/origins.ts` (the tables, pure), the two lists, K8 to K14. Then the orchestrator counts, and the tables are corrected before a screen shows them | L3, L4, BE-2 | 2 |
 | 4 | The contract above, and the mock's answers. The count may still change the tables, not the types | BE-2 on the TL's behalf; the orchestrator reviews | 3 |
 | 5 | The companion's two routes, `titleOrigins: true`, the benchmark | L4 | 4 |
-| 6 | The device's service: entries, filters, the Top 500 over several accounts, the rail of today when `isSorted` is false | L3 | 4 |
+| 6 | The device's service: entries, filters, the Top 500 over several accounts, the rail of today when `isSorted` is false. Its design and tests: [`origins/DESIGN.md`](../../packages/core/src/app/salon/origins/DESIGN.md) | L3 | 4 |
 | 7 | 05's rules for this rail with pictures: 05 §4.7.1. Then the screens, the TV first: [`UI-22`](UI-22.md) | L6, L5 | 6 |
 | **8** | **Names alone, Arabic names (§3.1):** K15 to K19. Before 6 and 7, so that the long pass asks by it | L3, L4, BE-2 | 5 |
 | **9** | **Twenty accounts asked together:** an index is open for its titles alone unless a search needs its words (ADR-0011 §6, AM-82; `search-index/DESIGN.md` §12). The last of 22 rails under 1 s on the build container. With it, what #284's review left: "subtitled" in the other languages, `دوبلة`, two lines without a test | L4, L3, BE-2 | 5 |
