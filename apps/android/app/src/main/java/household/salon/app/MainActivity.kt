@@ -5,6 +5,7 @@ import android.content.Intent
 import android.graphics.Color
 import android.net.ConnectivityManager
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import android.os.SystemClock
 import android.util.Log
@@ -118,11 +119,18 @@ class MainActivity : ComponentActivity() {
     internal fun keepScreenOn(on: Boolean) =
         if (on) window.addFlags(FLAG_KEEP_SCREEN_ON) else window.clearFlags(FLAG_KEEP_SCREEN_ON)
 
-    /** A swipe from an edge shows them for a moment. A TV has none. */
+    /**
+     * A swipe from an edge shows them for a moment. Android 12 and later: by [Bars], for with Android's own
+     * moment a phone without keys spends the first swipe of Back on it. A TV has none.
+     */
     private fun hideBars(away: Boolean) {
         if (Facts.isTv(this)) return
         WindowCompat.getInsetsController(window, root).run {
-            systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+            systemBarsBehavior = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                WindowInsetsControllerCompat.BEHAVIOR_DEFAULT
+            } else {
+                WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+            }
             if (away) hide(WindowInsetsCompat.Type.systemBars()) else show(WindowInsetsCompat.Type.systemBars())
         }
     }
@@ -136,6 +144,7 @@ class MainActivity : ComponentActivity() {
         val system = all.getInsetsIgnoringVisibility(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
         val keyboard = all.getInsets(WindowInsetsCompat.Type.ime()).bottom
         root.setPadding(0, 0, 0, keyboard)
+        bars.seen(all.isVisible(WindowInsetsCompat.Type.statusBars()) || all.isVisible(WindowInsetsCompat.Type.navigationBars()))
         val now = Edges(system.top, system.right, if (keyboard > 0) 0 else system.bottom, system.left)
         if (now != covered) {
             covered = now

@@ -11,10 +11,12 @@ import android.os.Looper
 internal class Bars(private val hide: (Boolean) -> Unit) {
     private val later = Handler(Looper.getMainLooper())
     private val comeBack = Runnable { if (!inPlayer) set(false) }
+    private val goAgain = Runnable { if (away) hide(true) }
     private var isOpen = false
     private var inPlayer = false
     private var isWhole = true
     private var away = false
+    private var there = true
 
     /** A stream opens. */
     fun open() {
@@ -44,6 +46,14 @@ internal class Bars(private val hide: (Boolean) -> Unit) {
         if (!inPlayer && !isOpen) set(false)
     }
 
+    /** Android shows them, or not. A swipe brings them back over the film, and then they are ours to put away. */
+    fun seen(there: Boolean) {
+        if (there == this.there) return
+        this.there = there
+        later.removeCallbacks(goAgain)
+        if (there) later.postDelayed(goAgain, GO_AFTER_MS)
+    }
+
     private fun set(now: Boolean) {
         if (now == away) return
         away = now
@@ -52,6 +62,9 @@ internal class Bars(private val hide: (Boolean) -> Unit) {
 
     companion object {
         const val BACK_AFTER_MS = 500L
+
+        /** Time to press a key of theirs. */
+        const val GO_AFTER_MS = 4000L
 
         /** The player's route (features/player). Were it another, the half second would be all. */
         const val PLAYER = "#/play/"

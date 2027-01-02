@@ -65,6 +65,30 @@ class BarsTest {
     }
 
     @Test
+    fun `a swipe brings them for a while`() {
+        bars.seen(true)
+        bars.open()
+        bars.seen(false)
+        pass(Bars.GO_AFTER_MS * 2)
+        assertEquals(listOf("away"), said)
+        bars.seen(true)
+        pass(Bars.GO_AFTER_MS - 1)
+        // The film's place is said again, and the window's insets too.
+        bars.arrange(whole = true)
+        bars.seen(true)
+        assertEquals(listOf("away"), said)
+        pass(1)
+        assertEquals(listOf("away", "away"), said)
+        bars.seen(false)
+
+        // Swiped back, and then the film ends: they stay.
+        bars.seen(true)
+        bars.closed()
+        pass(Bars.GO_AFTER_MS * 2)
+        assertEquals(listOf("away", "away", "there"), said)
+    }
+
+    @Test
     fun `a film in a part of the page leaves them there`() {
         bars.arrange(whole = false)
         bars.open()
