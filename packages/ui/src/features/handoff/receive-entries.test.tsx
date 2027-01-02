@@ -1,8 +1,8 @@
 // Where **Receive from my phone** is offered (US-05a; 05 §4.3 "Where it's offered", §4.1, §4.2,
-// §4.4, §5.4): the TV welcome (its own tests are in onboarding/welcome.test.tsx), the TV add form (above the fields, one Up from the server
-// field, not in replace mode) and Accounts (before Add account, one Left away). TV mode only, and
-// never while the companion doesn't offer the handoff (US-05 AC7). Home's expiry banner is
-// expiry-banner.test.tsx's.
+// §4.4, §5.4): the TV welcome (its own tests are in onboarding/welcome.test.tsx), the TV add form (above the
+// fields, one Up from the server field, not in replace mode) and Accounts (before Add account, one Left
+// away). On the web in TV mode only, and never while the companion doesn't offer the handoff (US-05 AC7);
+// the Android app's phone is receive-here.test.tsx's. Home's expiry banner is expiry-banner.test.tsx's.
 import { writable } from '@salon/core/ports';
 import { afterEach, describe, expect, it } from 'vitest';
 import { account, fakeAccounts, startAccounts, stopAccounts } from '../accounts/test-support.tsx';
@@ -52,9 +52,12 @@ describe('the TV add form (05 §4.2)', () => {
     const without = await startForm({ uiMode: 'tv', receive: writable(false) });
     expect(without.text()).not.toContain(OPEN);
     stopForms();
-    const desktop = await startForm({ uiMode: 'desktop', receive: writable(true) });
-    expect(desktop.text()).not.toContain(OPEN);
-    stopForms();
+    for (const uiMode of ['desktop', 'touch'] as const) {
+      const web = await startForm({ uiMode, receive: writable(true) });
+      expect(web.host.querySelector('input')).not.toBeNull();
+      expect(web.host.querySelector('[data-focus-id$="/receive"]')).toBeNull();
+      stopForms();
+    }
     const session = fakeSession(null);
     session.target.mockResolvedValue(SAVED);
     const replace = await startForm({
@@ -87,13 +90,16 @@ describe('Accounts (05 §4.4)', () => {
     expect(s.path()).toBe('/receive');
   });
 
-  it('not on the desktop, and not without the companion', async () => {
-    const desktop = await startAccounts(fakeAccounts([account(1, { isActive: true })]), {
-      uiMode: 'desktop',
-      receive: writable(true),
-    });
-    expect(desktop.host.textContent).not.toContain(OPEN);
-    stopAccounts();
+  it('not on a laptop nor on a phone’s browser, and not without the companion', async () => {
+    for (const uiMode of ['desktop', 'touch'] as const) {
+      const web = await startAccounts(fakeAccounts([account(1, { isActive: true })]), {
+        uiMode,
+        receive: writable(true),
+      });
+      expect(web.host.textContent).toContain('Add account');
+      expect(web.host.querySelector('[data-focus-id$="/receive"]')).toBeNull();
+      stopAccounts();
+    }
     const tv = await startAccounts(fakeAccounts([account(1, { isActive: true })]), {
       uiMode: 'tv',
       receive: writable(false),

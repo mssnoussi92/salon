@@ -213,7 +213,8 @@ function Keys(props: {
   const { main, others, up } = props;
   const inSlot = useUiMode() === 'touch' && main !== undefined;
   useTableSlot(inSlot ? { main } : null);
-  const keys = main === undefined || inSlot ? others : [main, ...others];
+  const onPage = inSlot ? undefined : main;
+  const keys = onPage === undefined ? others : [onPage, ...others];
   return (
     <FocusZone
       id="bottom"
@@ -223,8 +224,8 @@ function Keys(props: {
       {...(up === undefined ? {} : { next: { up } })}
       class={styles.keys}
     >
-      {keys.map((key, i) => (
-        <Button key={key.id} {...key} variant={i === 0 && !inSlot ? 'primary' : 'secondary'} />
+      {keys.map((key) => (
+        <Button key={key.id} {...key} variant={key === onPage ? 'primary' : 'secondary'} />
       ))}
     </FocusZone>
   );

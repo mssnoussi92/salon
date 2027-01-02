@@ -81,8 +81,10 @@
 }
 
 .left {
+  flex: none;
   margin-inline-start: var(--space-3);
   color: var(--color-text-secondary);
+  white-space: nowrap;
 }
 
 :root[data-ui='tv'] .left {

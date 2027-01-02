@@ -1,7 +1,8 @@
 // Receive from my phone (S04, US-05a) in a real Chromium with the real stylesheets: the boxes
 // happy-dom can't lay out. The code page shows the code, the QR code and the way to type the details
-// at once, on every screen of 05 §3 but a phone held sideways. The list of received accounts
-// keeps the focused row on screen by keys, and Keep stays in view below it (05 §4.3.1, §5.4).
+// at once, on every TV and laptop screen of 05 §3. The list of received accounts keeps the focused row on
+// screen by keys, and Keep stays in view below it (05 §4.3.1, §5.4). A phone and a tablet receive in the
+// Android app alone: receive-here.browser.test.tsx.
 // Placeholders only: made-up nicknames, a `pro•••` host, no credential.
 import type { UiMode } from '@salon/core/ports';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
@@ -67,13 +68,16 @@ async function start(
   return page;
 }
 
-/** The code's groups, on the wall; on touch, on the page. */
+/** The code's groups, on the wall. */
 const code = (): Element | null =>
   [...document.querySelectorAll('p')].find((p) => /^482\s913$/.test(p.textContent ?? '')) ?? null;
 const qr = (): Element | null => document.querySelector('svg[data-modules]');
 
+/** Not in this file: see its head. */
+const NO_TOUCH = SCREENS.filter(([mode]) => mode !== 'touch');
+
 describe('the code page', () => {
-  for (const [mode, width, height] of SCREENS) {
+  for (const [mode, width, height] of NO_TOUCH) {
     for (const words of ['fr-FR', 'en-GB', 'pseudo'] as const) {
       it(`${mode} ${words} ${String(width)}×${String(height)}: the code, the QR code and the way out, whole`, async () => {
         await start(mode, width, height, words);
@@ -83,7 +87,7 @@ describe('the code page', () => {
         expect(square.width).toBeGreaterThanOrEqual(mode === 'tv' ? (300 * width) / 1920 : 140);
         expectNothingSideways();
         if (words !== 'pseudo') expectKeysWhole();
-        // A phone held sideways and a small window scroll to them; the others show them at once.
+        // A small window scrolls to them; the others show them at once.
         if (height <= 700) return;
         expectOnScreen(boxOf(code()));
         expectOnScreen(square);
@@ -112,10 +116,7 @@ function expectInstructionWhole(words: string): void {
 }
 
 describe('without an address, so without a QR code: the whole instruction', () => {
-  for (const [mode, width, height] of [
-    ...SCREENS.filter(([each]) => each !== 'touch'),
-    ['tv', 960, 540],
-  ] as const) {
+  for (const [mode, width, height] of [...NO_TOUCH, ['tv', 960, 540]] as const) {
     for (const words of ['fr-FR', 'en-GB', 'pseudo'] as const) {
       it(`${mode} ${words} ${String(width)}×${String(height)}`, async () => {
         await browser.viewport(width, height);
@@ -247,17 +248,4 @@ describe('the list of received accounts by keys: the focus stays on screen', () 
       });
     }
   }
-
-  it('touch 412×915: the rows stack, Keep shows, nothing sideways', async () => {
-    const page = await start('touch', 412, 915);
-    sixAccounts(page);
-    await atRest();
-    expectNothingSideways();
-    expectOnScreen(boxOf(page.button('Keep')));
-    for (const box of page.boxes()) {
-      const { left, right } = box.getBoundingClientRect();
-      expect(left).toBeGreaterThanOrEqual(-0.5);
-      expect(right).toBeLessThanOrEqual(window.innerWidth + 0.5);
-    }
-  });
 });
