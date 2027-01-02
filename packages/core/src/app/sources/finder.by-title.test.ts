@@ -294,9 +294,12 @@ describe('the finder asks the home server’s index by title (CORE-21)', () => {
 
   it.each([
     // The home server keeps a name as it is written, and its rules read it plain (CHORE-NAMES-21).
-    ['Larkhollow³ (1992)', 'larkhollow', ['Larkhollow³ (1992)', 'Larkhollow 3 (1992) FR']],
-    ['Le 7ᵉ Phare (1997)', 'le 7 phare', ['Le 7ᵉ Phare (1997)']],
-  ])('%s: a raised sign hides no copy', async (name, question, copies) => {
+    ['Larkhollow³ (1992)', 'larkhollow', ['Larkhollow³ (1992)', 'Larkhollow 3 (1992) FR'], 'exact'],
+    ['Le 7ᵉ Phare (1997)', 'le 7 phare', ['Le 7ᵉ Phare (1997)'], 'exact'],
+    // Its year begins with the raised number, and the copy has none.
+    ['Larkhollow² (2002)', 'larkhollow', ['Larkhollow²'], 'likely'],
+    ['Larkhollow¹: Moth (1992)', 'larkhollow moth', ['Larkhollow¹: Moth'], 'likely'],
+  ])('%s: a raised sign hides no copy', async (name, question, copies, level) => {
     const mine = { ...MINE, vod: [shelf('FR • CINEMA', film(name))] };
     const films = [...copies, 'Larkhollow (1992)', 'Le 8ᵉ Phare (1997)'].map((one) => film(one));
     const { t, home } = await setup({
@@ -309,7 +312,7 @@ describe('the finder asks the home server’s index by title (CORE-21)', () => {
     expect(home.asked).toEqual([`2: ${question}`]);
     expect(row).toMatchObject({
       state: 'found',
-      candidates: copies.map((one) => ({ item: { name: one }, level: 'exact' })),
+      candidates: copies.map((one) => ({ item: { name: one }, level })),
     });
   });
 

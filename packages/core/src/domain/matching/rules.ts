@@ -36,10 +36,9 @@ export const MATCH_RULES: MatchRules = {
   versionWords: ['multi', 'vf', 'vff', 'vfq', 'vo', 'truefrench'],
   qualityPairs: ['full hd', 'ultra hd', 'super hd'],
   live: {
+    // Not 480, 576 and 720 alone: a list may count as far (`Event 480 HD`, `Event 720 HD`).
     qualityWords: ['1080', '2160', '3840', '480p', '576p', '3840p', '480i', '576i', '720i'],
     qualityPairs: ['50 fps', '60 fps', 'h 264', 'h 265'],
-    // Alone, they may be a number of the list: `Event 480`, `Event 720`.
-    besideWords: ['480', '576', '720'],
     lastWords: ['raw', 'lq', 'hq', 'low'],
   },
   yearMin: 1900,
