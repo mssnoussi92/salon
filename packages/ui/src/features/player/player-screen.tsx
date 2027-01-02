@@ -387,12 +387,20 @@ const pointOf = (event: PointerEvent): GesturePoint => ({
   y: event.clientY,
 });
 
+/** Where a film's table stands at the player's foot, on the screen or not, and how long its bar is. */
+function lowPart(bar: Element | null | undefined): { top: number; bar: number } | null {
+  const table = bar?.closest(`.${styles.slot ?? ''}`)?.getBoundingClientRect();
+  return bar && table && table.height > 0
+    ? { top: table.top, bar: bar.getBoundingClientRect().width }
+    : null;
+}
+
 /**
  * The picture's touch pointers, to the recognizer (US-42c); a mouse's and a pen's are not its. The
  * picture is `touch-action: none` (player.module.css), so the browser neither scrolls nor zooms
  * under a finger, and every move comes here.
  */
-function touchHandlers(touch: PlayerTouch | null) {
+function touchHandlers(touch: PlayerTouch | null, bar: () => Element | null | undefined) {
   if (touch === null) return {};
   const { gestures } = touch;
   const down: PointerHandler = (event) => {
@@ -403,6 +411,7 @@ function touchHandlers(touch: PlayerTouch | null) {
       top: box.top,
       width: box.width,
       height: box.height,
+      low: lowPart(bar()),
     });
   };
   const move: PointerHandler = (event) => {
@@ -786,7 +795,7 @@ function PlayerScreenView({
               // click is a tap of its own (US-42c).
               if (touch?.gestures.takeClick(pointerTypeOf(event)) !== true) model.tap();
             }}
-            {...touchHandlers(touch)}
+            {...touchHandlers(touch, () => root.current?.querySelector('[role="slider"]'))}
           />
           {/* Under the chips at the top: what Next film says at the list's end is read there too. */}
           {TableControls !== undefined && (
