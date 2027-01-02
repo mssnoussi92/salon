@@ -774,6 +774,27 @@ describe('the filters (B5 to B7)', () => {
     expect(b.index()).toBe(6);
   });
 
+  it('a list with them, and the same without, are seen from the first film, not from another’s place', async () => {
+    const fake = answered({ start: '2026' });
+    leaves(fake, fake.id('ar', '2026'), 'comedy', 38);
+    leaves(fake, fake.id('ar', '2025'), 'comedy', 38);
+    const b = await start(fake);
+    // The seventh of 2026, then of 2025.
+    await press(b, 'down', 'left', 'down', 'right', 'down', 'left');
+    expect(onRow(b)).toBe('2025');
+    await press(b, ...times(5, 'up'), 'ok', 'down', 'down', 'ok');
+    expect(onRow(b)).toBe('2025Comedy');
+    await press(b, 'up', 'right');
+    expect([b.heading(), b.index()]).toEqual(['Arabic · 2026 · 38 films', 0]);
+    await press(b, 'left', ...times(4, 'up'), 'ok');
+    await whole(11);
+    await press(b, ...times(4, 'up'), 'ok', 'right');
+    expect([b.heading(), b.index()]).toEqual(['Arabic · 2026 · 80 films', 0]);
+    // The one that nothing changed since keeps its place.
+    await press(b, 'left', 'down', 'right');
+    expect([b.heading(), b.index()]).toEqual(['Arabic · 2025 · 80 films', 6]);
+  });
+
   it('they stay from year to year and from language to language', async () => {
     const fake = answered({ start: '2026' });
     for (const [place, row] of [
@@ -839,6 +860,30 @@ describe('the filters (B5 to B7)', () => {
     expect(fake.filtered).toEqual([of([], null, null)]);
   });
 
+  it('another screen over it, then Back: the remote is where it was, on the row', async () => {
+    const fake = answered({ start: '2026' });
+    const b = await start(fake);
+    await press(b, ...toFilters(4));
+    await b.open('/settings/languages');
+    expect(sheet()).toEqual([]);
+    sync(() => void b.shell.context.navigation.back());
+    await settle();
+    expect([b.focused(), onRow(b)]).toEqual(['rail', 'Filters']);
+  });
+
+  it('the service decides its rail anew behind the sheet: it says what it said', async () => {
+    const fake = answered({ start: '2026', facts: { filters: of([], 7) } });
+    leaves(fake, fake.id('ar', '2026'), '7', 12);
+    const b = await start(fake);
+    await press(b, ...toFilters(4));
+    await whole(11);
+    const said = sheet();
+    fake.set({ s: 'asking' });
+    await settle();
+    expect(sheet()).toEqual(said);
+    expect(inSheet()).toBe('All genres');
+  });
+
   it('over Favourites: closed without a choice they stay; a choice opens what was behind them', async () => {
     const all = accounts();
     all.stars.set([starsOf(favourite(MONDAY, sharedFilm(MONDAY, 5)))]);
@@ -891,7 +936,7 @@ describe('the filters (B5 to B7)', () => {
     const all = accounts();
     all.stars.set([starsOf(favourite(MONDAY, sharedFilm(MONDAY, 5)))]);
     const fake = answered({ start: '2026' });
-    leaves(fake, fake.id('ar', '2025'), 'action', 4);
+    leaves(fake, fake.id('ar', '2024'), 'action', 4);
     const b = await start(fake, {}, all);
     const hold = async (): Promise<void> => {
       b.press('ok');
@@ -901,11 +946,15 @@ describe('the filters (B5 to B7)', () => {
       await settle();
     };
     await press(b, 'left', 'down');
+    b.clock.advance(600);
+    // At this pace a row waits longer than OK is held, before it opens.
+    await press(b, 'down');
     await hold();
+    expect(fake.held).toEqual([fake.id('ar', '2025'), fake.id('ar', '2024')]);
     expect(inSheet()).toBe('All genres');
     await press(b, 'down', 'ok');
-    expect([onRow(b), b.heading()]).toEqual(['2025Action', 'Arabic · 2025 · 4 films']);
-    await press(b, ...times(7, 'up'));
+    expect([onRow(b), b.heading()]).toEqual(['2024Action', 'Arabic · 2024 · 4 films']);
+    await press(b, ...times(8, 'up'));
     expect(onRow(b)).toBe('Favourites');
     await hold();
     expect(sheet()).toEqual([]);
@@ -928,7 +977,9 @@ describe('nothing with the filters (B9)', () => {
       const { fake, b } = await empty(saved);
       expect(main(b)).toContain(NOTHING);
       expect(main(b)).not.toContain(browseEn['browse.salon.empty']);
-      await press(b, ...(b.focused() === 'rail' ? [] : (['left'] as const)));
+      // One arrives on it, as on a Try again.
+      expect(b.focused()).toBe('retry');
+      await press(b, 'left');
       expect(onRow(b)).toBe('2026Horror +1');
       expect(wall(b)).toEqual(['Arabic · 2026', 'Horror, 8 and more · 0 films']);
       await press(b, 'right');
@@ -946,6 +997,16 @@ describe('nothing with the filters (B9)', () => {
     },
   );
 
+  it('the films come later than the press: the remote is on the open entry all the same', async () => {
+    const { fake, b } = await empty();
+    fake.salon.setTitles(fake.id('ar', '2026'), { s: 'loading' });
+    await press(b, 'ok');
+    expect([b.focused(), onRow(b)]).toEqual(['rail', '2026']);
+    fake.salon.setTitles(fake.id('ar', '2026'), titlesOf(FILMS));
+    await settle();
+    expect([b.focused(), onRow(b)]).toEqual(['rail', '2026']);
+  });
+
   it('the sentence follows: still sorting, once they are off', async () => {
     const o = { start: 'undated', facts: { isSorting: true, filters: of(['horror']) } };
     const fake = answered(o);
@@ -953,7 +1014,7 @@ describe('nothing with the filters (B9)', () => {
     fake.salon.setTitles(fake.id('ar', 'undated'), titlesOf([]));
     const b = await start(fake);
     expect(main(b)).toContain('Nothing in Arabic · Year not known with these filters.');
-    await press(b, 'right', 'ok');
+    await press(b, 'ok');
     expect(main(b)).toContain('Your home server is still sorting.');
     expect(onRow(b)).toBe('Year not known');
   });

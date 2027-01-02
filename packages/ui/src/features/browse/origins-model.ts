@@ -240,11 +240,11 @@ export function createOriginsModel(
   let enter: (change: () => void) => string = () => '';
   /** Another value each time the remote is to go to the open row. */
   const toOpen = writable<object | null>(null);
-  const goToOpen = (): void => toOpen.set({});
   const apply = (filters: OriginFilters): void => void enter(() => visit.filter(filters));
   const filter = (): void => {
     const rail = railOf(visit);
-    if (rail !== null) openFilters(ctx.overlays, { kind, names, visit, rail, apply }, goToOpen);
+    if (rail === null) return;
+    openFilters(ctx.overlays, { kind, names, visit, rail, apply }, () => toOpen.set({}));
   };
   const model = createSalonModel(
     ctx,
@@ -297,10 +297,8 @@ export function createOriginsModel(
             text: words.nothing(names.entry(now.open, t)),
             action: {
               label: words.clear,
-              onPress() {
-                apply(NO_FILTERS);
-                goToOpen();
-              },
+              // The remote goes with the key, to the open row.
+              onPress: () => apply(NO_FILTERS),
             },
           };
         }

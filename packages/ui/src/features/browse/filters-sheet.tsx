@@ -94,7 +94,7 @@ function FiltersSheet(props: FiltersHost & { readonly close: () => void }) {
   );
 }
 
-/** `closed`: it is gone by any way but another screen, and the focus is where it was before. */
+/** `closed`: it is gone, by any way; the focus goes back to where it was before. */
 export function openFilters(
   overlays: Pick<Overlays, 'openDialog'>,
   host: FiltersHost,
@@ -102,9 +102,7 @@ export function openFilters(
 ): void {
   overlays.openDialog({
     labelledBy: TITLE,
-    onClose: (reason) => {
-      if (reason !== 'navigation') closed();
-    },
+    onClose: closed,
     render: (close) => <FiltersSheet {...host} close={close} />,
   });
 }
