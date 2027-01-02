@@ -21,7 +21,9 @@ import androidx.activity.addCallback
 import androidx.activity.enableEdgeToEdge
 import androidx.core.graphics.Insets
 import androidx.core.view.ViewCompat
+import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import androidx.webkit.WebViewFeature
 
 /** The app's one window (ADR-0021 §1): the film's [Stage], and over it Salon's page, or a [Notice]. */
@@ -35,6 +37,7 @@ class MainActivity : ComponentActivity() {
     /** Where the last page was, for the next one. */
     private var place = ""
     private var covered = Edges()
+    private val bars = Bars(::hideBars)
     private val calls = Network({ userAgent }, ::isOnline)
 
     /** What the page's own requests would say: a provider sees the same device as in a browser. */
@@ -46,9 +49,20 @@ class MainActivity : ComponentActivity() {
             override val hidden get() = shown.hidden
             override val network get() = calls
             override val kept by lazy { Kept.of(this@MainActivity) }
-            override fun open(load: Load, to: Stream.Listener) =
-                MediaStream(this@MainActivity, load, stage, { userAgent }, { on -> keepScreenOn(on) }, to)
-            override fun arrange(place: Place) = stage.arrange(place)
+            override fun open(load: Load, to: Stream.Listener): Stream {
+                bars.open()
+                val stream = MediaStream(this@MainActivity, load, stage, { userAgent }, { on -> keepScreenOn(on) }, to)
+                return object : Stream by stream {
+                    override fun close(closed: () -> Unit) = stream.close {
+                        bars.closed()
+                        closed()
+                    }
+                }
+            }
+            override fun arrange(place: Place) {
+                stage.arrange(place)
+                bars.arrange(whole = place.rect == null)
+            }
             override fun later(action: () -> Unit) = runOnUiThread(action)
             override fun leave() = finish()
         },
@@ -104,15 +118,25 @@ class MainActivity : ComponentActivity() {
     internal fun keepScreenOn(on: Boolean) =
         if (on) window.addFlags(FLAG_KEEP_SCREEN_ON) else window.clearFlags(FLAG_KEEP_SCREEN_ON)
 
+    /** A swipe from an edge shows them for a moment. A TV has none. */
+    private fun hideBars(away: Boolean) {
+        if (Facts.isTv(this)) return
+        WindowCompat.getInsetsController(window, root).run {
+            systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+            if (away) hide(WindowInsetsCompat.Type.systemBars()) else show(WindowInsetsCompat.Type.systemBars())
+        }
+    }
+
     /**
-     * The page is drawn under the system's bars and told where they are. The keyboard is another
-     * matter: the page ends above it.
+     * The page is drawn under the system's bars and told what they cover when they are there, also
+     * while [bars] has them away: its controls don't jump. The keyboard is another matter: the page ends
+     * above it.
      */
     private fun edges(all: WindowInsetsCompat): WindowInsetsCompat {
-        val bars = all.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
+        val system = all.getInsetsIgnoringVisibility(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
         val keyboard = all.getInsets(WindowInsetsCompat.Type.ime()).bottom
         root.setPadding(0, 0, 0, keyboard)
-        val now = Edges(bars.top, bars.right, if (keyboard > 0) 0 else bars.bottom, bars.left)
+        val now = Edges(system.top, system.right, if (keyboard > 0) 0 else system.bottom, system.left)
         if (now != covered) {
             covered = now
             bridge.edges(now)

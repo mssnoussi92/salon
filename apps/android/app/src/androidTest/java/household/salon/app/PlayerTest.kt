@@ -10,6 +10,8 @@ import android.system.Os
 import android.util.Log
 import android.view.View
 import android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import androidx.lifecycle.Lifecycle
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -22,6 +24,7 @@ import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
+import org.junit.Assume.assumeFalse
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -343,6 +346,32 @@ class PlayerTest : InTheApp() {
         load(2, "movie/vod.mp4")
         playing(2)
         assertEquals(0, look { it.stage.indexOfChild(it.stage.surface) })
+    }
+
+    @Test
+    fun aPhonesBarsAreAwayWhileAFilmHasTheWindow() {
+        assumeFalse(look { Facts.isTv(it) })
+        fun areThere() = look { ViewCompat.getRootWindowInsets(it.stage)?.isVisible(WindowInsetsCompat.Type.statusBars()) } == true
+        fun place(rect: String) =
+            say("{ type: 'player.layout', id: ${id++}, rect: $rect, fit: 'contain', subtitles: { lift: 30, size: 100 } }")
+        place("null")
+        eventually("the bars") { areThere() }
+        channel(1)
+        playing(1)
+        eventually("the bars are away") { !areThere() }
+        channel(2)
+        eventually("the next channel") {
+            assertFalse("they blink", areThere())
+            heard().contains("player.playing 2")
+        }
+        place("{ x: 0, y: 200, w: 640, h: 360 }")
+        eventually("the film has a part of the page") { areThere() }
+        place("null")
+        eventually("the film has it all again") { !areThere() }
+        tell("release", seq = 2)
+        eventually("the film is over") { areThere() }
+        // What they cover was said at the hello: it is the same with and without them.
+        assertFalse(heard(), heard().contains("insets"))
     }
 
     @Test
