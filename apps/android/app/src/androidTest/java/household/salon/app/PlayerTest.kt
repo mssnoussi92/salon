@@ -149,6 +149,19 @@ class PlayerTest : InTheApp() {
         }
     }
 
+    /** As channels are, in HLS: each has several lines open, and the next one waits for the end of all. */
+    @Test
+    fun fromPlaylistToPlaylistTheOldOneIsClosedFirst() {
+        for (seq in 1..9) {
+            load(seq, "hls-$seq/master.m3u8", "live")
+            // Some play, some are gone while their parts are on their way.
+            if (seq % 3 == 0) playing(seq) else Thread.sleep(seq * 50L)
+        }
+        tell("release", seq = 9)
+        eventually("the last is released") { heard().endsWith("player.released 9") }
+        assertEquals(0, panel.open)
+    }
+
     @Test
     fun noLineIsLeftWithAProviderThatKeepsThem() {
         load(1, "keep/vod.mp4")

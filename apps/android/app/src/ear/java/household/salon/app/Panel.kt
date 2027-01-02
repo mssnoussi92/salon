@@ -14,7 +14,7 @@ import kotlin.concurrent.thread
  * A provider that stands in for the real ones, on the tests' own loopback: it sends a login's address
  * elsewhere with a token, as they do, and counts who is connected. Under `/<way>/USER/PASS/`:
  * - `movie/<file>`: the file, whole or in parts; `live/<file>`: the file, then silence, never an end;
- * - `hls/<file>`: a playlist and what it names; `plain/<file>`: whole, whatever part is asked for;
+ * - `hls/<file>`: a playlist and what it names (`hls-2/…`, another one); `plain/<file>`: whole, whatever part is asked for;
  * - `say-<status>/…`, `hang/…` (no answer), `words/…` (a 200 with a page in it);
  * - `keep/<file>`: as `movie`, but the line that sends elsewhere stays until the player leaves it;
  * - `cut/<file>`: breaks in the middle, once; `cuts/<file>`: there, and at once each time after.
@@ -57,7 +57,10 @@ internal class Panel(
     private val held = CopyOnWriteArrayList<String>()
 
     /** Those of two streams. A playlist's own parts may come side by side: they are one load. */
-    val heldByTwo: List<String> get() = held.filterNot { pair -> pair.split(" > ").all { it.startsWith("hls/") } }
+    val heldByTwo: List<String> get() = held.filterNot { pair ->
+        val (old, new) = pair.split(" > ").map { it.substringBefore('/') }
+        old == new && old.startsWith("hls")
+    }
 
     /** How many had left when the next one came, and their goodbye hadn't arrived. */
     @Volatile private var lateGoodbyes = 0
