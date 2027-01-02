@@ -331,7 +331,10 @@ describe('SeekBar', () => {
       track.getBoundingClientRect = () => ({ left: 100, width: 600 }) as DOMRect;
       const capture = vi.fn<(pointerId: number) => void>();
       slider.setPointerCapture = capture;
-      return { slider, capture };
+      const flat = () => {
+        track.getBoundingClientRect = () => ({ left: 0, width: 0 }) as DOMRect;
+      };
+      return { slider, capture, flat };
     };
 
     it('reports the time under it while it moves and when it lifts, captured to the bar', () => {
@@ -362,7 +365,7 @@ describe('SeekBar', () => {
       press(slider, 'pointercancel', { pointerId: 2, clientX: 160 });
       expect(onScrub.mock.calls).toEqual([
         [672, 'move'],
-        [672, 'cancel'],
+        [0, 'cancel'],
       ]);
     });
 
@@ -379,6 +382,39 @@ describe('SeekBar', () => {
       press(slider, 'lostpointercapture', { pointerId: 4, clientX: 160 });
       press(slider, 'pointerup', { pointerId: 4, clientX: 160 });
       expect(onScrub.mock.calls.map(([, phase]) => phase)).toEqual(['move', 'cancel']);
+    });
+
+    it('a bar that goes with a finger on it lets go of the time', () => {
+      const onScrub = vi.fn<NonNullable<SeekBarProps['onScrub']>>();
+      const { slider } = scrubbable(onScrub);
+      press(slider, 'pointerdown', { pointerId: 2, clientX: 400 });
+      k.show(null);
+      expect(onScrub.mock.lastCall?.[1]).toBe('cancel');
+      // The finger is still the old bar's.
+      onScrub.mockClear();
+      press(slider, 'pointermove', { pointerId: 2, clientX: 500 });
+      press(slider, 'pointerup', { pointerId: 2, clientX: 500 });
+      expect(onScrub).not.toHaveBeenCalled();
+    });
+
+    it('a track without a width, or a film without a length, never gives a time', () => {
+      const onScrub = vi.fn<NonNullable<SeekBarProps['onScrub']>>();
+      const phases = () => onScrub.mock.calls.map(([, phase]) => phase);
+      const { slider, flat } = scrubbable(onScrub);
+      press(slider, 'pointerdown', { pointerId: 2, clientX: 400 });
+      flat();
+      press(slider, 'pointermove', { pointerId: 2, clientX: 500 });
+      press(slider, 'pointerup', { pointerId: 2, clientX: 500 });
+      expect(phases()).toEqual(['move', 'cancel']);
+      onScrub.mockClear();
+      press(slider, 'pointerdown', { pointerId: 3, clientX: 400 });
+      press(slider, 'pointerup', { pointerId: 3, clientX: 400 });
+      expect(onScrub).not.toHaveBeenCalled();
+      const other = scrubbable(onScrub);
+      press(other.slider, 'pointerdown', { pointerId: 4, clientX: 400 });
+      k.show(bar({ onScrub, duration: 0 }));
+      press(other.slider, 'pointerup', { pointerId: 4, clientX: 400 });
+      expect(phases()).toEqual(['move', 'cancel']);
     });
 
     it('without onScrub, or with no length, the bar takes no pointer', () => {

@@ -11,6 +11,7 @@ import { page as browser } from 'vitest/browser';
 import {
   addGlobalStyles,
   dragTo,
+  fingers,
   letGo,
   mouse,
   placeOn,
@@ -24,6 +25,7 @@ import { pageOver, type PageOverApp } from '../../shell/underlay/test-support.ts
 import { fakeCatalogue } from '../live/test-support.tsx';
 import { EDGE_PX } from './edge.ts';
 import styles from './player.module.css';
+import { CONTROLS_HIDE_MS } from './seek.ts';
 import { DIM_AFTER_MS } from './table-layout.ts';
 import {
   FILM,
@@ -349,6 +351,93 @@ describe('a finger from the side, as in Android’s Back', () => {
           expect(sent(p)).toBeNull();
           expect(title(p)).toContain('Film 2');
         }
+      }
+    },
+  );
+});
+
+describe('the line breaks while a finger holds the time', () => {
+  const PLACES = (['the Fold closed', 'the Fold opened, turned'] as const).flatMap((name) =>
+    (['on the bar', 'beside it'] as const).map((place) => ({ name, place })),
+  );
+  const shown = (p: Player) => bar(p).getAttribute('aria-valuenow');
+  /** A finger that moved the time 60 px on and still holds it, as the line breaks. */
+  async function held(name: Name, place: string): Promise<{ p: Player; at: At }> {
+    const p = await film('the app', name, true);
+    const middle = placeOn(bar(p));
+    const from = place === 'on the bar' ? middle : { x: middle.x, y: placeOn(table(p), 0).y + 6 };
+    const at = by(from, 60);
+    await pressDown('finger', from);
+    await dragTo(from, at);
+    const ctx = p.playback.play.mock.lastCall?.[0];
+    if (ctx === undefined) throw new Error('nothing plays');
+    p.act(() => p.playback.state.set({ s: 'recovering', ctx, attempt: 1 }));
+    await atRest();
+    expect(p.slider()).toBeNull();
+    return { p, at };
+  }
+  /** The film plays again, a little further on. */
+  async function back(p: Player): Promise<void> {
+    p.act(() => {
+      p.playback.position.set({ current: REACHED + 100, duration: LENGTH });
+      p.playback.playing();
+    });
+    await atRest();
+  }
+
+  it.each(PLACES)('$name: a finger $place that lifts meanwhile', async ({ name, place }) => {
+    const { p, at } = await held(name, place);
+    await letGo('finger', at);
+    await back(p);
+    expect(shown(p)).toBe(String(REACHED + 100));
+    expect(sent(p)).toBeNull();
+    p.act(() => p.clock.advance(CONTROLS_HIDE_MS));
+    expect(keysUp(p)).toBe(false);
+  });
+
+  it.each(PLACES)('$name: a finger $place that lifts after it', async ({ name, place }) => {
+    const { p, at } = await held(name, place);
+    await back(p);
+    const there = by(at, 20);
+    await dragTo(at, there);
+    await atRest();
+    const before = shown(p);
+    await letGo('finger', there);
+    await atRest();
+    // The bar that was held is gone with its finger. Beside it the finger still holds the time on the screen.
+    const asked = sent(p) === null ? null : String(Math.round(sent(p) ?? 0));
+    const own = String(REACHED + 100);
+    expect([before, asked]).toEqual(place === 'on the bar' ? [own, null] : [before, before]);
+    expect(before === own).toBe(place === 'on the bar');
+    p.act(() => p.clock.advance(CONTROLS_HIDE_MS));
+    expect(keysUp(p)).toBe(false);
+  });
+});
+
+describe('two fingers', () => {
+  it.each(['the Fold closed', 'the Fold opened, turned'] as const)(
+    '%s: the first one that holds the time keeps it, and it is asked for once',
+    async (name) => {
+      for (const first of ['on the bar', 'beside it']) {
+        const p = await film('the app', name, true);
+        const onBar = placeOn(bar(p));
+        const beside = { x: onBar.x, y: placeOn(table(p), 0).y + 6 };
+        const [one, two] = first === 'on the bar' ? [onBar, beside] : [beside, onBar];
+        await pressDown('finger', one);
+        await dragTo(one, by(one, 40));
+        await atRest();
+        const before = bar(p).getAttribute('aria-valuenow');
+        expect(before).not.toBe(String(REACHED));
+        await fingers('touchStart', by(one, 40), by(two, -60));
+        for (const dx of [-70, -80, -90, -100])
+          await fingers('touchMove', by(one, 40), by(two, dx));
+        await atRest();
+        expect(bar(p).getAttribute('aria-valuenow')).toBe(before);
+        await letGo('finger', one);
+        await atRest();
+        expect(p.playback.seekTo).toHaveBeenCalledOnce();
+        expect(String(Math.round(sent(p) ?? 0))).toBe(before);
+        expect(title(p)).toContain('Film 2');
       }
     },
   );

@@ -406,6 +406,27 @@ describe('seeking (US-42 AC2; 05 §4.11.1, §6.3)', () => {
     expect(playback.seekTo).not.toHaveBeenCalled();
   });
 
+  it('a finger that lifts while the line comes back, or before the length is known, asks for nothing', () => {
+    const { model, playback, clock } = setUp();
+    playback.position.set({ current: 600, duration: 6000 });
+    playing(playback);
+    const ctx = contextOf(FILM);
+    model.scrub(1200, 'move');
+    playback.state.set({ s: 'recovering', ctx, attempt: 1 });
+    model.scrub(1200, 'end');
+    expect(model.scrubbing.get()).toBe(false);
+    playing(playback);
+    expect(model.time.get()).toMatchObject({ position: 600, seeking: false });
+    model.scrub(1200, 'move');
+    playback.position.set({ current: 600 });
+    model.scrub(0, 'move');
+    model.scrub(0, 'end');
+    expect(model.scrubbing.get()).toBe(false);
+    clock.advance(5_000);
+    expect(playback.seekTo).not.toHaveBeenCalled();
+    expect(model.controls.get()).toBe(false);
+  });
+
   it('the buffered end comes from the <video>', () => {
     const { model, playback } = setUp(FILM, { video: bufferedVideo(590, 700) });
     playing(playback);

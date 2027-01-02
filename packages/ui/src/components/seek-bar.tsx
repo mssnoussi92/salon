@@ -5,7 +5,7 @@
 // US-42 adds the buffered range and the pointer: a finger, the mouse or the LG pointer on the track
 // reports the time under it, while it moves and when it lifts.
 import type { JSX } from 'preact';
-import { useRef } from 'preact/hooks';
+import { useEffect, useRef } from 'preact/hooks';
 import { FOCUS_RING_CLASSES } from '../styles/index.ts';
 import { cx, useControl, type FocusableProps } from './control.ts';
 import styles from './seek-bar.module.css';
@@ -28,8 +28,9 @@ export interface SeekBarProps extends FocusableProps {
   /** Seconds the player holds from the start: drawn under the played part (US-42). */
   readonly buffered?: number;
   /**
-   * The pointer on the track (US-42 AC3: touch drags the bar): `move` while it is down, `end` when
-   * it lifts or is taken away; `sec` is the time under it. Without it the bar takes no pointer.
+   * The pointer on the track (US-42 AC3: touch drags the bar): `move` while it is down, `end` when it
+   * lifts; `sec` is the time under it. `cancel`, whose `sec` says nothing: the pointer was taken away, or
+   * there is no time under it any more. Without `onScrub` the bar takes no pointer.
    */
   readonly onScrub?: (sec: number, phase: 'move' | 'end' | 'cancel') => void;
   /** How near the window's left or right side a finger is the system's (Android's Back), not the bar's: px. */
@@ -46,48 +47,64 @@ type PointerHandler = JSX.PointerEventHandler<HTMLDivElement>;
 function useScrub(props: SeekBarProps) {
   const track = useRef<HTMLSpanElement>(null);
   const down = useRef<number | null>(null);
-  const timeAt = (clientX: number): number => {
+  const { onScrub, duration } = props;
+  const latest = useRef(onScrub);
+  latest.current = onScrub;
+  /** The bar goes with a finger on it (the line broke): that finger is still its own, and holds nothing now. */
+  useEffect(
+    () => () => {
+      if (down.current === null) return;
+      down.current = null;
+      latest.current?.(0, 'cancel');
+    },
+    [],
+  );
+  /** The time under the pointer; null on a track without a width, or for a film without a length. */
+  const timeAt = (clientX: number): number | null => {
     const box = track.current?.getBoundingClientRect();
-    if (box === undefined || box.width <= 0) return 0;
+    if (box === undefined || box.width <= 0 || duration <= 0) return null;
     // The track is left to right in both writing directions (see the header).
-    return partOf(clientX - box.left, box.width) * props.duration;
+    return partOf(clientX - box.left, box.width) * duration;
   };
-  const { onScrub } = props;
-  if (onScrub === undefined || props.duration <= 0) return { track, handlers: {} };
+  if (onScrub === undefined) return { track, handlers: {} };
   const start: PointerHandler = (event) => {
     if (event.button !== 0) return;
-    if (down.current !== null && !event.isPrimary) {
-      // A second finger ends it, as it ends every gesture (05 §5.8).
+    if (!event.isPrimary && (down.current !== null || props.held === true)) {
+      // A second finger moves nothing (05 §5.8): on the bar it ends the drag there, and a drag beside it goes on.
+      if (down.current !== null) onScrub(0, 'cancel');
       down.current = null;
-      onScrub(timeAt(event.clientX), 'cancel');
       return;
     }
     const aside = Math.min(event.clientX, window.innerWidth - event.clientX);
     if (event.pointerType === 'touch' && aside < (props.edge ?? 0)) return;
+    const sec = timeAt(event.clientX);
+    if (sec === null) return;
     down.current = event.pointerId;
     // Later moves come here even off the bar (Chromium 79 and iOS 13 have pointer capture).
     event.currentTarget.setPointerCapture(event.pointerId);
-    onScrub(timeAt(event.clientX), 'move');
+    onScrub(sec, 'move');
   };
   const move: PointerHandler = (event) => {
-    if (down.current === event.pointerId) onScrub(timeAt(event.clientX), 'move');
+    if (down.current !== event.pointerId) return;
+    const sec = timeAt(event.clientX);
+    if (sec !== null) onScrub(sec, 'move');
   };
-  const over =
-    (phase: 'end' | 'cancel'): PointerHandler =>
-    (event) => {
-      if (down.current !== event.pointerId) return;
-      down.current = null;
-      onScrub(timeAt(event.clientX), phase);
-    };
+  const end: PointerHandler = (event) => {
+    if (down.current !== event.pointerId) return;
+    down.current = null;
+    const sec = event.type === 'pointerup' ? timeAt(event.clientX) : null;
+    if (sec === null) onScrub(0, 'cancel');
+    else onScrub(sec, 'end');
+  };
   return {
     track,
     handlers: {
       onPointerDown: start,
       onPointerMove: move,
-      onPointerUp: over('end'),
+      onPointerUp: end,
       // Taken away is not lifted: Android takes the finger of its Back gesture so.
-      onPointerCancel: over('cancel'),
-      onLostPointerCapture: over('cancel'),
+      onPointerCancel: end,
+      onLostPointerCapture: end,
     },
   };
 }
