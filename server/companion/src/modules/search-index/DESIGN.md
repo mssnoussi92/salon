@@ -504,11 +504,10 @@ The other rows are as before, and so is the file's format. On CI's machine (`QA-
 - **In memory alone:** 7 days, 4 MB, the longest unused first out (`kept.ts`). `/health` counts `peopleKb`. What is too old goes when the next answer comes, and all of it when something else needs the room: below. So the 7 days are the most, and a night is the rule: a stretch starts at 01:00.
 - **A key that is refused** (401, 403) gives a quick 503 for an hour, and then one question tries it again for the whole house (`known` in `people.ts`; ADR-0024 §9.2). `features.people` stays as it is.
 - **The log** has `film database page question answered` or `… failed`, `module=people`, with `what` (`movie`, `series`, `person`), `ms` or the `code`: neither whom, nor a number of the film database's.
-
-- **The photos** (`photo-client.ts`) are asked of the film database's image server, which is another host: without the owner's key, four at a time, a JPEG of 500 KB at most. A path is only one that the film database has just given. Where it is forgotten (a restart, a build, 7 days), that person is asked for once more, without their titles; both requests have the same 10 s. They stay for 7 days within 12 MB of their own, and in a build not at all. 600 a minute from one address, counted apart.
+- **The photos** (`photo-client.ts`) are asked of the film database's image server, which is another host: without the owner's key, four at a time, a JPEG of 500 KB at most. A path is only one that the film database has just given. Where it is forgotten (a restart, a build, each night), that person is asked for once more, without their titles; both requests have the same 10 s. They stay for 7 days within 4 MB of their own, and not at all while an index is built or a stretch runs. 600 a minute from one address, counted apart.
 - **The time of it:** the page of an actor's films took 5 to 8 ms at P95 in the measures below, once the film database had said what they played in, and 505 ms at the longest when it was asked again (by a stand-in on the same machine; the real one is UNVERIFIED).
 
-**What is kept of the actors goes when the room is needed:** when a build starts, as the open indexes do, and when a stretch of the passes starts, then at each index file that it writes again. In a build an answer stays for a minute; beside a stretch it stays until the next file. When more than 1 MB was held, the memory is given back at once, by a collection: left to itself, the engine would keep it. *Measured* on the build container, 2027-01-02 (`pnpm companion:films`, and with `--household`: 600,000 invented titles in 20 accounts), the memory full when the stretch starts and filled again at 4 requests a second, and a person searching; the limit is 300 MB:
+**What is kept of the actors goes when the room is needed:** when a build starts, as the open indexes do, and when a stretch of the passes starts, then at each index file that it writes again. In a build an answer stays for a minute; beside a stretch it stays until the next file, and no photo stays during either. So at both peaks there is nothing of the actors but what was asked for a moment ago (`people-photos.test.ts` holds it). When more than 1 MB was held, the memory is given back at once, by a collection: left to itself, the engine would keep it. *Measured* on the build container, 2027-01-02 (`pnpm companion:films`, and with `--household`: 600,000 invented titles in 20 accounts), the memory full when the stretch starts and filled again as fast as one device may ask, and a person searching; the limit is 300 MB. First with the facts alone (PR 4a), on a quiet container:
 
 | What is kept of the actors | Beside a stretch that writes every file again | In the build that follows |
 |---|---|---|
@@ -519,7 +518,15 @@ The other rows are as before, and so is the file's format. On CI's machine (`QA-
 | Household: 16 MB, as with the photos of PR 4b, never emptied | **307 MB** | 309 MB |
 | Household: **4 MB, emptied as above** (two runs) | **282, 282 MB** | **287, 294 MB** |
 
-One run each but for the last. So the 16 MB would be over the limit beside the heaviest stretch, and the limit isn't raised: the memory is emptied. The build is the household's peak without the actors too (259 to 291 in the runs of before): its 294 has nothing of them, since they went when it began. UNVERIFIED: on CT 110, and with the real film database.
+One run each but for the last. So 16 MB would be over the limit beside the heaviest stretch, and the limit isn't raised: the memory is emptied.
+
+**With everything** (PR 4b: facts, people's lists of 180 KB and photos; 8 MB), the household four times in pairs, while four loops take processors, as another job on the machine would. The peak in MB, beside the stretch, then in the build after it:
+
+@@PAIRS@@
+
+**What the process takes by itself** (to look at next, in a pull request of its own). Without any actors the household's build reached 284 and 292 MB on a busy machine, in two runs before these, and 286 on a quiet one. A log of the process each 100 ms said that the peak comes in the build that follows the stretch, when its main thread holds 31 MB in all and nothing of the actors: the rest is the build's worker, and what the stretch before it took and the system hasn't back (194 and 209 MB once the stretch is over, where the process had 135 before it). With 12 MB of photos, before they were cut, four runs gave 283, 291, 298 and 304.
+
+UNVERIFIED: on CT 110, and with the real film database.
 
 ## 13. The implementation of the builds
 
