@@ -3,6 +3,7 @@
 import type { Clock, Logger } from '@salon/core/ports';
 import type { CompanionConfig } from '../../config.ts';
 import type { TmdbKey } from '../../tmdb-key.ts';
+import type { People } from '../people/people.ts';
 import type { IndexFiles, RunningBuild, StartBuild } from '../search-index/types.ts';
 import { dropOldAnswers } from './cache.ts';
 import { tmdbFolder } from './folder.ts';
@@ -25,25 +26,29 @@ export interface FilmDatabaseDeps {
    * file that it writes again. All of them at once are the process's second peak, after a build's
    * (search-index/DESIGN.md §12).
    */
-  readonly makeRoom: () => void;
+  readonly people: Pick<People, 'makeRoom' | 'stretchStarts' | 'stretchEnds'>;
 }
 
 export type FilmDatabase = Omit<Passes, 'open'> & { readonly open: () => Promise<void> };
 
 export function createFilmDatabase(deps: FilmDatabaseDeps): FilmDatabase {
-  const { config, hasNotice, files, clock, log, makeRoom } = deps;
+  const { config, hasNotice, files, clock, log, people } = deps;
   const { stretchesOf = createStartStretch } = deps;
   const written: Pick<IndexFiles, 'fill' | 'lost'> = {
     fill(indexId, file) {
-      makeRoom();
+      people.makeRoom();
       return files.fill(indexId, file);
     },
     lost: (indexId, problem) => files.lost(indexId, problem),
   };
   const startOne = stretchesOf({ clock, files: written });
   const startStretch: StartStretch = (input) => {
-    makeRoom();
-    return startOne(input);
+    people.stretchStarts();
+    const running = startOne(input);
+    void running.ended.then(() => {
+      people.stretchEnds();
+    });
+    return running;
   };
   const folder = tmdbFolder(config);
   if (deps.key === undefined) {

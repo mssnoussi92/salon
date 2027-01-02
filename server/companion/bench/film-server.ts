@@ -2,7 +2,9 @@
 // own so that its memory isn't the companion's. It holds no film: whatever is searched for, there is
 // one of these words and that year. An answer is as large as docs/briefs/CMP-06.md §8 supposes for a
 // film with its translations, 60 KB of text (UNVERIFIED), of invented words. Every film has twenty actors
-// (UI-23), and each of them three hundred films.
+// (UI-23), and each of them three hundred films and a photo of 10 KB (UNVERIFIED): it is the image server
+// too.
+import { randomBytes } from 'node:crypto';
 import { gzipSync } from 'node:zlib';
 import { certificateFor, startPanel } from '../src/modules/search-index/outbound.test-support.ts';
 
@@ -24,13 +26,19 @@ const castOf = (film: number) =>
 /** By the numbers that film-pass.ts gives its films, so that each account has some of them. */
 const PLAYED_IN = Array.from({ length: 300 }, (_, at) => ({
   ...{ id: 1 + (((70_001 + at * 211) * 7_919) % 1_400_000), genre_ids: [18] },
+  // As much text as a film has in a list, more or less (UNVERIFIED): 180 KB a person.
+  overview: TEXT.slice(at, at + 500),
   media_type: at % 7 === 0 ? 'tv' : 'movie',
 }));
 
-const tls = certificateFor('api.themoviedb.org');
+/** It begins as a JPEG does, and shows nobody. */
+const PHOTO = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff]), randomBytes(10_000)]);
+
+const tls = certificateFor('api.themoviedb.org', 'image.tmdb.org');
 const { port } = await startPanel(
   (req, res) => {
     const { pathname, searchParams } = new URL(req.url ?? '', 'https://tmdb.example');
+    if (pathname.startsWith('/t/p/')) return void res.end(PHOTO);
     const title = searchParams.get('query') ?? '-';
     const year = searchParams.get('primary_release_year') ?? searchParams.get('year');
     const date = `${year ?? '2020'}-01-02`;

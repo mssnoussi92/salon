@@ -3,7 +3,7 @@
 // of a search, of a page of titles, of the rail by origin (CMP-08) and of an index opened again; then the
 // memory of a build that comes after it. Exit 1 above any limit.
 //
-//   pnpm build && pnpm companion:films [--household]
+//   pnpm build && pnpm companion:films [--household] [--no-people]
 //
 // Five accounts have 133,647 invented films and series, as many as the five measured (docs/09 §2.7).
 // Most were asked about before, so the whole cache is there, and every file is written again when the
@@ -13,7 +13,7 @@
 // for the few that are left, so that a stretch has the most to write again.
 //
 // What the pages ask about people (UI-23) is there in full when the stretch starts, as after a week of
-// pages (fill-people.ts).
+// pages (fill-people.ts). `--no-people`: nobody asks about them, to know what they add.
 //
 // The build is the release's own code in bundles of this file's: the server with the notice, and the
 // stretch's worker with an agent that connects to the stand-in (film-server.ts). Nothing leaves this
@@ -73,6 +73,7 @@ import {
 } from './processes.ts';
 
 const isHousehold = process.argv.includes('--household');
+const withPeople = !process.argv.includes('--no-people');
 const TITLES = isHousehold ? 600_000 : 133_647;
 /** Of all titles: one large account, as measured, and the smaller ones. */
 const SHARES = isHousehold
@@ -209,7 +210,11 @@ await workStretch(new Agent({ keepAlive: true, maxSockets: 1, ...${to} }));
     build({ ...config, output: { format: 'esm', file: join(out, file) } });
   const fillPeople = pathOf('./fill-people.ts');
   const server = serverConfig(true);
-  const define = { ...server.transform?.define, FILM_SERVER: to };
+  const define = {
+    ...server.transform?.define,
+    FILM_SERVER: to,
+    WITH_PEOPLE: JSON.stringify(withPeople),
+  };
   await into(
     {
       ...server,

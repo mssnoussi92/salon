@@ -36,3 +36,4 @@ Salon plays IPTV from accounts the household buys elsewhere. Courts draw the lin
 | 2026-12-25 | Item 5: one exception, TMDB, asked by the home server only. In force when ADR-0024 is accepted. | AM-49; OD-29 item 3; ADR-0024 §9 |
 | 2026-12-25 | Item 1: one image besides the app's own icons, TMDB's logo in About, by its hash. | AM-66; OD-29 item 3; `CMP-06` 5b |
 | 2027-01-02 | Item 5: the same exception has the actors, their roles and their photos, asked by the home server when a page opens: ADR-0024 §9.2. | AM-84; OD-33, OD-36; `UI-23` |
+| 2027-01-02 | No change. Part 1 of ADR-0025, accepted, stays within items 3 and 4: at home, nothing open. Its part 2, a public address and a relay, would change them and is only proposed; until it is accepted they hold whole. | OD-37; ADR-0025; AM-88 |

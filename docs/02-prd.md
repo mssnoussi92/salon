@@ -514,8 +514,8 @@ If v0.1 runs late, cut these **Should** items in this order. Each one moves to v
 #### Sync (SYNC)
 | ID | Feature | Pri | Release | Notes |
 |---|---|---|---|---|
-| SYNC-01 | Library sync | S | Later (was R2) | |
-| SYNC-02 | Account sync | S | Later (was R2) | Decided: yes, encrypted, with "Salon anywhere", after its ADR (Q5, OD-33) |
+| SYNC-01 | Library sync | S | After the actors' pages (OD-33) | Decided: yes, one library for the household, at home (OD-37): part 1 of [ADR-0025](adr/0025-salon-anywhere.md), [brief](briefs/SYNC-01.md) |
+| SYNC-02 | Account sync | S | Later (was R2) | Decided: yes, encrypted, at home (Q5, OD-33, OD-37): part 1 of [ADR-0025](adr/0025-salon-anywhere.md), after the library |
 | SYNC-03 | Settings sync | C | Later (was R2) | |
 | SYNC-04 | Continue on this device | S | Later (was R2) | |
 | SYNC-05 | Who is watching | S | Later (was R2) | |
@@ -597,8 +597,8 @@ If v0.1 runs late, cut these **Should** items in this order. Each one moves to v
 | SRV-08 | EPG service | C | Later (was R3) | |
 | SRV-09 | Sync service | S | Later (was R2) | |
 | SRV-10 | Admin page | C | Later (was R3) | |
-| SRV-11 | Credential vault | S | Later (was R2) | Decided: yes, with "Salon anywhere", after its ADR (Q5, OD-33) |
-| SRV-12 | [DECIDE] HTTPS mode | W | Later | Costed and deferred (ADR-0018); its trigger is a target browser that blocks or keeps warning about our plain-HTTP origins; or "Salon anywhere", after its ADR (OD-33) |
+| SRV-11 | Credential vault | S | Later (was R2) | Decided: yes, sealed, with a key file on the server (Q5, OD-37): part 1 of [ADR-0025](adr/0025-salon-anywhere.md), after the library and its backup |
+| SRV-12 | [DECIDE] HTTPS mode | W | Later | Costed and deferred (ADR-0018); its trigger is a target browser that blocks or keeps warning about our plain-HTTP origins; or a public address, which is only proposed: part 2 of [ADR-0025](adr/0025-salon-anywhere.md) (OD-37) |
 | SRV-13 | App distribution | C | Later (was R2) | Ships with a native APK |
 | SRV-14 | LG Developer Mode keep-alive | C | Later; v0.1 cond. | Ships with the packaged LG app, and comes forward with it if the LG browser fails a G0a go criterion (OD-02 D-9) |
 | SRV-15 | Backups | S | Later (was R2) | Ships with the sync database. (Nightly container backups to `local` exist from Step A, OD-02 D-5; that's operations, not this feature.) |
@@ -966,13 +966,13 @@ The stories are grouped into twelve epics. Every v0.1 and v0.2 feature ID is cov
 (new 2026-12-25, with ADR-0024 §9)
 *As P1, I want the genre, the year and the rating of films whose provider gives none, so that "Films 2026, comedy" shows the comedies.*
 - **AC1** **Only what is empty.** Given a film or a series without a genre, a year or a rating, and a sure match (the provider's TMDB number, when the title agrees with it and the year is the same or the one beside it; or one single answer with the same title and the same year, looked for also when that number isn't confirmed; or, for a title that has only a name, one single title of that name, in a language that its lists may hold), then the home server uses TMDB's for Salon's categories and the smart ones. What the provider says is never changed. Without a sure match nothing is.
-- **AC2** **What leaves the house** is a title, its year or its TMDB number, and the owner's key, from the home server alone. No device ever asks TMDB for this, and no request names a provider, an account or a person.
+- **AC2** **What leaves the house** is a title, its year or its TMDB number, and the owner's key, from the home server alone. When someone opens the page of a film, a series or an actor, that one's TMDB number is sent at that moment: so TMDB learns which page was opened in this home, and when. No device ever asks TMDB for this, and no request names a provider, an account or anyone in the home.
 - **AC3** **Without a key** nothing is asked, and everything else works. When the owner takes the key away, all that came from TMDB is deleted, and no backup of the home server has it. When it is only missing where it should be, Diagnostics says so.
 - **AC4** **Nothing is kept more than 6 months:** a fact is asked again after 150 days, and deleted at 180 when it wasn't. It stays on the server: no page, favourite or backup on a device holds one.
 - **AC5** **Slowly, and never in the way** (OD-31): one request at a time, 4 a second at most. Titles never asked about are asked at any hour; facts to ask again wait for the night, between 01:00 and 07:00. When TMDB says to wait, it waits; when it keeps saying so, it stops until the next night. It gives way to an index being built, and a page and a search keep their limits while it asks.
 - **AC6** **About** shows TMDB's logo, smaller than Salon's, and the notice its terms ask for, whenever a key is there.
 
-(amended 2027-01-01, AM-77: AC1, the year beside and the search by name after a wrong number; 2027-01-02, AM-81: AC1, a name alone)
+(amended 2027-01-01, AM-77: AC1, the year beside and the search by name after a wrong number; 2027-01-02, AM-81: AC1, a name alone; 2027-01-02, AM-84: AC2, the pages that are opened, US-75)
 
 #### US-74 · Films and series by the language they were made in, and by year — `MOV-16` (M) (OD-33, OD-34, `CMP-08`, v0.2)
 (new 2027-01-01, with ADR-0024 §1.1 to §1.3, §6.1; the words are a proposal until the pull request is approved)
@@ -1506,7 +1506,7 @@ Each device needs a minimum browser version. "Secure context" means a page serve
 | Destination | When | Stored? |
 |---|---|---|
 | The provider host the user entered | Every API call and stream. The credentials are in the query string or the URL path, because that's how Xtream works. Over plain HTTP they cross the internet unencrypted; that's the provider's choice and we can't fix it. | n/a |
-| The owner's M920q (**with the companion**; before it, the server never receives a credential) | Handoff (`SRV-19`, the accounts the person ticked) and building the search index (`SRV-07` lite) | **Memory only** (OD-02 D-10): ≤ 10 min for a handoff, the length of the build for the index. **Never on disk and never in logs.** Stored encrypted only Later: the owner approved `SRV-11` (Q5, OD-32 point 3), its ADR comes first. |
+| The owner's M920q (**with the companion**; before it, the server never receives a credential) | Handoff (`SRV-19`, the accounts the person ticked) and building the search index (`SRV-07` lite) | **Memory only** (OD-02 D-10): ≤ 10 min for a handoff, the length of the build for the index. **Never on disk and never in logs.** Stored encrypted only Later: the owner approved `SRV-11` (Q5, OD-32 point 3), with OD-37's conditions first, and not before row 6 of [ADR-0025](adr/0025-salon-anywhere.md). |
 | Staging origins (`:8080`) | Testing a build before promotion | Only the dedicated QA account, never the household's (OD-02 D-8) |
 | An external player (VLC) | Only when the user explicitly asks, after the `SEC-04` warning | That app's own history |
 | **Anywhere else** | **Never**: no analytics, no crash reporting, no CDNs, no third-party APIs (amended 2026-12-25, OD-29: the home server asks TMDB, with a key of its own and never with an account's credentials, US-73) | — |
@@ -1650,7 +1650,7 @@ Legend: ✓ works · **✓?** expected but UNVERIFIED (checked at G0a) · ⚠ pa
 | L2 | **Preset nothing:** no list of providers, no "recommended providers", no affiliate or "buy a subscription" links, no QR codes pointing to sellers | `SEC-08`, design review |
 | L3 | **Neutral branding:** no TV channel, studio or sports-league marks in the name, icon, screenshots or documents. The language rules and their test fixtures describe languages and markers only, never a real provider's category names (ADR-0019). | Design review; screenshots use placeholder images |
 | L4 | **No circumvention:** no DRM removal, no getting around geographic blocks, no credential sharing. Provider tokens are followed normally and never removed or rewritten. | Architecture review |
-| L5 | **Household only:** the server is reachable only on the LAN and the tailnet, never publicly. (OD-33 plans a public address behind a login; this rule holds until its ADR is accepted.) One account is never fanned out to several viewers. The relay (Later) opens **at most one upstream stream per account** (`SRV-05`) and stores nothing. | `SEC-03`; `SRV-05` Later |
+| L5 | **Household only:** the server is reachable only on the LAN and the tailnet, never publicly. (A public address behind a login is only proposed, and the owner hasn't decided: part 2 of [ADR-0025](adr/0025-salon-anywhere.md), OD-37. This rule holds.) One account is never fanned out to several viewers. The relay (Later) opens **at most one upstream stream per account** (`SRV-05`) and stores nothing. | `SEC-03`; `SRV-05` Later |
 | L6 | **Disclaimer** on the first-launch screen (short) and in About (full): *"Salon is a media player. It contains no channels, videos or playlists. You are responsible for having the rights to the sources you add."* | `ONB-01`, `SET-05` |
 | L7 | **No store publication.** We install by sideloading and self-hosting only. If that ever changes, review again: Google Play and App Store rules, the GPLv3 FFmpeg extension (a native APK), TMDB attribution, which US-73 brings into About, and the app's name. | Release checklist |
 | L8 | **Metadata:** we show only what the provider returns. We don't scrape panels or websites. (amended 2026-12-25, OD-29) Where the provider gives no genre, year or rating, TMDB may (US-73), through the owner's own key and under TMDB's terms, read on 2026-12-24: non-commercial, nothing kept over 6 months, its logo and notice, no use with an AI application. | US-73, `SEC-07` (Later) |
@@ -1670,7 +1670,7 @@ L1–L9 are recorded as [ADR-0001 "Content-free, household-only player"](adr/000
 | Q2 | Which CHiQ model and Android TV version? | **Answered by the G0a probe** (D-7); the WebView version comes from its user agent | — | — |
 | Q3 | May we use the tiny WebView launcher (`DIST-07`) on the CHiQ? | **Answered: yes, as the default route** (OD-02 D-2) | — | — |
 | Q4 | Which iOS version is on the iPhone? Is VLC installed, or OK to install? (Infuse is an alternative that reports the playback position back.) | iOS version: from the G0a probe. **VLC: open.** | v0.1 on the iPhone | VLC (free) |
-| Q5 | Credentials on the home server: memory only for the handoff and the index build? Stored encrypted for sync? | **Answered: memory only today** (OD-02 D-10). **Stored encrypted later: yes** (amended 2026-12-26, OD-32 point 3), with "Salon anywhere" (OD-33) and only after its ADR. | — | — |
+| Q5 | Credentials on the home server: memory only for the handoff and the index build? Stored encrypted for sync? | **Answered: memory only today** (OD-02 D-10). **Stored encrypted later: yes** (amended 2026-12-26, OD-32 point 3), part 1 of [ADR-0025](adr/0025-salon-anywhere.md) (OD-37), once both keys on the laptop have a passphrase and the copy and the printed sheet are there. | — | — |
 | Q6 | Which content languages does the household watch? | **Answered** (OD-01): French, Arabic, English, plus other languages with subtitles | — | — |
 | Q7 | **Do children use the TVs unsupervised?** | **Open.** The default applies (OD-02 D-13): no PIN in v0.1, adult categories hidden. | Whether the PIN (`PAR-03`, about 1 day) moves into v0.1 or v0.2 | PIN Later |
 | Q8 | French menus in the first release? | **Answered: yes, in v0.1** (OD-02) | — | — |

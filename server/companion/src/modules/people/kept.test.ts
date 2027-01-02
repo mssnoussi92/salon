@@ -14,6 +14,20 @@ it('an answer is there for its time, and not a moment more', () => {
   expect([kept.count(), kept.bytes()]).toEqual([0, 0]);
 });
 
+it('what is too old leaves the memory when another comes, also if nobody asks for it again', () => {
+  const clock = testClock();
+  const kept = createKept<string>(1_000, clock);
+  for (let minute = 0; minute < 30; minute += 1) {
+    kept.put(`of minute ${String(minute)}`, 'A', 10, 60_000);
+    clock.pass(30_000);
+  }
+  // Those of the last minute, and not thirty.
+  expect([kept.count(), kept.bytes()]).toEqual([2, 20]);
+  clock.pass(60_000);
+  kept.put('too large', 'B', 1_001, 60_000);
+  expect([kept.count(), kept.bytes()]).toEqual([0, 0]);
+});
+
 it('the one unused for longest makes room, and one that is too large alone isn’t kept', () => {
   const kept = createKept<string>(100, testClock());
   for (const name of ['a', 'b', 'c']) kept.put(name, name, 30, 1_000);
