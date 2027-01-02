@@ -5,10 +5,11 @@
 import type { AccountId } from '@salon/core/domain';
 import { writable } from '@salon/core/ports';
 import { cx } from '../../components/control.ts';
+import { UTILITY_CLASSES } from '../../styles/index.ts';
 import { useTranslator } from '../../i18n/use-translator.ts';
 import { useNicknames } from '../../shell/nicknames.ts';
 import { useStore } from '../../shell/use-store.ts';
-import styles from './foot.module.css';
+import styles from './live.module.css';
 import { namesInLine } from './foot.tsx';
 import type { AcrossAccounts } from './live-view.ts';
 
@@ -60,7 +61,7 @@ export function SalonFoot({ lines }: { readonly lines: readonly string[] }) {
   return (
     <div class={cx(lines.length > 0 && styles.foot)}>
       {lines.map((text) => (
-        <p key={text} class={styles.line}>
+        <p key={text} class={UTILITY_CLASSES.secondary}>
           {text}
         </p>
       ))}

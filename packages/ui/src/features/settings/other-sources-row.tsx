@@ -8,7 +8,7 @@ import { Icon } from '../../icons/index.ts';
 import { useTranslator } from '../../i18n/use-translator.ts';
 import { FocusZone, useFocusEngine, useFocusItem } from '../../shell/focus/index.ts';
 import { useStore } from '../../shell/use-store.ts';
-import { FOCUS_RING_CLASSES, INTERACTION_CLASSES } from '../../styles/index.ts';
+import { FOCUS_RING_CLASSES, INTERACTION_CLASSES, UTILITY_CLASSES } from '../../styles/index.ts';
 import {
   OTHER_SOURCES_CHOICES,
   OTHER_SOURCES_WORDS,
@@ -50,7 +50,7 @@ function Choice(props: {
         </span>
         {props.chosen && <Icon name="check" />}
       </span>
-      <span id={helpId} class={styles.choiceHelp}>
+      <span id={helpId} class={cx(styles.choiceHelp, UTILITY_CLASSES.secondary)}>
         {t(words.help)}
       </span>
     </button>

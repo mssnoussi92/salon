@@ -28,7 +28,7 @@ import { useUiMode } from '../../shell/context.ts';
 import { FocusZone, useFocusEngine } from '../../shell/focus/index.ts';
 import type { Overlays } from '../../shell/types.ts';
 import { useStore } from '../../shell/use-store.ts';
-import { FOCUS_RING_CLASSES, INTERACTION_CLASSES } from '../../styles/index.ts';
+import { FOCUS_RING_CLASSES, INTERACTION_CLASSES, UTILITY_CLASSES } from '../../styles/index.ts';
 import type { PlayerModel } from './player-model.ts';
 import {
   COPY_LABEL_KEYS,
@@ -140,7 +140,9 @@ function Rows(props: {
             }}
           >
             <ProviderText text={candidate.item.name} as="span" class={styles.copyName} />
-            {label !== null && <span class={styles.label}>{t(COPY_LABEL_KEYS[label])}</span>}
+            {label !== null && (
+              <span class={UTILITY_CLASSES.secondary}>{t(COPY_LABEL_KEYS[label])}</span>
+            )}
           </SourceRow>
         );
       })}

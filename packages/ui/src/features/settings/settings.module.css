@@ -219,9 +219,6 @@
 
 .choiceHelp {
   display: block;
-  color: var(--color-text-secondary);
-  font-size: var(--type-secondary-size);
-  line-height: var(--type-secondary-line);
 }
 
 /* ---- Data and privacy → Export and Import library (US-41): the box, its tick at the start; what is told

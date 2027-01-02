@@ -249,7 +249,7 @@ function LogRow(props: {
         </span>
         {props.end !== undefined && <span class={cx(styles.rowEnd, tabularNums)}>{props.end}</span>}
       </span>
-      <span class={styles.rowDetail}>{props.detail}</span>
+      <span class={cx(styles.rowDetail, UTILITY_CLASSES.secondary)}>{props.detail}</span>
     </div>
   );
 }
@@ -332,7 +332,7 @@ function LogList(props: {
   }
   return (
     <div class={styles.listBox} ref={props.box}>
-      <div class={styles.fill}>
+      <div class={UTILITY_CLASSES.cover}>
         {tab === 'timings' && (
           <VirtualList key={tab} {...common} items={view.timings} Tile={TimingTile} />
         )}

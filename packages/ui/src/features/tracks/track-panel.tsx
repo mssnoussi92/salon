@@ -35,7 +35,7 @@ export function FileTiming(props: {
   const labelId = `${id}-timing-label`;
   return (
     <div class={styles.timing} role="group" aria-labelledby={labelId}>
-      <span id={labelId} class={styles.timingLabel}>
+      <span id={labelId} class={cx(styles.timingLabel, UTILITY_CLASSES.secondary)}>
         {t('tracks.timing')}
       </span>
       <FocusZone
@@ -62,7 +62,7 @@ export function FileTiming(props: {
           onPress={() => files.shift(SHIFT_STEP_SEC)}
         />
       </FocusZone>
-      <p class={styles.timingHint}>{t('tracks.timing.hint')}</p>
+      <p class={cx(styles.timingHint, UTILITY_CLASSES.secondary)}>{t('tracks.timing.hint')}</p>
     </div>
   );
 }

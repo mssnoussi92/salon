@@ -30,4 +30,10 @@ export const UTILITY_CLASSES = {
   truncate: 'truncate',
   /** Digits of equal width: clock, countdowns, channel numbers (UX §2.4). */
   tabularNums: 'tabularNums',
+  /** A layer as large as its container: a list's box. */
+  cover: 'cover',
+  /** Second words: a row's second line, a label, a note (UX §2.4). */
+  secondary: 'secondaryText',
+  /** One line that goes on past its edge: the seasons (UX §4.9, §4.11). */
+  strip: 'strip',
 } as const;

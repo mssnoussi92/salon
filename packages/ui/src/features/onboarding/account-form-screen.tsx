@@ -46,6 +46,7 @@ import { defineScreen } from '../../shell/screen.ts';
 import type { ScreenModule, ScreenProps } from '../../shell/types.ts';
 import { useTableSlot } from '../../shell/stage/use-stage.ts';
 import { useStore } from '../../shell/use-store.ts';
+import { UTILITY_CLASSES } from '../../styles/index.ts';
 import type { ReceiveEntry } from '../handoff/receive-types.ts';
 import { PageTop } from '../tracks/page-top.tsx';
 import styles from './account-form.module.css';
@@ -148,7 +149,7 @@ function PasteNoteText({ note, onAgain }: PasteNoteProps) {
     return <Notice live text={t('onboarding.form.paste.filled', note.filled, note.missing)} />;
   }
   return (
-    <div class={styles.unknown} role="status">
+    <div class={UTILITY_CLASSES.secondary} role="status">
       <Notice text={t('onboarding.form.paste.unknown')} />
       <ul class={styles.formats}>
         {PASTE_FORMATS.map((key) => (
@@ -330,7 +331,7 @@ function FormBody({ model, keeping }: BodyProps) {
           </FocusZone>
         </Slot>
         {touch ? (
-          why !== undefined && <p class={styles.why}>{why}</p>
+          why !== undefined && <p class={UTILITY_CLASSES.secondary}>{why}</p>
         ) : (
           <div>
             <Button

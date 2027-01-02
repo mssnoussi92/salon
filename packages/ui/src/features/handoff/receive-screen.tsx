@@ -62,7 +62,7 @@ import {
 import styles from './receive.module.css';
 
 const CONTROL = [FOCUS_RING_CLASSES.ring, FOCUS_RING_CLASSES.fill, INTERACTION_CLASSES.control];
-const { truncate, tabularNums } = UTILITY_CLASSES;
+const { truncate, tabularNums, secondary } = UTILITY_CLASSES;
 
 /** What the screen shows, by the receiver's phase. */
 type Stage = 'code' | 'expired' | 'problem' | 'list' | 'none';
@@ -394,21 +394,23 @@ function ReceivedRow(props: {
       <TickBox ticked={row.ticked} kept={row.kept} />
       <span class={styles.grid}>
         <ProviderText text={row.nickname} as="span" class={cx(styles.nickname, truncate)} />
-        <span class={cx(styles.host, truncate)} dir="ltr">
+        <span class={cx(styles.host, secondary, truncate)} dir="ltr">
           {row.maskedHost}
         </span>
         <span class={styles.result}>
           {chip === null ? (
-            <span class={styles.checking}>{t('handoff.receive.result.checking')}</span>
+            <span class={cx(styles.checking, secondary)}>
+              {t('handoff.receive.result.checking')}
+            </span>
           ) : (
             <StatusBadge {...chip} />
           )}
         </span>
-        <span class={cx(styles.expiry, tabularNums)}>
+        <span class={cx(styles.expiry, secondary, tabularNums)}>
           {typeof expiry === 'string' && expiry}
           {expiry !== null && typeof expiry !== 'string' && <StatusBadge {...expiry} />}
         </span>
-        <span class={styles.line}>{rowLine(row, translator)}</span>
+        <span class={cx(styles.line, secondary)}>{rowLine(row, translator)}</span>
       </span>
     </button>
   );
