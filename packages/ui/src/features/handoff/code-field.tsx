@@ -13,7 +13,7 @@
 //   the list shows (`onComplete`); on the desktop Enter moves on (`onCommit`), as 05 says.
 import type { InputEvent } from '@salon/core/ports';
 import { useRef } from 'preact/hooks';
-import { cx, useControl, type FocusableProps } from '../../components/control.ts';
+import { cx, leavesField, useControl, type FocusableProps } from '../../components/control.ts';
 import { useUiMode } from '../../shell/context.ts';
 import { useFocusEngine } from '../../shell/focus/index.ts';
 import { FOCUS_RING_CLASSES, UTILITY_CLASSES } from '../../styles/index.ts';
@@ -67,6 +67,10 @@ export function CodeField(props: CodeFieldProps) {
         if (event.action !== 'ok') return undefined;
         if (event.phase === 'down') startEditing();
         return true;
+      }
+      if (mode === 'tv' && leavesField(event)) {
+        stopEditing();
+        return undefined;
       }
       if (event.action !== 'ok') return 'native';
       if (event.phase === 'down') commit();

@@ -33,6 +33,14 @@ export function cx(...names: readonly (string | false | null | undefined)[]): st
   return names.filter((name): name is string => typeof name === 'string' && name !== '').join(' ');
 }
 
+/**
+ * On a TV, Up or Down pressed while a field is typed in: it ends the editing and moves on. Android's
+ * keyboard tells the page nothing when Back closes it, and an arrow left to the browser opens the next
+ * field's keyboard (AND-04). One that is let go counts for nothing: it may have been held since before.
+ */
+export const leavesField = ({ action, phase }: InputEvent): boolean =>
+  phase !== 'up' && (action === 'up' || action === 'down');
+
 type ActionHandler = NonNullable<FocusItemProps['onAction']>;
 type BackHandler = NonNullable<FocusItemProps['onBack']>;
 
