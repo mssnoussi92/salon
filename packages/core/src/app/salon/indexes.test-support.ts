@@ -45,9 +45,9 @@ const SALON: ServerCapabilities = {
 const DAY = 86_400_000;
 const indexOf = (n: number): IndexId => `index-${String(n)}` as IndexId;
 
-interface Question {
+interface Question<Request = TitlesRequest> {
   readonly n: number;
-  readonly request: TitlesRequest;
+  readonly request: Request;
 }
 
 export interface IndexedOptions extends NonNullable<Parameters<typeof setupTitles>[1]> {
@@ -148,6 +148,7 @@ export async function setupIndexed(
   });
   const { t } = s;
   const questions: Question[] = [];
+  const shelfQuestions: Question<ShelvesRequest>[] = [];
   /** How long each answer takes, and what it is instead of titles. */
   const answer: { ms: (n: number) => number; status: (n: number) => number | undefined } = {
     ms: () => 20,
@@ -290,11 +291,14 @@ export async function setupIndexed(
     return answered(indexId, signal, (n) => titlesOf(n, request));
   }
 
-  const shelves = (
+  function shelves(
     indexId: IndexId,
     request: ShelvesRequest,
     signal?: AbortSignal,
-  ): Promise<Shelves> => answered(indexId, signal, (n) => shelvesOf(n, request));
+  ): Promise<Shelves> {
+    shelfQuestions.push({ n: Number(indexId.slice('index-'.length)), request });
+    return answered(indexId, signal, (n) => shelvesOf(n, request));
+  }
 
   const cards = createSalonEntryTitles({
     ...t.deps,
@@ -314,11 +318,13 @@ export async function setupIndexed(
     cards,
     /** As the companion's client has them. */
     index: { titles, shelves },
+    indexes: indexesOf(t),
     indexId: indexOf,
     have,
     built,
     filled,
     questions,
+    shelfQuestions,
     answer,
     said,
     /** Whose index was asked since the last time, and from where: `1 0`. */

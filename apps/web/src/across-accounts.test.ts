@@ -116,6 +116,7 @@ async function setup(...servers: readonly string[]) {
       maxCategoryBytes: 20_000_000,
       lifecycle: { on: () => () => undefined },
       home: () => Promise.reject(new Error('no search')),
+      offersOrigins: () => false,
     },
     clock: on.clock,
     log,

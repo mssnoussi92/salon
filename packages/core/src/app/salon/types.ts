@@ -92,6 +92,18 @@ export interface SalonEntry {
    * order of `FOLDS_FIRST`, after its own lists.
    */
   readonly folded: readonly ThemeId[];
+  /**
+   * Of the rail by where films were made (US-74; ./origins): the entry's own ID, and the order of its
+   * titles. Then `category` names nothing, `where` is the whole question to an index, and `lists` are
+   * those of the accounts that none answers for.
+   */
+  readonly from?: { readonly id: string; readonly order?: 'top' };
+  /**
+   * Of that rail too: a row that only lists' names make, opened before they are known. Nothing is asked
+   * for it and its cards are loading (`lists`), or have failed with this note: then the rail's own
+   * `retry` asks again, and `update` gives it its lists.
+   */
+  readonly awaits?: 'lists' | GroupNote;
 }
 
 /** One language of the rail, under its name. */
@@ -164,8 +176,16 @@ export interface SalonRails {
   /**
    * The section opens, or the player's list: its entries are decided now. `open`: the entry it opens on,
    * as for `hold`: the one left last, or the one that the channel playing was chosen in.
+   *
+   * `isBehind`: another rail is on screen and needs what the accounts say (./origins): this one has no
+   * entry then, and the indexes aren't asked for what it lacks.
    */
-  open(open?: SalonCategoryId | null): SalonRailVisit;
+  open(open?: SalonCategoryId | null, options?: { readonly isBehind?: boolean }): SalonRailVisit;
+  /**
+   * What the lists' names say of these themes, whatever the rail folds: an entry a theme, in this order,
+   * of one language or of all together (`all`). The same objects as long as the lists are the same.
+   */
+  saying(group: SalonGroup, themes: readonly ThemeId[]): readonly SalonEntry[];
   /**
    * Every category of the account as a rail last read it, the hidden ones too; empty before, and once
    * its server is another one: what tells two accounts with the same lists (./same-lists.ts).

@@ -46,7 +46,7 @@ export interface SearchParts {
     readonly indexes: AccountIndexes;
     readonly index: ReturnType<typeof createIndexCalls>;
     readonly capabilities: SearchPartsDeps['companion']['capabilities'];
-    readonly askCapabilities: () => unknown;
+    readonly askCapabilities: () => Promise<unknown>;
   };
   dispose(): void;
 }
