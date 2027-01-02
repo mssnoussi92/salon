@@ -35,7 +35,7 @@ export const TRIES_AGAIN_MS = 60 * 60_000;
 export const KEEPS_MS = 7 * DAY_MS;
 export const KEEPS_IN_BUILD_MS = 60_000;
 export const KEEPS_BYTES = 4 * 1024 * 1024;
-/** Some 1,200 photos of a row. */
+/** Some 400 photos of a row (UNVERIFIED): the faces of twenty pages. */
 export const KEEPS_PHOTO_BYTES = 4 * 1024 * 1024;
 /** The device waits for 12 (`FILM_DATABASE_TIMEOUT_MS`, core/app/companion). */
 export const QUESTION_MS = 10_000;

@@ -441,7 +441,12 @@ it('the log says neither whom, nor what, nor the film database’s numbers', asy
   await titlesOf(person);
   await get(`people/${person}`);
   await get(`people/${person}/photo?size=row`);
-  const all = test.lines.join('');
+  // Without the two that a clock writes: 101 is in some of their digits now and then.
+  const all = test.lines
+    .map((line) =>
+      JSON.stringify({ ...(JSON.parse(line) as object), time: undefined, ms: undefined }),
+    )
+    .join('\n');
   for (const word of [person, 'Marchelin', 'Brumeval', '101', 'credits', 'aB3', 'size=', A]) {
     expect(all).not.toContain(word);
   }
