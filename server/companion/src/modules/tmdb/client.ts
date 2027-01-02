@@ -86,7 +86,10 @@ const REFUSED: Readonly<Record<number, Code>> = {
 };
 
 /** The body as it came, or undefined as soon as it is too large. */
-async function bodyOf(response: IncomingMessage, most: number): Promise<Buffer | undefined> {
+export async function bodyOf(
+  response: IncomingMessage,
+  most: number,
+): Promise<Buffer<ArrayBuffer> | undefined> {
   const chunks: Buffer[] = [];
   let bytes = 0;
   for await (const chunk of response as AsyncIterable<Buffer>) {

@@ -966,13 +966,13 @@ The stories are grouped into twelve epics. Every v0.1 and v0.2 feature ID is cov
 (new 2026-12-25, with ADR-0024 §9)
 *As P1, I want the genre, the year and the rating of films whose provider gives none, so that "Films 2026, comedy" shows the comedies.*
 - **AC1** **Only what is empty.** Given a film or a series without a genre, a year or a rating, and a sure match (the provider's TMDB number, when the title agrees with it and the year is the same or the one beside it; or one single answer with the same title and the same year, looked for also when that number isn't confirmed; or, for a title that has only a name, one single title of that name, in a language that its lists may hold), then the home server uses TMDB's for Salon's categories and the smart ones. What the provider says is never changed. Without a sure match nothing is.
-- **AC2** **What leaves the house** is a title, its year or its TMDB number, and the owner's key, from the home server alone. No device ever asks TMDB for this, and no request names a provider, an account or a person.
+- **AC2** **What leaves the house** is a title, its year or its TMDB number, and the owner's key, from the home server alone. When someone opens the page of a film, a series or an actor, that one's TMDB number is sent at that moment: so TMDB learns which page was opened in this home, and when. No device ever asks TMDB for this, and no request names a provider, an account or anyone in the home.
 - **AC3** **Without a key** nothing is asked, and everything else works. When the owner takes the key away, all that came from TMDB is deleted, and no backup of the home server has it. When it is only missing where it should be, Diagnostics says so.
 - **AC4** **Nothing is kept more than 6 months:** a fact is asked again after 150 days, and deleted at 180 when it wasn't. It stays on the server: no page, favourite or backup on a device holds one.
 - **AC5** **Slowly, and never in the way** (OD-31): one request at a time, 4 a second at most. Titles never asked about are asked at any hour; facts to ask again wait for the night, between 01:00 and 07:00. When TMDB says to wait, it waits; when it keeps saying so, it stops until the next night. It gives way to an index being built, and a page and a search keep their limits while it asks.
 - **AC6** **About** shows TMDB's logo, smaller than Salon's, and the notice its terms ask for, whenever a key is there.
 
-(amended 2027-01-01, AM-77: AC1, the year beside and the search by name after a wrong number; 2027-01-02, AM-81: AC1, a name alone)
+(amended 2027-01-01, AM-77: AC1, the year beside and the search by name after a wrong number; 2027-01-02, AM-81: AC1, a name alone; 2027-01-02, AM-84: AC2, the pages that are opened, US-75)
 
 #### US-74 · Films and series by the language they were made in, and by year — `MOV-16` (M) (OD-33, OD-34, `CMP-08`, v0.2)
 (new 2027-01-01, with ADR-0024 §1.1 to §1.3, §6.1; the words are a proposal until the pull request is approved)

@@ -48,8 +48,9 @@ export interface ServerCapabilities {
     readonly titleOrigins: boolean;
     /**
      * The actors (US-75; ADR-0024 §9.2): `people`, and what a {@link TitlesRequest} has for an actor's
-     * page, which are `person` in its `where` and `order: 'year'`. False without the film database's key;
-     * absent is false, as for `titles`.
+     * page, which are `person` in its `where` and `order: 'year'`. False without the film database's key,
+     * and nothing more: while that one refuses the key this stays true, and each question is a 503. So it
+     * can be read once a start. Absent is false, as for `titles`.
      */
     readonly people: boolean;
     readonly relay: boolean;
@@ -433,7 +434,8 @@ export interface CompanionClient {
    *   400. One that it gave, and whom the film database has no more, gets an empty page: no title has
    *   them, which is true.
    * - 429: this device asks the home server too often, whoever it asks about. Nothing is known of them
-   *   nor of the film database: ask again after `retryAfterMs`.
+   *   nor of the film database: ask again after `retryAfterMs`. Photos have a limit of their own, 600 a
+   *   minute, so the faces of a row never use up what the pages need.
    * - 502, or none: the home server itself.
    */
   readonly people: {
