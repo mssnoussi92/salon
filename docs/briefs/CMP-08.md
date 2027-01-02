@@ -91,7 +91,7 @@ ADR-0024 §1.1 to §1.3, §6.1, §9, §9.1; `CMP-06` §3, §5; `server/companion
 | 4 | The contract above, and the mock's answers. The count may still change the tables, not the types | BE-2 on the TL's behalf; the orchestrator reviews | 3 |
 | 5 | The companion's two routes, `titleOrigins: true`, the benchmark | L4 | 4 |
 | 6 | The device's service: entries, filters, the Top 500 over several accounts, the rail of today when `isSorted` is false | L3 | 4 |
-| 7 | 05's rules for this rail with pictures, then the screens: the TV first | L6, L5 | 6 |
+| 7 | 05's rules for this rail with pictures: 05 §4.7.1. Then the screens, the TV first: [`UI-22`](UI-22.md) | L6, L5 | 6 |
 
 ## 6. Dependencies
 `CMP-06` (merged), the key on the home server (there since 2026-12-25). No new dependency, no change of the firewall or of the server's files: `salon-tmdb-key --remove` and the backup's exceptions work on the whole folder.
