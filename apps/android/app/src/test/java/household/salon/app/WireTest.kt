@@ -6,6 +6,7 @@ import androidx.media3.datasource.DataSource
 import androidx.media3.datasource.DataSpec
 import androidx.media3.datasource.HttpDataSource.HttpDataSourceException
 import androidx.media3.datasource.HttpDataSource.InvalidResponseCodeException
+import java.io.File
 import java.net.InetAddress
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
@@ -25,7 +26,7 @@ import org.robolectric.RobolectricTestRunner
 @RunWith(RobolectricTestRunner::class)
 class WireTest {
     private val film = ByteArray(200_000) { (it % 251).toByte() }
-    private val panel = Panel { film }
+    private val panel = Panel(callersPorts = ::openPorts) { film }
     private val ear = Ear()
     private val wires = mutableListOf<Wire>()
     private val lines = mutableListOf<DataSource>()
@@ -38,6 +39,17 @@ class WireTest {
         panel.close()
         ear.close()
     }
+
+    /**
+     * The ports of the lines that are open at our end, as on the emulators (WithStreams): on a busy runner a
+     * goodbye was seen missing for 2 ms after the next caller. A line that is closed has no inode any more.
+     */
+    private fun openPorts(): Set<Int> = listOf("tcp", "tcp6")
+        .flatMap { File("/proc/self/net/$it").readLines().drop(1) }
+        .map { it.trim().split(Regex("\\s+")) }
+        .filter { it[9] != "0" }
+        .map { it[1].substringAfterLast(':').toInt(16) }
+        .toSet()
 
     /** `localhost` plays a public server here, as in NetworkTest. */
     private fun wire(address: String, endless: Boolean = false) = Wire(
@@ -175,6 +187,7 @@ class WireTest {
         val stuck = wireTo("live", endless = true)
         stuck.line().open(part(0))
         assertEquals(1, panel.open)
+        assertTrue("an open line isn't seen from our end", openPorts().containsAll(panel.callers))
         val done = CountDownLatch(1)
         stuck.cut { done.countDown() }
         assertFalse(done.await(2, TimeUnit.SECONDS))
