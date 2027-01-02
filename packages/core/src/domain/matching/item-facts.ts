@@ -23,7 +23,6 @@ interface QualityWords {
   /** The quality and version words. */
   readonly words: ReadonlySet<string>;
   readonly pairs: ReadonlySet<string>;
-  readonly besideWords: ReadonlySet<string>;
   readonly lastWords: ReadonlySet<string>;
   /** Those that a second look is for: few names have one. */
   readonly hints: ReadonlySet<string>;
@@ -32,7 +31,6 @@ interface QualityWords {
 const NO_MORE: MatchRules['live'] = {
   qualityWords: [],
   qualityPairs: [],
-  besideWords: [],
   lastWords: [],
 };
 
@@ -52,9 +50,8 @@ function qualityOf(kind: ItemFactsInput['kind'], rules: MatchRules): QualityWord
   return (built[kind === 'live' ? 'live' : 'other'] ??= {
     words: new Set([...qualityWords, ...versionWords, ...more.qualityWords]),
     pairs: new Set(pairs),
-    besideWords: new Set(more.besideWords),
     lastWords: new Set(more.lastWords),
-    hints: new Set([...firsts, ...more.besideWords, ...more.lastWords]),
+    hints: new Set([...firsts, ...more.lastWords]),
   });
 }
 
@@ -68,7 +65,7 @@ interface TitleWord {
 /** The words without those that say a quality. */
 function titleWordsOf(
   words: readonly string[],
-  { words: drop, pairs, besideWords, lastWords, hints }: QualityWords,
+  { words: drop, pairs, lastWords, hints }: QualityWords,
 ): TitleWord[] {
   if (!words.some((word) => hints.has(word))) {
     return words.filter((word) => !drop.has(word)).map((word) => ({ word, mayGo: false }));
@@ -80,12 +77,9 @@ function titleWordsOf(
   }
   // From the end, so that two of them both go (`HQ RAW`).
   for (let at = words.length - 1; at >= 0; at -= 1) {
-    const word = words[at] as string;
     const isBeside = says[at + 1] === true || says[at - 1] === true;
     const isLast = at === words.length - 1;
-    if (isBeside ? besideWords.has(word) || lastWords.has(word) : isLast && lastWords.has(word)) {
-      says[at] = true;
-    }
+    if ((isBeside || isLast) && lastWords.has(words[at] as string)) says[at] = true;
   }
   return words.flatMap((word, at) => (drop.has(word) ? [] : [{ word, mayGo: says[at] === true }]));
 }
