@@ -7,6 +7,7 @@ import {
   type CompanionClient,
   type ServerCapabilities,
   type TitlesPage,
+  type TitlesRequest,
 } from '../../ports/index.ts';
 import { personOf, setupIndexed, type IndexedOptions } from '../salon/indexes.test-support.ts';
 import { passing, type Panel, type Title } from '../salon/titles.test-support.ts';
@@ -70,8 +71,10 @@ export async function setupPeople(
   const refused = new Set<number>();
   /** How often an account's index was looked for: nobody does for ever. */
   const looked = { times: 0 };
-  /** What an index answers, changed. */
-  const edit = { page: (page: TitlesPage): TitlesPage => page };
+  /** What an index answers, changed; or the refusal that it throws. */
+  const edit: { page: (page: TitlesPage, request: TitlesRequest) => TitlesPage } = {
+    page: (page) => page,
+  };
   /** Whose category lists can't be read. */
   const unread = new Set<number>();
   const home = { asks: 0, says: capabilities };
@@ -116,7 +119,7 @@ export async function setupPeople(
         await Promise.resolve();
         s.said.set(home.says);
       },
-      index: { titles: async (...asks) => edit.page(await s.index.titles(...asks)) },
+      index: { titles: async (...asks) => edit.page(await s.index.titles(...asks), asks[1]) },
       people,
       limits: { maxCopies: 10_000, ...limits },
     });

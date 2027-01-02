@@ -1,6 +1,7 @@
 // An actor's page over several accounts (US-75, UI-23's B6, and the facts behind its B5; 05 §4.9.1), over
 // ./people.test-support.ts. Every title and every person is invented.
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { fail } from '../../domain/index.ts';
 import { personOf } from '../salon/indexes.test-support.ts';
 import { closeTitles, passing, type Panel, type Title } from '../salon/titles.test-support.ts';
 import {
@@ -31,6 +32,10 @@ const film = (id: number, year: number | null, more: Parameters<typeof filmWith>
 /** `count` films from the number `from`, one a year back from `year`. */
 const filmsFrom = (from: number, count: number, year: number): Title[] =>
   Array.from({ length: count }, (_, at) => film(from + at, year - at));
+
+/** The years of the films' cards, in order. */
+const yearsIn = (visit: Parameters<typeof filmsIn>[0]): number[] =>
+  filmsIn(visit).map((name) => Number(/\((\d+)\)/.exec(name)?.[1]));
 
 /** The titles of an actor's page, which isn't ready. */
 const titlesOf = (visit: Awaited<ReturnType<Awaited<ReturnType<typeof setupPeople>>['actor']>>) =>
@@ -146,6 +151,28 @@ describe('B6: the films with an actor, of several accounts', () => {
     expect(movedAt(seen)).toBe(-1);
   });
 
+  it.each([
+    ['the film database fell silent over its series', 503, null],
+    ['its index was gone when its series were asked for', 404, 'sorting'],
+    ['this device has no index of it any more', undefined, 'sorting'],
+  ] as const)(
+    'a list of 250 that can’t be read on has no number: %s',
+    async (_, httpStatus, number) => {
+      const s = await setupPeople({ 1: { 'FR | Films': filmsFrom(1_000, 250, 2026) } });
+      s.edit.page = (page, { kind }) => {
+        if (kind === 'movie' || httpStatus === undefined) return page;
+        throw fail('COMPANION_UNAVAILABLE', 'search', { httpStatus });
+      };
+      const visit = await s.actor(MARCHELIN);
+      if (httpStatus === undefined) s.have.delete(1);
+      visit.need('movie', 150);
+      await passing(s.t, 500);
+      expect(s.askedTitles()).toEqual(['1 movie 0', '1 series 0']);
+      expect(filmsIn(visit)).toHaveLength(100);
+      expect(rowsOf(visit).movie.number).toBe(number);
+    },
+  );
+
   it('an index that is written again between two pages gives no title twice', async () => {
     const s = await setupPeople({ 1: { 'FR | Films': filmsFrom(1_000, 150, 2026) } });
     const visit = await s.actor(MARCHELIN);
@@ -186,9 +213,7 @@ describe('B6: the films with an actor, of several accounts', () => {
       visit.close();
       const again = s.service.actor(personOf(MARCHELIN));
       again.settle();
-      expect(filmsIn(again).map((name) => Number(/\((\d+)\)/.exec(name)?.[1]))).toEqual([
-        ...[2026, 2025, 2024, 2020, 2015, 2010],
-      ]);
+      expect(yearsIn(again)).toEqual([2026, 2025, 2024, 2020, 2015, 2010]);
     });
 
     it('and never answers: the others’ films, and no number for good', async () => {
@@ -215,6 +240,24 @@ describe('B6: the films with an actor, of several accounts', () => {
     await passing(s.t, 4_000);
     expect(filmsIn(visit)).toEqual(['Example 2 (2026)', 'Example 1 (2020)']);
   });
+
+  it.each([500, 1_200, 1_600, 3_000])(
+    'one that fails at once doesn’t put the others out of order, when the film database takes %i ms',
+    async (ms) => {
+      const s = await setupPeople({
+        1: { 'FR | Films': [film(1, 2026)] },
+        2: { 'FR | Films': [film(2, 2010)] },
+        3: { 'FR | Films': [film(3, 2024)] },
+        4: { 'FR | Films': [film(4, 2022)] },
+      });
+      // The name is known from a row, so the indexes are the first to wait for the film database.
+      (await s.film(1, '1')).close();
+      s.unread.add(1);
+      const from = s.t.clock.monotonic();
+      s.answer.ms = (n) => Math.max(0, from + ms - s.t.clock.monotonic()) + n * 20;
+      expect(yearsIn(await s.actor(MARCHELIN, 6_000))).toEqual([2024, 2022, 2010]);
+    },
+  );
 
   it('one row has its films, and nobody has answered for the other: shown after 1.5 s', async () => {
     const s = await setupPeople({ 1: { 'FR | Films': [film(1, 2020)] } });
@@ -322,6 +365,15 @@ describe('what is missing on an actor’s page (B5)', () => {
     const s = await setupPeople({ 1: LACKS, 2: HAS });
     s.answer.status = (n) => (n === 2 ? 502 : undefined);
     expect(titlesOf(await s.actor(MARCHELIN))).toEqual({ s: 'empty', why: 'untold' });
+  });
+
+  it('the home server has one’s index no more: it is asked once, and nobody has a number', async () => {
+    const s = await setupPeople({ 1: HAS, 2: HAS });
+    s.answer.status = (n) => (n === 2 ? 404 : undefined);
+    const visit = await s.actor(MARCHELIN, 3_000);
+    expect(s.askedTitles()).toEqual(['1 movie 0', '1 series 0', '2 movie 0', '2 series 0']);
+    expect(copiesIn(s, visit)).toEqual(['1:1']);
+    expect(rowsOf(visit).movie).toMatchObject({ number: 'sorting', isComing: false });
   });
 
   it('what an account hides can’t be read: its films aren’t asked for', async () => {
@@ -439,6 +491,140 @@ describe('an actor’s page that is closed', () => {
     expect(s.askedTitles()).toEqual(['2 movie 0', '2 series 0']);
     expect(filmsIn(again)).toEqual(['Example 1 (2020)', 'Example 2 (2026)']);
     expect(rowsOf(again).movie.number).toBe(2);
+  });
+
+  it('says that cards may come, as soon as who didn’t answer is asked again', async () => {
+    const s = await setupPeople({ 1: { 'FR | Films': filmsFrom(1_000, 150, 2026) } });
+    const visit = await s.actor(MARCHELIN);
+    s.answer.status = () => 502;
+    visit.need('movie', 150);
+    await passing(s.t, 500);
+    expect(rowsOf(visit).movie).toMatchObject({ number: null, isComing: false });
+    s.answer.status = () => undefined;
+    visit.retry();
+    await passing(s.t, 1);
+    expect(rowsOf(visit).movie).toMatchObject({ number: null, isComing: true });
+    await passing(s.t, 500);
+    expect(rowsOf(visit).movie).toMatchObject({ number: 150, isComing: false });
+  });
+
+  it('shows nothing of an account whose choices are being read: nobody knows what it hides', async () => {
+    const s = await setupPeople({
+      1: { 'FR | Films': [film(1, 2020)] },
+      2: { 'FR | Films': [film(2, 2026)] },
+      3: { 'FR | Films': [film(3, 2015)] },
+    });
+    (await s.actor(MARCHELIN)).close();
+    s.built.set(3, 2);
+    // The choices of the two are read again: the one in use before, and the one in use now.
+    s.t.use(2);
+    expect(s.t.choices.of(s.t.key(2)).state.get().loaded).toBe(false);
+    const visit = s.service.actor(personOf(MARCHELIN));
+    await passing(s.t, 1);
+    expect(yearsIn(visit)).toEqual([2015]);
+    await passing(s.t, 1_000);
+    expect([...yearsIn(visit)].sort()).toEqual([2015, 2020, 2026]);
+  });
+
+  describe('opened anew when an index was made again since', () => {
+    const late = async () => {
+      const s = await setupPeople({
+        1: { 'FR | Films': filmsFrom(1_000, 150, 2025) },
+        2: { 'FR | Films': [film(2, 2026), film(3, 2024, { year: 2024 })] },
+      });
+      s.answer.ms = (n) => (n === 2 ? 4_000 : 20);
+      const visit = await s.actor(MARCHELIN);
+      await passing(s.t, 2_000);
+      visit.need('movie', 150);
+      await passing(s.t, 5_000);
+      expect(filmsIn(visit).slice(-2)).toEqual(['Example 2 (2026)', 'Example 3 (2024)']);
+      visit.close();
+      s.answer.ms = () => 20;
+      s.built.set(1, 2);
+      return s;
+    };
+
+    it('`settle` at once: each film is in its place when they have answered', async () => {
+      const s = await late();
+      const visit = s.service.actor(personOf(MARCHELIN));
+      visit.settle();
+      // What is there stays until they have.
+      expect(filmsIn(visit)).toHaveLength(152);
+      await passing(s.t, 2_000);
+      expect(filmsIn(visit)).toHaveLength(152);
+      expect(yearsIn(visit).slice(0, 4)).toEqual([2026, 2025, 2024, 2024]);
+      expect(rowsOf(visit).movie.number).toBe(152);
+    });
+
+    it('a Back, which doesn’t: no card moves', async () => {
+      const s = await late();
+      const visit = s.service.actor(personOf(MARCHELIN));
+      const seen = watchCards(visit);
+      await passing(s.t, 2_000);
+      expect(movedAt(seen)).toBe(-1);
+      expect(rowsOf(visit).movie.number).toBe(152);
+    });
+
+    it('a Back after one that was settled and left at once: no card moves', async () => {
+      const s = await late();
+      const left = s.service.actor(personOf(MARCHELIN));
+      left.settle();
+      left.close();
+      const visit = s.service.actor(personOf(MARCHELIN));
+      const seen = watchCards(visit);
+      await passing(s.t, 2_000);
+      expect(movedAt(seen)).toBe(-1);
+    });
+
+    describe('on a slow TV, which puts the cards together a slice at a time', () => {
+      /** The accounts have answered, and their cards are being put together. */
+      async function joining() {
+        const s = await late();
+        const { clock } = s.t;
+        const now = clock.monotonic.bind(clock);
+        let spent = 0;
+        vi.spyOn(clock, 'monotonic').mockImplementation(() => now() + (spent += 10));
+        const visit = s.service.actor(personOf(MARCHELIN));
+        visit.settle();
+        await passing(s.t, 60);
+        expect(yearsIn(visit)[0]).toBe(2025);
+        return { ...s, visit };
+      }
+
+      it('they are in their places once that is done', async () => {
+        const { t, visit } = await joining();
+        await passing(t, 2_000);
+        expect(yearsIn(visit).slice(0, 3)).toEqual([2026, 2025, 2024]);
+      });
+
+      it('the remote goes along the row in the middle of it', async () => {
+        const { t, visit } = await joining();
+        const before = filmsIn(visit).slice(0, 9);
+        visit.hold('movie', 9);
+        await passing(t, 2_000);
+        expect(filmsIn(visit).slice(0, 9)).toEqual(before);
+        expect(filmsIn(visit)[9]).toBe('Example 2 (2026)');
+      });
+
+      it('what a household hides changes in the middle of it', async () => {
+        const { t, visit } = await joining();
+        await t.choices.of(t.key(1)).setSelection({ fr: true, ar: false, en: true, sub: true });
+        await passing(t, 3_000);
+        expect(yearsIn(visit).slice(0, 3)).toEqual([2026, 2025, 2024]);
+      });
+    });
+
+    it('and the remote goes along the row meanwhile: no card that it has passed moves', async () => {
+      const s = await late();
+      const visit = s.service.actor(personOf(MARCHELIN));
+      visit.settle();
+      const before = filmsIn(visit).slice(0, 9);
+      visit.hold('movie', 9);
+      await passing(s.t, 2_000);
+      expect(filmsIn(visit).slice(0, 9)).toEqual(before);
+      // The one of 2026 is the next, and no longer the last but one.
+      expect(filmsIn(visit)[9]).toBe('Example 2 (2026)');
+    });
   });
 
   it('does nothing more by its old visit, once it was opened again', async () => {

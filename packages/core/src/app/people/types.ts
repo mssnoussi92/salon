@@ -114,8 +114,14 @@ export interface ActorVisit {
   /** The row shows this many cards, or is about to: others are made ready. */
   need(kind: TitleKind, count: number): void;
   /**
+   * The remote goes along a row that was settled: its first `count` cards, those up to the last one on
+   * screen, keep their places from now on.
+   */
+  hold(kind: TitleKind, count: number): void;
+  /**
    * Every card takes its place by its year, also one that came late. For a page that is opened anew; after
-   * a Back the cards are as they were left.
+   * a Back the cards are as they were left. When the accounts are being asked, it is done with what they
+   * answer: until then the cards stay where they are.
    */
   settle(): void;
   /** Asks again whoever didn't answer. */

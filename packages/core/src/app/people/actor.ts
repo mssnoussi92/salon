@@ -262,6 +262,9 @@ export function createActor(person: PersonId, deps: ActorDeps): Actor {
         need: whileOpen((kind: TitleKind, count: number) => {
           visits?.[kind].need(count);
         }),
+        hold: whileOpen((kind: TitleKind, count: number) => {
+          visits?.[kind].hold(count);
+        }),
         settle: whileOpen(() => {
           for (const kind of KINDS) visits?.[kind].settle();
         }),

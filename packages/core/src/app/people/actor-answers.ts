@@ -177,8 +177,9 @@ export function createActorAnswers(
         stillShown,
         async page(offset, limit, signal) {
           const ref = refOf(id);
+          // "Told" of its first part is over, when it can't tell the rest.
+          if (ref === null || offset === 0) said[kind].delete(id);
           if (ref === null) return null;
-          if (offset === 0) said[kind].delete(id);
           try {
             const page = await underBoth([signal, round.signal], (either) =>
               pageOf(ref, offset, limit, either),

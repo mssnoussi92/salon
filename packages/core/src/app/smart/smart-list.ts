@@ -57,7 +57,8 @@ export interface SmartListDeps {
   /**
    * An actor's page (US-75): no card that was shown moves, and what comes late goes after them all
    * (`MergeOptions.lateLast`). An account is late `togetherMs` after the first answer, not after the
-   * question: they all wait for what the film database says of the actor, once.
+   * question: they all wait for what the film database says of the actor, once. One that fails hasn't
+   * answered.
    */
   readonly lateLast?: boolean;
   /**
@@ -118,8 +119,10 @@ interface Join {
   readonly wereAsked: ReadonlySet<Part>;
   readonly wanted: number;
   readonly held: number;
-  /** Something has come or changed since: they are put together again after it. How many keep still. */
-  again: number | undefined;
+  /** It puts every card in its place (`SmartVisit.settle`). */
+  readonly settles: boolean;
+  /** Something has come or changed since: they are put together again after it. */
+  again: boolean;
   stopNext: Unsubscribe;
 }
 
@@ -195,6 +198,8 @@ export function createSmartList({
   let joining: Join | undefined;
   /** One was stopped, so what has come isn't among the cards. */
   let isBehind = false;
+  /** Every card is to take its place, and none has yet: what they need is on its way. */
+  let isToSettle = false;
   /** `togetherMs` is over since the accounts were asked together, or the first of them answered. */
   let isLate = true;
   /** It is running. */
@@ -261,27 +266,33 @@ export function createSmartList({
 
   /** Cards that may not move: those up to the last one on screen, and the first `kept`. */
   const stillNow = (kept: number): number => Math.min(shown.length, Math.max(held, kept));
+  /** Its cards weren't put in: who settled the list is still owed that. */
+  const owe = ({ settles }: Join): void => {
+    isToSettle ||= settles;
+  };
 
   /**
    * The accounts' pages as one list, and the pages it still needs asked for: at once when that is
    * short, else in slices. Until it is whole, the cards of before show.
    */
-  function update(kept = keep): void {
+  function update(): void {
     // At first the accounts are shown together (DESIGN.md §6).
     if (!isLate && parts.some(isBeginning)) {
       show();
       return;
     }
     if (joining !== undefined) {
-      joining.again = Math.min(joining.again ?? kept, kept);
+      joining.again = true;
       return;
     }
     isBehind = false;
+    const settles = isToSettle;
+    isToSettle = false;
     const giving = parts.filter(({ copies, total }) => copies.length > 0 || total !== undefined);
     const wanted = wantedNow();
     // One card more than is shown says whether there are others. Not at the end: it isn't worth a page.
     const isEnd = wanted === pages.maxCards && giving.some(hasLeft);
-    const still = stillNow(kept);
+    const still = stillNow(settles ? 0 : keep);
     const steps = mergeSteps(
       giving.map((part) => ({
         accountId: part.account.id,
@@ -299,8 +310,8 @@ export function createSmartList({
       },
     );
     const wereAsked = new Set(giving.filter(({ isAsking }) => isAsking));
-    const again = undefined;
-    joining = { steps, giving, wereAsked, wanted, held: still, again, stopNext: noop };
+    const how = { held: still, settles, again: false, stopNext: noop };
+    joining = { steps, giving, wereAsked, wanted, ...how };
     goOnJoining(joining);
   }
 
@@ -321,6 +332,7 @@ export function createSmartList({
   function stopJoining(): void {
     if (joining === undefined) return;
     joining.stopNext();
+    owe(joining);
     joining = undefined;
     isBehind = true;
   }
@@ -336,25 +348,26 @@ export function createSmartList({
   function joined(join: Join, merged: MergedCards): void {
     const { giving, wanted, again } = join;
     if (!keepsStill(join, merged, stillNow(0))) {
-      update(again);
+      owe(join);
+      update();
       return;
     }
     const { awaited } = merged;
     for (const part of giving) {
       if (awaited.includes(part.account.id) && !join.wereAsked.has(part)) ask(part);
     }
-    const isComing = awaited.length > 0 || again !== undefined || parts.some(isBeginning);
+    const isComing = awaited.length > 0 || again || parts.some(isBeginning);
     const cards = merged.cards.slice(0, wanted);
     // A shorter list would take cards away, and give them back with the page that is awaited.
     if (awaited.length === 0 || cards.length >= shown.length) {
       shown = sameCards(cards);
       waiting = merged.waiting;
       above = merged.above;
-    }
+    } else owe(join);
     if (isComing) end = 'more';
     else if (merged.cards.length > wanted) end = wanted < pages.maxCards ? 'more' : 'cut';
     else end = giving.some(hasLeft) ? 'cut' : 'whole';
-    if (again !== undefined) update(again);
+    if (again) update();
     else sayAnswered();
     show();
   }
@@ -442,7 +455,8 @@ export function createSmartList({
   }
 
   function endOfAsking(): void {
-    if (!isCounting) countTogether();
+    // Who fails or can't tell says nothing of when the others will have answered.
+    if (!isCounting && parts.some(({ total }) => total !== undefined)) countTogether();
     const isLast = !parts.some(({ isAsking }) => isAsking);
     if (drawEveryMs === undefined || shown.length === 0 || isLast) putIn();
     else stopPutting ??= clock.after(drawEveryMs, putIn);
@@ -640,6 +654,7 @@ export function createSmartList({
     for (const stop of [...stops, stopLine]) stop();
     stops = [];
     endRound();
+    isToSettle = false;
     if (hasStayed) indexes.leave('smart');
     hasStayed = false;
   }
@@ -676,7 +691,8 @@ export function createSmartList({
         }),
         settle: whileOpen(() => {
           held = 0;
-          update(0);
+          isToSettle = true;
+          update();
         }),
         retry: whileOpen(() => {
           for (const part of parts) if (part.error !== undefined) ask(part);
