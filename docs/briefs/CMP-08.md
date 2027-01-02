@@ -137,7 +137,7 @@ ADR-0024 §1.1 to §1.3, §6.1, §9, §9.1; `CMP-06` §3, §5; `server/companion
 | 6 | The device's service: entries, filters, the Top 500 over several accounts, the rail of today when `isSorted` is false. Its design and tests: [`origins/DESIGN.md`](../../packages/core/src/app/salon/origins/DESIGN.md) | L3 | 4 |
 | 7 | 05's rules for this rail with pictures: 05 §4.7.1. Then the screens, the TV first: [`UI-22`](UI-22.md) | L6, L5 | 6 |
 | **8** | **Names alone, Arabic names (§3.1):** K15 to K19. Before 6 and 7, so that the long pass asks by it | L3, L4, BE-2 | 5 |
-| **9** | **Twenty accounts asked together:** an index is open for its titles alone unless a search needs its words (ADR-0011 §6, AM-82; `search-index/DESIGN.md` §12). The last of 22 rails under 1 s on the build container. With it, what #284's review left: "subtitled" in the other languages, `دوبلة`, two lines without a test | L4, L3, BE-2 | 5 |
+| **9** | **Twenty accounts asked together:** an index is open for its titles alone unless a search needs its words (ADR-0011 §6, AM-82; `search-index/DESIGN.md` §12). The last of 22 rails under 1 s on the build container. With it, what #284's review left: "subtitled" in the other languages, `دوبلة`, two lines without a test. **Then a small one** with what its own review left: a word for "subtitled" or "dubbed" in one language of "other" leaves a list the other ones | L4, L3, BE-2 | 5 |
 
 ## 6. Dependencies
 `CMP-06` (merged), the key on the home server (there since 2026-12-25). No new dependency, no change of the firewall or of the server's files: `salon-tmdb-key --remove` and the backup's exceptions work on the whole folder.

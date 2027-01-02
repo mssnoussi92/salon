@@ -176,6 +176,8 @@ describe('a list (K9)', () => {
       'AR | Italian دوبلة': 'other',
       'AR | مسلسلات تركية دوبلة': 'turkish',
       'AR | دوبلة مصرية': '',
+      // "Other" is many languages: dubbed into one of them, it may be of another.
+      'GERMANY | Italian Synchronisiert': 'other',
     };
     expect(read(names)).toEqual(names);
     expect(countriesIn(names).filter((name) => said(name) === '')).toEqual(['DUBLAJLI']);
@@ -189,6 +191,12 @@ describe('a list (K9)', () => {
       'TR | ALTYAZILI FILMLER': '',
       'TR | Türkçe Altyazı': '',
       'TR | Alt Yazılı': '',
+      'TR | Alt Yazı': '',
+      // Capitals without their dots, and a keyboard without the dotless one.
+      'TR | ALTYAZI': '',
+      'TR | Altyazili': '',
+      'TR | ALT YAZI': '',
+      'TR | ALT YAZILI': '',
       'AR | Altyazılı': '',
       'FR | Altyazılı': '',
       'Spain | Subtituladas': '',
@@ -215,6 +223,12 @@ describe('a list (K9)', () => {
       'TR | Korean Altyazılı': 'asian',
       'AR | Turkish Subtitled': 'turkish',
       'GERMANY | Korean Untertitel': 'asian',
+      // "Other" is many languages: with subtitles in one of them, it may be of another.
+      'GERMANY | Italian OmU': 'other',
+      'NL | Italian Ondertiteld': 'other',
+      'Italian Napisy': 'other',
+      // One people is like another here, the subtitles' own too.
+      'Poland | Polish Napisy': 'other',
       // Of one that says no language, nothing says who reads it.
       'TR | Subtitled': 'turkish',
     };
@@ -316,6 +330,15 @@ describe('the lists of a title, and its own name (K9)', () => {
     expect(among([])).toBe('');
   });
 
+  it('a list with subtitles, or dubbed, in one language of “other” leaves it the others', () => {
+    for (const name of ['PL | Napisy', 'GERMANY | Synchronisiert', 'IR | دوبله فارسی']) {
+      expect(among([name])).toBe('');
+      expect(among([name, 'IT | Film'])).toBe('other');
+      expect(among([name, 'FR | Italian'], 'sub')).toBe('other');
+      expect(among([name, 'AR | ACTION'], 'ar')).toBe('');
+    }
+  });
+
   it('one list that says subtitled, dubbed or foreign, or its name, keeps it out of Arabic', () => {
     expect(among(['AR | Egyptian', 'AR | Subtitled'], 'ar', 'sub')).toBe('');
     expect(among(['AR | ACTION'], 'ar', 'dub-ar')).toBe('');
@@ -368,6 +391,11 @@ describe('whether the lists of a title may hold a film made there (K15)', () => 
     expect(held('FR | VOSTFR')).toEqual(['en', 'tr', 'sv']);
     expect(held('أفلام أجنبية')).toEqual(['fr', 'en', 'tr', 'sv']);
     expect(held('AR | مسلسلات تركية مدبلجة')).toEqual(['tr']);
+    // In one language of "other", and so of any other of them.
+    expect(held('PL | Napisy')).toEqual(['en', 'tr', 'sv']);
+    expect(held('GERMANY | Synchronisiert')).toEqual(['fr', 'en', 'tr', 'sv']);
+    expect(held('GERMANY | Italian OmU')).toEqual(['sv']);
+    expect(held('TR | ALTYAZI')).toEqual(['en', 'sv']);
   });
 
   it('nobody can say when the lists say nothing, or TMDB no language', () => {
