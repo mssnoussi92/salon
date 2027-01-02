@@ -54,7 +54,7 @@ Also: this brief, `docs/toolchain-lock.md` (Gradle's versions). **Must not touch
 
 **Versions** (each at least 14 days old on 2026-12-26; the set `AND-00` built, without Compose and Media3): JDK 17, Gradle 9.9.3 by its checksum, Android Gradle Plugin 9.5.3 with Kotlin 2.5.0, build-tools 36.0.0, `minSdk 26`, `compileSdk` and `targetSdk 36`, androidx.webkit 1.18.0, activity 1.13.0, core 1.18.0; tests: Robolectric 4.18.1, JUnit 4.13.2, androidx.test runner 1.7.0 and ext-junit 1.3.0. **No Gradle wrapper:** the workflow fetches that one Gradle and checks its SHA-256.
 
-**The workflow** has its own name and isn't required. It runs when `apps/android`, the contract or the workflow changes, and by hand. One job builds the web, the three apps and the unit tests; then the emulators, side by side: Android TV 11 (WebView 90), an Android 16 phone, Android 9 with a WebView under 83, and Android 8 without one.
+**The workflow** has its own name and isn't required. It runs when `apps/android`, the contract or the workflow changes, and by hand. One job builds the web, the three apps and the unit tests; then the emulators, side by side: Android TV 11 (WebView 90), an Android 16 phone (in two jobs since 2027-01-02, what plays and the rest: the whole took up to its ten minutes), Android 9 with a WebView under 83, and Android 8 without one.
 
 ## 6. Dependencies
 `AND-01` (done). `AND-03` writes the page's side at the same time: until it is there the app opens today's page, which can't reach a provider (`connect-src 'self'`). The tests speak to the bridge from an inert page of their own.
