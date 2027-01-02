@@ -30,6 +30,11 @@ export interface AccountPage {
   readonly given: number;
   /** All that the index has for the filter. */
   readonly total: number;
+  /**
+   * What puts each of `copies` in order instead of its day, the largest first and none larger after a
+   * smaller one: in memory only, and no screen shows it (ADR-0024 §9). Absent: the day.
+   */
+  readonly values?: readonly number[];
 }
 
 /** One account, asked one filter by what its library shows now. */

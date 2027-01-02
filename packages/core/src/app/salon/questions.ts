@@ -11,6 +11,8 @@
 //   but by the adult entry; it alone asks for adult titles. "Language not said" also leaves out the lists
 //   that a signal placed with a language (ADR-0024 §4): the index knows no language of their titles, and
 //   they are in that language's entry.
+// - **By where a film was made** (US-74; ./origins): the filter alone, without any list beside it, and the
+//   same left out as the shelves of its rail have, so that an entry holds what its shelf says.
 import {
   FILM_YEARS,
   GENRES_OF,
@@ -86,6 +88,30 @@ export interface AskedLibrary {
 }
 
 export type EntryRequest = Omit<TitlesRequest, 'offset' | 'limit'>;
+
+/** What the household hides, and the adult lists: the rail by where films were made has none of them. */
+export function leftOutByOrigin(
+  kind: SmartKind,
+  choices: ContentLanguageState,
+  categories: readonly Category[],
+): readonly string[] {
+  const isShown = categoriesShown(choices, kind, categories);
+  return categories.filter((one) => !isShown(one) || isAdult(one)).map(({ id }) => id);
+}
+
+/** An entry of that rail. */
+export const requestByOrigin = (
+  kind: SmartKind,
+  where: SmartWhere,
+  order: 'top' | undefined,
+  { categories, choices }: Pick<AskedLibrary, 'categories' | 'choices'>,
+): EntryRequest => ({
+  kind,
+  where,
+  ...(order === undefined ? {} : { order }),
+  excludeCategoryIds: leftOutByOrigin(kind, choices, categories),
+  includeAdultItems: false,
+});
 
 /** The contract's bound (`TitlesRequest.alsoIn`). */
 const MOST_LISTS = 1_000;

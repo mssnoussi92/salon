@@ -609,6 +609,8 @@ export function createOriginRails(kind: SmartKind, deps: OriginRailsDeps): Origi
   return {
     kind,
     open: (at = null) => visitOf(at),
+    haveSameLists: (a, b) => questions.haveSameLists(a, b),
+    isSorted: (id) => questions.isSorted(id),
     dispose() {
       for (const visit of [...visits]) visit.close();
       listNames.dispose();

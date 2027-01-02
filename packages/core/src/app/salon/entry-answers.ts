@@ -8,6 +8,9 @@
 // - An account whose categories nobody has read isn't asked: nobody could say what it hides.
 // - What comes is looked at again (`stillShown`): by the choices of that moment, and a title marked adult
 //   is in the adult entry alone.
+// - **An entry of the rail by where films were made** (US-74) is a question of its own, asked only while
+//   the companion says `titleOrigins`. Its answers say nothing here of whose lists are the same: two
+//   indexes of the same lists differ while the film database has been through one alone.
 import {
   fail,
   toAppError,
@@ -17,7 +20,12 @@ import {
   type GenreId,
   type SmartKind,
 } from '../../domain/index.ts';
-import type { CompanionClient, ReadableStore } from '../../ports/index.ts';
+import type {
+  CompanionClient,
+  ReadableStore,
+  TitlesPage,
+  TitlesRequest,
+} from '../../ports/index.ts';
 import type { AccountView } from '../accounts/types.ts';
 import { accountItemOf } from '../search/found.ts';
 import { adultIn, isShown } from '../search/shown.ts';
@@ -25,10 +33,12 @@ import type { AccountIndexes, IndexRef } from '../search/types.ts';
 import { isSameIndex, type AccountPage, type AskedAccount } from '../smart/account-titles.ts';
 import { askedAccounts } from '../smart/household.ts';
 import type { AccountItem, AccountsView, CategoryGroup, TitleKind } from '../sources/types.ts';
-import { requestOf, type EntryQuestion, type EntryRequest } from './questions.ts';
+import { createIndexPages, type AsksPage } from './origins/index-pages.ts';
+import type { OriginRails } from './origins/types.ts';
+import { requestByOrigin, requestOf, type EntryQuestion, type EntryRequest } from './questions.ts';
 import type { ReadingDeps } from './reading.ts';
 import type { SameLists } from './same-lists.ts';
-import type { SalonRails } from './types.ts';
+import type { SalonEntry, SalonRails } from './types.ts';
 
 export interface EntryAnswersDeps extends Pick<
   ReadingDeps,
@@ -40,6 +50,8 @@ export interface EntryAnswersDeps extends Pick<
   readonly indexes: Pick<AccountIndexes, 'refOf'>;
   readonly capabilities: CompanionClient['capabilities'];
   readonly index: Pick<CompanionClient['index'], 'titles'>;
+  /** What the rail by where films were made has learnt of the accounts (./origins). */
+  readonly origins?: Readonly<Record<TitleKind, Pick<OriginRails, 'haveSameLists' | 'isSorted'>>>;
 }
 
 export interface AsksWhat extends EntryQuestion {
@@ -47,6 +59,8 @@ export interface AsksWhat extends EntryQuestion {
   readonly lists: CategoryGroup | null;
   /** Each first page also says how many titles each genre has: a year's, for the rows under it. */
   readonly countGenres?: true;
+  /** An entry of the rail by where films were made. */
+  readonly from?: SalonEntry['from'];
 }
 
 /** The genres that an index has titles of, for what was asked. */
@@ -103,7 +117,14 @@ export function createEntryAnswers(
 
   /** What is asked of the account by its library's choices of now, once they are read. */
   function requestFor({ id, libraryKey }: Account, what: AsksWhat): EntryRequest | null {
-    const rail = rails[kindOf(what)];
+    const kind = kindOf(what);
+    const rail = rails[kind];
+    if (what.from !== undefined) {
+      return requestByOrigin(kind, what.where ?? {}, what.from.order, {
+        categories: rail.categories(id),
+        choices: languages.of(libraryKey).state.get(),
+      });
+    }
     const own = (what.lists?.members ?? []).filter((one) => one.accountId === id && one.visible);
     return requestOf(what, {
       categories: rail.categories(id),
@@ -124,8 +145,13 @@ export function createEntryAnswers(
     haveSameLists,
 
     whoIsAsked(what) {
+      const isByOrigin = what.from !== undefined;
       if (!isThere()) return [];
+      if (isByOrigin && deps.capabilities.get()?.features.titleOrigins !== true) return [];
       const kind = kindOf(what);
+      const areSame = (a: AccountId, b: AccountId): boolean =>
+        haveSameLists(kind, a, b) ||
+        (isByOrigin && deps.origins?.[kind].haveSameLists(a, b) === true);
       const all: { first: AccountId; all: AccountId[]; request: string | null }[] = [];
       for (const id of asked.get()) {
         const one = account(id);
@@ -137,9 +163,7 @@ export function createEntryAnswers(
         const wanted = requestFor(one, what);
         if (wanted === null) continue;
         const request = JSON.stringify(wanted);
-        const known = all.find(
-          (other) => other.request === request && haveSameLists(kind, other.first, id),
-        );
+        const known = all.find((other) => other.request === request && areSame(other.first, id));
         if (known === undefined) all.push({ first: id, all: [id], request });
         else known.all.push(id);
       }
@@ -156,6 +180,14 @@ export function createEntryAnswers(
       const isAdultEntry = what.category.about === 'adult';
       /** Whose index gave the first page: the others may have been built at another time. */
       let giving: AccountId | undefined;
+      const inOrder =
+        what.from === undefined ? undefined : createIndexPages(what.from.order === 'top');
+      const isSorted = (id: AccountId): boolean => deps.origins?.[kind].isSorted(id) === true;
+      /** One that the film database has been through answers better for all. */
+      const inTurn =
+        what.from === undefined
+          ? all
+          : [...all].sort((a, b) => Number(isSorted(b)) - Number(isSorted(a)));
 
       function stillShown(copies: readonly AccountItem[]): readonly AccountItem[] {
         const libraryKey = account(first)?.libraryKey;
@@ -167,6 +199,31 @@ export function createEntryAnswers(
         return copies.filter(
           (copy) => (isAdultEntry || copy.item.adult !== true) && isShown(choices, kind, copy),
         );
+      }
+
+      /** One page, or its refusal once it has been silent for `answerMs`. */
+      async function titlesOf(
+        ref: IndexRef,
+        asks: TitlesRequest,
+        signal: AbortSignal,
+      ): Promise<TitlesPage> {
+        const stop = new AbortController();
+        const abort = (): void => {
+          stop.abort();
+        };
+        signal.addEventListener('abort', abort);
+        const stopWaiting = clock.after(answerMs, abort);
+        const silent = new Promise<never>((_, reject) => {
+          stop.signal.addEventListener('abort', () => {
+            reject(fail('COMPANION_UNAVAILABLE', 'search'));
+          });
+        });
+        try {
+          return await Promise.race([deps.index.titles(ref.indexId, asks, stop.signal), silent]);
+        } finally {
+          stopWaiting();
+          signal.removeEventListener('abort', abort);
+        }
       }
 
       /** Null: it answered 404. */
@@ -183,24 +240,34 @@ export function createEntryAnswers(
         if (signal.aborted) throw fail('UNKNOWN', 'search');
         const request = requestFor(one, what);
         if (request === null) return { copies: [], given: 0, total: 0 };
-        const stop = new AbortController();
-        const abort = (): void => {
-          stop.abort();
+        const from = {
+          accountId: first,
+          libraryKey: owner.libraryKey,
+          sourceKey: owner.sourceKey,
+          adultCategoryIds: adultIn(rails[kind].categories(first)),
         };
-        signal.addEventListener('abort', abort);
-        const stopWaiting = clock.after(answerMs, abort);
-        const silent = new Promise<never>((_, reject) => {
-          stop.signal.addEventListener('abort', () => {
-            reject(fail('COMPANION_UNAVAILABLE', 'search'));
-          });
-        });
         try {
+          if (inOrder !== undefined) {
+            const asks: AsksPage = async (offset, limit) => {
+              if (signal.aborted) throw fail('UNKNOWN', 'search');
+              return titlesOf(ref, { ...request, offset, limit }, signal);
+            };
+            const { items, given, total } = await inOrder.next(page.offset, page.limit, asks);
+            const made = items.map(({ item, value }) => ({
+              copy: accountItemOf(from, item),
+              value,
+            }));
+            const shown = new Set(stillShown(made.map(({ copy }) => copy)));
+            const left = made.filter(({ copy }) => shown.has(copy));
+            return {
+              copies: left.map(({ copy }) => copy),
+              values: left.map(({ value }) => value),
+              ...{ given, total },
+            };
+          }
           const counts = page.offset === 0 && what.countGenres === true;
           const asks = { ...request, ...page, ...(counts ? { countGenres: true } : {}) };
-          const { items, total, genres } = await Promise.race([
-            deps.index.titles(ref.indexId, asks, stop.signal),
-            silent,
-          ]);
+          const { items, total, genres } = await titlesOf(ref, asks, signal);
           const hasNeighbour = asked
             .get()
             .some((other) => other !== id && account(other)?.sourceKey === one.sourceKey);
@@ -214,12 +281,6 @@ export function createEntryAnswers(
             const said = Object.entries(genres ?? {}).filter(([, count]) => count > 0);
             counted?.(genres === undefined ? null : new Set(said.map(([id]) => id as GenreId)));
           }
-          const from = {
-            accountId: first,
-            libraryKey: owner.libraryKey,
-            sourceKey: owner.sourceKey,
-            adultCategoryIds: adultIn(rails[kind].categories(first)),
-          };
           const copies = items.map((item) => accountItemOf(from, item));
           return { copies: stillShown(copies), given: items.length, total };
         } catch (caught) {
@@ -227,9 +288,6 @@ export function createEntryAnswers(
           lacking.set(id, ref);
           log.info('Salon’s titles: an index answers no filter');
           return null;
-        } finally {
-          stopWaiting();
-          signal.removeEventListener('abort', abort);
         }
       }
 
@@ -237,7 +295,7 @@ export function createEntryAnswers(
         stillShown,
         async page(offset, limit, signal) {
           let error: AppError | undefined;
-          for (const id of offset === 0 || giving === undefined ? all : [giving]) {
+          for (const id of offset === 0 || giving === undefined ? inTurn : [giving]) {
             const ref = indexOf(id);
             if (ref === null) continue;
             try {

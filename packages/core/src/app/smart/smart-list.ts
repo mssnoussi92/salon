@@ -28,7 +28,7 @@ import {
   type AccountTitles,
   type AskedAccount,
 } from './account-titles.ts';
-import { mergeSteps, type MergedCards, type MergeOptions } from './merge.ts';
+import { addedAt, mergeSteps, type MergedCards, type MergeOptions } from './merge.ts';
 import type { AccountCount, SmartCards, SmartPages, SmartTitlesDeps, SmartVisit } from './types.ts';
 
 export interface SmartListDeps {
@@ -64,6 +64,8 @@ export interface SmartList {
   askAgain(): void;
   /** The accounts that haven't given all that the list needs: they failed, or have no index. */
   lacking(): readonly AccountId[];
+  /** Those of them that are on their way no more. */
+  failed(): readonly AccountId[];
   /** The films that wait (`MergedCards.above`). */
   above(): readonly TitleCard[];
   /** Lets everything go. */
@@ -178,6 +180,9 @@ export function createSmartList({
   let isLate = true;
   /** When a first page was asked; undefined once the log has said how long they took. */
   let askedAt: number | undefined;
+  /** What puts a copy in order, when it isn't its day (`AccountPage.values`). */
+  const values = new WeakMap<AccountItem, number>();
+  const orderBy = (copy: AccountItem): number => values.get(copy) ?? addedAt(copy.item);
   /** The accounts that didn't answer, logged once until they do. */
   const leftOut = new Set<AccountId>();
 
@@ -267,6 +272,7 @@ export function createSmartList({
         maxCards: pages.maxCards,
         held: shown.slice(0, still),
         serverOf,
+        orderBy,
       },
     );
     const wereAsked = new Set(giving.filter(({ isAsking }) => isAsking));
@@ -332,7 +338,7 @@ export function createSmartList({
 
   // --- Asking -----------------------------------------------------------------------------------
 
-  function took(part: Part, { copies, given, total }: AccountPage): void {
+  function took(part: Part, { copies, given, total, values: inOrderBy }: AccountPage): void {
     const isFirst = part.at === 0;
     if (isFirst) part.before = new Map(part.copies.map((one) => [one.copy.itemKey, one]));
     const keyed = copies.map((copy): KeyedCopy => {
@@ -340,6 +346,10 @@ export function createSmartList({
       const isSame = was !== undefined && JSON.stringify(was.copy) === JSON.stringify(copy);
       return isSame ? was : (keyCopies([copy])[0] as KeyedCopy);
     });
+    for (const [at, { copy }] of keyed.entries()) {
+      const value = inOrderBy?.[at];
+      if (value !== undefined) values.set(copy, value);
+    }
     part.copies = isFirst ? keyed : [...part.copies, ...keyed];
     part.at += given;
     // An empty page is the last one, whatever the total says.
@@ -574,6 +584,11 @@ export function createSmartList({
     hasStayed = false;
   }
 
+  const isLacking = ({ error, ref, total }: Part): boolean =>
+    error !== undefined || ref === null || total === undefined;
+  const idsOf = (some: readonly Part[]): readonly AccountId[] =>
+    some.map(({ account }) => account.id);
+
   return {
     open() {
       const visit = {};
@@ -612,12 +627,8 @@ export function createSmartList({
     },
 
     askAgain,
-    lacking: () =>
-      parts
-        .filter(
-          ({ error, ref, total }) => error !== undefined || ref === null || total === undefined,
-        )
-        .map(({ account }) => account.id),
+    lacking: () => idsOf(parts.filter(isLacking)),
+    failed: () => idsOf(parts.filter((part) => isLacking(part) && !part.isAsking)),
     above: () => above,
 
     drop() {

@@ -10,7 +10,10 @@ import type { AccountItem } from '../sources/types.ts';
 /** What an account has given so far. */
 export interface AccountPages {
   readonly accountId: AccountId;
-  /** Newest added first, one without a date last, as its index gives them. */
+  /**
+   * Newest added first, one without a date last, as its index gives them; with `orderBy`, the largest
+   * first.
+   */
   readonly copies: readonly KeyedCopy[];
   /**
    * Its index has others after these; true too while it hasn't answered at all. False once a page of
@@ -37,6 +40,11 @@ export interface MergeOptions {
    * is then on one card (`CardJoin.add`). Absent: a library is one server's.
    */
   readonly serverOf?: ((copy: KeyedCopy['copy']) => string | undefined) | undefined;
+  /**
+   * What puts the titles in order, the largest first: read "newer" below as "larger". Absent: when each
+   * was added.
+   */
+  readonly orderBy?: ((copy: KeyedCopy['copy']) => number) | undefined;
 }
 
 export interface MergedCards {
@@ -67,14 +75,19 @@ type Steps<T> = Generator<undefined, T, undefined>;
 const ORDER_AT_ONCE = 500;
 const JOIN_AT_ONCE = 50;
 
-const addedAt = ({ addedAt: at = 0 }: ItemSummary): number => at;
+/** When it was added; one without a date stands last. */
+export const addedAt = ({ addedAt: at = 0 }: ItemSummary): number => at;
+const byDay = ({ item }: AccountItem): number => addedAt(item);
 
 /**
  * The next titles of all the accounts, the newest first, one added at the same time from the account
  * that comes first. It stops where an account has more that isn't here yet: what comes next could be
  * its own.
  */
-function* inOrder(accounts: readonly AccountPages[]): Steps<{
+function* inOrder(
+  accounts: readonly AccountPages[],
+  orderBy: (copy: AccountItem) => number,
+): Steps<{
   readonly copies: readonly KeyedCopy[];
   readonly awaited: readonly AccountId[];
 }> {
@@ -84,7 +97,7 @@ function* inOrder(accounts: readonly AccountPages[]): Steps<{
   // One step for each title of each account: nothing is made in it but the place in the list.
   const heads = accounts.flatMap((account) => {
     const [next] = account.copies;
-    return next === undefined ? [] : [{ account, at: 0, next, added: addedAt(next.copy.item) }];
+    return next === undefined ? [] : [{ account, at: 0, next, added: orderBy(next.copy) }];
   });
   for (;;) {
     let newest = heads[0];
@@ -97,7 +110,7 @@ function* inOrder(accounts: readonly AccountPages[]): Steps<{
     const next = account.copies[at];
     if (next !== undefined) {
       newest.next = next;
-      newest.added = addedAt(next.copy.item);
+      newest.added = orderBy(next.copy);
     } else if (account.hasMore) return { copies, awaited: [account.accountId] };
     else heads.splice(heads.indexOf(newest), 1);
   }
@@ -156,23 +169,24 @@ function* copiesOf(
  */
 export function* mergeSteps(
   accounts: readonly AccountPages[],
-  { together, wanted, maxCards, held = [], serverOf }: MergeOptions,
+  { together, wanted, maxCards, held = [], serverOf, orderBy = byDay }: MergeOptions,
 ): Steps<MergedCards> {
-  const last = held[held.length - 1]?.sources[0].item;
-  const isAbove = (item: ItemSummary): boolean =>
-    last !== undefined && addedAt(item) > addedAt(last);
+  const last = held[held.length - 1]?.sources[0];
+  const isAbove = (copy: AccountItem): boolean =>
+    last !== undefined && orderBy(copy) > orderBy(last);
   const isLate = ({ copies, hasMore }: AccountPages): boolean => {
     const end = copies[copies.length - 1];
-    return hasMore && last !== undefined && (end === undefined || isAbove(end.copy.item));
+    return hasMore && last !== undefined && (end === undefined || isAbove(end.copy));
   };
   const { copies, awaited } = yield* inOrder(
     accounts.map((account) => (isLate(account) ? { ...account, hasMore: false } : account)),
+    orderBy,
   );
 
   const join = createCardJoin();
   const all = [...(yield* copiesOf(held, accounts))];
   const newer: KeyedCopy[] = [];
-  for (const one of copies) (isAbove(one.copy.item) ? newer : all).push(one);
+  for (const one of copies) (isAbove(one.copy) ? newer : all).push(one);
   for (const one of newer) all.push(one);
   // Without a key a copy joins nothing: a title that two pages have is still there once.
   const keyed = together ? all : all.map(({ copy }) => ({ copy, match: null }));
@@ -184,8 +198,8 @@ export function* mergeSteps(
   }
   const cards = join.cards();
   const others = cards.slice(held.length);
-  const after = others.filter(({ sources: [first] }) => !isAbove(first.item));
-  const above = others.filter(({ sources: [first] }) => isAbove(first.item));
+  const after = others.filter(({ sources: [first] }) => !isAbove(first));
+  const above = others.filter(({ sources: [first] }) => isAbove(first));
 
   const late = accounts.filter((one) => isLate(one) && one.copies.length < maxCards);
   const isEnough = held.length + after.length >= wanted;

@@ -10,8 +10,10 @@ import {
 import { writable, type ServerCapabilities } from '../../../ports/index.ts';
 import { TITLES } from '../../smart/smart-titles.test-support.ts';
 import type { TestGrouped } from '../../sources/grouped-live.test-support.ts';
+import { createSalonEntryTitles } from '../entry-titles.ts';
 import { setupIndexed, type IndexedOptions } from '../indexes.test-support.ts';
 import { passing, type Panel, type Title } from '../titles.test-support.ts';
+import { cardsOf } from './cards-of.ts';
 import { createOriginRails, type OriginLimits } from './origin-rails.ts';
 import type { OriginEntry, OriginRail, OriginRails, OriginRailVisit } from './types.ts';
 
@@ -98,6 +100,29 @@ export async function setupOrigins(
     return rails;
   };
   const rails = { movie: start('movie'), series: start('series') };
+  const cards = createSalonEntryTitles({
+    ...t.deps,
+    rails: s.rails,
+    playback: s.playback,
+    maxCopies: 10_000,
+    replacedSince: () => false,
+    indexes: s.indexes,
+    capabilities: s.said,
+    index: s.index,
+    origins: rails,
+    ...(options.limits === undefined ? {} : { limits: options.limits }),
+    ...(options.pages === undefined ? {} : { pages: options.pages }),
+  });
+  /** An entry of the rail, as the section opens it: its cards, and the number beside them. */
+  async function openEntry(id: string, ms = 1_000) {
+    const rail = await open(id);
+    const entry = railIn(rail).open;
+    if (entry.id !== id) throw new Error(`${entry.id} is open`);
+    s.questions.length = 0;
+    const visit = cards.open(entry.opens);
+    await passing(t, ms);
+    return { rail, entry, visit, number: () => cardsOf(visit.state.get(), railIn(rail)) };
+  }
   /** Opens the section and lets everybody answer. */
   async function open(at?: string, ms = 1_000): Promise<OriginRailVisit> {
     const visit = rails.movie.open(at);
@@ -106,7 +131,18 @@ export async function setupOrigins(
   }
   /** Who was asked for shelves since the last time, in order. */
   const askedShelves = (): number[] => s.shelfQuestions.splice(0).map(({ n }) => n);
-  return { ...s, origins: rails, start, open, hadYears, home, names, askedShelves };
+  return {
+    ...s,
+    origins: rails,
+    cards,
+    start,
+    open,
+    openEntry,
+    hadYears,
+    home,
+    names,
+    askedShelves,
+  };
 }
 
 export function railIn(visit: OriginRailVisit): OriginRail {
