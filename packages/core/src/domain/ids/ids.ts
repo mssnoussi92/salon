@@ -21,6 +21,12 @@ export type LibraryKey = Brand<'LibraryKey'>;
 export type ItemKey = Brand<'ItemKey'>;
 /** Server-side HMAC of the search index identity, 32 hex characters (v0.2, ADR-0011 §1). */
 export type IndexId = Brand<'IndexId'>;
+/**
+ * An actor, as the home server names them (ADR-0024 §9.2): the film database's number enciphered with the
+ * home server's own key, 32 hex characters. The same person always has the same one, it opens their page
+ * after a restart, and it means nothing anywhere else. The number itself never reaches a device.
+ */
+export type PersonId = Brand<'PersonId'>;
 /** 16 random bytes in lowercase hex, created on first run (Later sync, perf log). */
 export type DeviceId = Brand<'DeviceId'>;
 
@@ -85,6 +91,11 @@ export function parseDeviceId(raw: string): DeviceId | null {
 /** Index IDs come from the companion (v0.2); the device only stores and sends them back. */
 export function parseIndexId(raw: string): IndexId | null {
   return HEX_32.test(raw) ? (raw as IndexId) : null; // validated just above
+}
+
+/** They come from the companion too; only it can tell whether one is somebody's. */
+export function parsePersonId(raw: string): PersonId | null {
+  return HEX_32.test(raw) ? (raw as PersonId) : null; // validated just above
 }
 
 /**

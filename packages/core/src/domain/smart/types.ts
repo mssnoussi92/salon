@@ -6,6 +6,7 @@
 // backup, and it says "the last 3 years". `SmartWhere` is what one index is asked: absolute, so the
 // companion needs no calendar and keeps nothing.
 import type { CatalogueKind, LangTag } from '../catalogue.ts';
+import type { PersonId } from '../ids/index.ts';
 import type { TrackLang } from '../language-prefs.ts';
 import type { SalonCategoryId, SalonView } from '../salon/category.ts';
 import type { ArabRegion, TitleOrigin } from '../salon/origins.ts';
@@ -129,4 +130,9 @@ export interface SmartWhere {
   readonly regions?: readonly ArabRegion[];
   /** Nobody knows its year, so never beside `yearFrom` or `yearTo`. */
   readonly undated?: true;
+  /**
+   * With this actor (US-75; ADR-0024 §9.2), and asked only while `features.people` is true. By the film
+   * database's number of the title, so one that it doesn't know isn't in the answer.
+   */
+  readonly person?: PersonId;
 }

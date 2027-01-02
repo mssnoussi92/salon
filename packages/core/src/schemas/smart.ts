@@ -12,11 +12,13 @@ import {
   ARAB_REGIONS,
   GENRE_IDS,
   LANG_TAGS,
+  parsePersonId,
   PRESET_IDS,
   SALON_VIEWS,
   salonCategoryOf,
   TITLE_ORIGINS,
   TRACK_LANGS,
+  type PersonId,
   type SmartCategories,
   type SmartCategory,
   type SmartLanguage,
@@ -87,6 +89,11 @@ export const RailWhereSchema = v.strictObject({
   genres: v.exactOptional(oneOrMore(GENRE_IDS)),
 });
 
+/** An ID of ours by its shape; whose it is, the home server says. */
+export const PersonIdSchema = v.custom<PersonId>(
+  (raw) => typeof raw === 'string' && parsePersonId(raw) !== null,
+);
+
 /** What one index is asked: the `where` of `TitlesRequestSchema` (./companion.ts). */
 export const SmartWhereSchema = v.pipe(
   v.strictObject({
@@ -96,6 +103,7 @@ export const SmartWhereSchema = v.pipe(
     origins: v.exactOptional(oneOrMore(TITLE_ORIGINS)),
     regions: v.exactOptional(oneOrMore(ARAB_REGIONS)),
     undated: v.exactOptional(v.literal(true)),
+    person: v.exactOptional(PersonIdSchema),
   }),
   v.check(
     ({ undated, yearFrom, yearTo }) =>

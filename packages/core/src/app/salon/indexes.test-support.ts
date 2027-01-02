@@ -1,7 +1,8 @@
 // The accounts' indexes for the specs of Salon's films and series (US-72 PR 6), imported by tests only:
 // the panels of ./titles.test-support.ts as the companion would index them, with its rule for what a
 // request gives (server/companion, pick-titles.ts), and answers after a time that the test gives. With
-// what the rail of films and series asks too (US-74): its shelves, and the titles of one.
+// what the rail of films and series asks too (US-74): its shelves, and the titles of one. And with the
+// actors (US-75): who plays in a title, somebody's name and photo, and the titles with them.
 // Invented names and placeholders only.
 import {
   fail,
@@ -16,6 +17,7 @@ import {
   type GenreId,
   type IndexId,
   type LangTag,
+  type PersonId,
   type SalonCategoryId,
   type SmartKind,
   type SmartLanguage,
@@ -25,6 +27,9 @@ import {
 } from '../../domain/index.ts';
 import {
   writable,
+  type Cast,
+  type CompanionClient,
+  type Person,
   type ServerCapabilities,
   type Shelf,
   type Shelves,
@@ -60,7 +65,17 @@ export interface IndexedOptions extends NonNullable<Parameters<typeof setupTitle
   /** The rails ask the indexes for the entries that no list says. */
   readonly railAsks?: boolean;
   readonly pages?: SalonEntryTitlesDeps['pages'];
+  /** Whom the film database knows, by the number that a title's `cast` has. */
+  readonly people?: Readonly<Record<number, Person>>;
 }
+
+/**
+ * The ID of the person `n`: of the shape of a real one, which says nothing either. Digits alone are an ID
+ * that the home server gave; one with a letter isn't.
+ */
+export const personOf = (n: number): PersonId => String(n).padStart(32, '0') as PersonId;
+/** A photo: the letters of a picture that nobody draws. */
+const PHOTO = { type: 'image/jpeg', data: 'cGhvdG8=' } as const;
 
 /** A name is read once, as when a real index is built. */
 const titlesRead = new Map<string, ReturnType<typeof itemTitleOf>>();
@@ -81,6 +96,8 @@ interface IndexRow {
   readonly origins: readonly TitleOrigin[];
   readonly regions: readonly ArabRegion[];
   readonly score: number;
+  /** Undefined: the film database hasn't been through this index. */
+  readonly cast: readonly (readonly [who: number, role?: string])[] | undefined;
   readonly item: TitlesPage['items'][number];
 }
 
@@ -94,6 +111,10 @@ const isShown = (
 
 const isAmong = <T>(wanted: readonly T[] | undefined, said: readonly T[]): boolean =>
   wanted === undefined || said.some((one) => wanted.includes(one));
+
+/** What puts a title in an order: its score, or its year, and 0 without one. */
+const placeIn = (order: NonNullable<TitlesRequest['order']>, row: IndexRow): number =>
+  order === 'top' ? row.score : (row.year ?? 0);
 
 const languagesOf = ({ item }: IndexRow): readonly SmartLanguage[] =>
   item.langTags.filter((tag) => tag !== 'other');
@@ -111,7 +132,9 @@ function meets(row: IndexRow, where: SmartWhere): boolean {
     isAmong(where.languages, languagesOf(row)) &&
     isAmong(where.genres, row.genres) &&
     isAmong(where.origins, row.origins) &&
-    isAmong(where.regions, row.regions)
+    isAmong(where.regions, row.regions) &&
+    (where.person === undefined ||
+      row.cast?.some(([who]) => personOf(who) === where.person) === true)
   );
 }
 
@@ -120,7 +143,7 @@ export async function setupIndexed(
   options: IndexedOptions = {},
 ) {
   const { indexed, capabilities = SALON, limits, pages, railAsks = false, ...others } = options;
-  const { sorted: isThrough = [], ...rest } = others;
+  const { sorted: isThrough = [], people: known = {}, ...rest } = others;
   /** The film database can go through another one meanwhile. */
   const sorted = [...isThrough];
   const have = new Set(indexed ?? Object.keys(panels).map(Number));
@@ -168,12 +191,15 @@ export async function setupIndexed(
     status: (n: number) => number | undefined;
     /** Pages of titles that the home server takes in a minute, as it counts them; the next ones get 429. */
     perMinute: number;
+    /** The film database says nothing: 503, in whatever asks about somebody. */
+    isDatabaseSilent: boolean;
     /** What it says with a 429. Default: what is left of its minute. */
     retryAfterMs: (left: number) => number | undefined;
   } = {
     ms: () => 20,
     status: () => undefined,
     perMinute: Infinity,
+    isDatabaseSilent: false,
     retryAfterMs: (left) => left,
   };
   /** The minute begins with its first question, as the home server's does. */
@@ -213,6 +239,7 @@ export async function setupIndexed(
           origins: groups.length > 0 ? groups : ['unsaid'],
           regions: places.filter((region) => region !== 'elsewhere'),
           score: isSorted ? (title.score ?? 0) : 0,
+          cast: isSorted ? (title.cast ?? []) : undefined,
           item: {
             ...{ kind, id: title.id, name: title.name },
             ...titleOf(title.name),
@@ -237,7 +264,9 @@ export async function setupIndexed(
         return meets(row, where);
       })
       .sort((a, b) =>
-        order === 'top' ? b.score - a.score : (b.item.addedAt ?? 0) - (a.item.addedAt ?? 0),
+        order === undefined
+          ? (b.item.addedAt ?? 0) - (a.item.addedAt ?? 0)
+          : placeIn(order, b) - placeIn(order, a),
       );
     const { offset, limit } = request;
     const page = found.slice(offset, offset + limit);
@@ -250,7 +279,9 @@ export async function setupIndexed(
       total: found.length,
       ...writingOf(n),
       ...(request.countGenres === true ? { genres: counts } : {}),
-      ...(order === 'top' ? { scores: page.map(({ score }) => score) } : {}),
+      ...(order === undefined ? {} : { scores: page.map((row) => placeIn(order, row)) }),
+      // Nobody can tell, which is no "none".
+      ...(where?.person !== undefined && !sorted.includes(n) ? { isSorted: false } : {}),
     };
   }
 
@@ -323,6 +354,12 @@ export async function setupIndexed(
     questions.push({ n: Number(indexId.slice('index-'.length)), request });
     const isRefused = isTooMany();
     return answered(indexId, signal, (n) => {
+      const person = request.where?.person;
+      if (person !== undefined) {
+        // A 404 would be "no such index".
+        if (!isOurs(person)) throw refusal(400);
+        if (answer.isDatabaseSilent) throw refusal(503);
+      }
       if (!isRefused) return titlesOf(n, request);
       refused.push(n);
       const left = Math.ceil((minute.until - t.clock.monotonic()) / 1_000) * 1_000;
@@ -343,6 +380,45 @@ export async function setupIndexed(
     return answered(indexId, signal, (n) => shelvesOf(n, request));
   }
 
+  const refusal = (httpStatus: number) => fail('COMPANION_UNAVAILABLE', 'search', { httpStatus });
+
+  const isOurs = (person: PersonId): boolean => /^\d+$/.test(person);
+
+  function whoIs(person: PersonId): Person {
+    if (isOurs(person) && answer.isDatabaseSilent) throw refusal(503);
+    const found = Object.entries(known).find(([who]) => personOf(Number(who)) === person);
+    if (found === undefined) throw refusal(404);
+    return found[1];
+  }
+
+  function castOf(n: number, kind: SmartKind, itemId: string): Cast {
+    if (!have.has(n)) throw refusal(404);
+    if (!sorted.includes(n)) return { people: [], isSorted: false };
+    const row = rowsOf(n, kind).find(({ item }) => item.id === itemId);
+    const cast = row?.cast ?? [];
+    if (cast.length > 0 && answer.isDatabaseSilent) throw refusal(503);
+    return {
+      people: cast.slice(0, 20).map(([who, role]) => {
+        const person = personOf(who);
+        return { person, ...whoIs(person), ...(role === undefined ? {} : { role }) };
+      }),
+    };
+  }
+
+  /** After the time of account 0, which no account has: this is about nobody's index. */
+  const after = <T>(signal: AbortSignal | undefined, of: () => T): Promise<T> =>
+    answered(indexOf(0), signal, of);
+  const people: CompanionClient['people'] = {
+    cast: (indexId, { kind, itemId }, signal) =>
+      answered(indexId, signal, (n) => castOf(n, kind, itemId)),
+    person: (person, signal) => after(signal, () => whoIs(person)),
+    photo: (person, _size, signal) =>
+      after(signal, () => {
+        if (whoIs(person).hasPhoto) return PHOTO;
+        throw refusal(404);
+      }),
+  };
+
   const cards = createSalonEntryTitles({
     ...t.deps,
     rails: s.rails,
@@ -361,6 +437,7 @@ export async function setupIndexed(
     cards,
     /** As the companion's client has them. */
     index: { titles, shelves },
+    people,
     indexes: indexesOf(t),
     indexId: indexOf,
     have,

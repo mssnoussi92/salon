@@ -10,6 +10,7 @@ import type {
   ItemKey,
   ItemSummary,
   LangTag,
+  PersonId,
   SmartKind,
   SmartLanguage,
   SmartWhere,
@@ -27,6 +28,9 @@ import {
   type BackDeliveries,
   type BackDelivery,
   type CapabilityProfile,
+  type Cast,
+  type CastMember,
+  type CastRequest,
   type CategoryItemsPage,
   type Clock,
   type CompanionClient,
@@ -65,6 +69,9 @@ import {
   type SearchResults,
   type SecretStore,
   type ServerCapabilities,
+  type Person,
+  type PersonPhoto,
+  type PhotoSize,
   type Shelf,
   type Shelves,
   type ShelvesRequest,
@@ -440,7 +447,7 @@ describe('the titles that meet a filter (ADR-0011 §2; US-64)', () => {
       readonly alsoMarkedAdult?: true;
       readonly unsaid?: true;
       readonly countGenres?: boolean;
-      readonly order?: 'top';
+      readonly order?: 'top' | 'year';
       readonly excludeCategoryIds: readonly string[];
       readonly includeAdultItems: SearchRequest['includeAdultItems'];
       readonly offset: number;
@@ -450,7 +457,9 @@ describe('the titles that meet a filter (ADR-0011 §2; US-64)', () => {
 
   it('adds parts for Salon’s own categories, and a smart category asks as it did (US-72)', () => {
     expectTypeOf<TitlesRequestBefore>().toExtend<TitlesRequest>();
-    expectTypeOf<Omit<TitlesPage, 'genres' | 'scores' | 'filledAt'>>().toExtend<TitlesPage>();
+    expectTypeOf<
+      Omit<TitlesPage, 'genres' | 'scores' | 'filledAt' | 'isSorted'>
+    >().toExtend<TitlesPage>();
     expectTypeOf<TitlesPage['genres']>().toEqualTypeOf<
       Readonly<Partial<Record<GenreId, number>>> | undefined
     >();
@@ -473,6 +482,7 @@ describe('the titles that meet a filter (ADR-0011 §2; US-64)', () => {
           | 'titles'
           | 'salonTitles'
           | 'titleOrigins'
+          | 'people'
           | 'relay'
           | 'sync'
           | 'catalogueCache'
@@ -529,6 +539,40 @@ describe('the rail of films and of series by origin (ADR-0024 §6.1; US-74)', ()
     expectTypeOf<keyof Shelves['languages']>().toEqualTypeOf<
       NonNullable<SmartWhere['languages']>[number]
     >();
+  });
+});
+
+describe('the actors (ADR-0024 §9.2; US-75)', () => {
+  type People = CompanionClient['people'];
+
+  it('asks about one title of one index, or about one person, and never with a name', () => {
+    expectTypeOf<People['cast']>().toEqualTypeOf<
+      (indexId: IndexId, request: CastRequest, signal?: AbortSignal) => Promise<Cast>
+    >();
+    expectTypeOf<CastRequest>().toEqualTypeOf<{
+      readonly kind: SmartKind;
+      readonly itemId: string;
+    }>();
+    expectTypeOf<People['person']>().toEqualTypeOf<
+      (person: PersonId, signal?: AbortSignal) => Promise<Person>
+    >();
+    expectTypeOf<People['photo']>().toEqualTypeOf<
+      (person: PersonId, size: PhotoSize, signal?: AbortSignal) => Promise<PersonPhoto>
+    >();
+  });
+
+  it('gives an ID of ours, and no number of the film database, no address and no photo’s path', () => {
+    expectTypeOf<keyof CastMember>().toEqualTypeOf<'person' | 'name' | 'role' | 'hasPhoto'>();
+    expectTypeOf<keyof Person>().toEqualTypeOf<'name' | 'hasPhoto'>();
+    expectTypeOf<CastMember['person']>().toEqualTypeOf<PersonId>();
+    expectTypeOf<NonNullable<SmartWhere['person']>>().toEqualTypeOf<PersonId>();
+    expectTypeOf<string>().not.toExtend<PersonId>();
+    expectTypeOf<number>().not.toExtend<PersonId>();
+  });
+
+  it('says "nobody can tell yet" in one way, which an app of before never reads', () => {
+    expectTypeOf<Cast['isSorted']>().toEqualTypeOf<false | undefined>();
+    expectTypeOf<TitlesPage['isSorted']>().toEqualTypeOf<false | undefined>();
   });
 });
 
