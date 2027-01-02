@@ -426,7 +426,8 @@ export interface CompanionClient {
    * Each rejects with `COMPANION_UNAVAILABLE`, and its `httpStatus` says what it is about:
    * - 503: **the film database** is silent or wants a pause (`retryAfterMs`, when it says how long). It is
    *   never an empty answer. In `index.titles` with a `person` it is the same, so about the person and not
-   *   about that account: whoever asks several accounts stops at the first one.
+   *   about that account: whoever asks several accounts stops at the first one. The film database is asked
+   *   before the index is, so an account without an index has this answer too, and not its 404.
    * - 404: no such index (`cast`); nobody of that ID, or no photo (`person`, `photo`).
    *   **In `index.titles` a 404 stays "no such index".** There an ID that the home server never gave is a
    *   400. One that it gave, and whom the film database has no more, gets an empty page: no title has
