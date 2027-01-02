@@ -6,6 +6,7 @@ import android.graphics.Color
 import android.os.Handler
 import android.os.HandlerThread
 import android.os.ParcelFileDescriptor
+import android.os.Process
 import android.os.SystemClock
 import android.system.ErrnoException
 import android.system.Os
@@ -196,7 +197,11 @@ class PlayerTest : InTheApp() {
         }
     }
 
-    /** One full picture in a minute, as after a resume: 1,400 to decode before the first that shows. No silence. */
+    /**
+     * One full picture in a minute, as after a resume: 1,400 to decode before the first that shows. No silence.
+     * It doesn't prove the long case: the emulators need 2 to 3 s for them, and a silence is 5. `SilenceTest`
+     * has that one with made-up counts; that Media3's own count rises meanwhile is read in its source.
+     */
     @Test
     fun aFilmFarFromItsLastFullPictureIsNotSilent() {
         load(1, "movie/vod-far.mp4", more = ", startAtSec: 56")
@@ -559,7 +564,11 @@ class PlayerTest : InTheApp() {
             log.contains("the end of the player's noise")
         }
         assertTrue(log.contains("< player.load 10 seq 1"))
-        val secrets = listOf("SALONUSER", "SALONPASS", "SALONTOKEN", panel.address, "vod.mp4", "master.m3u8", "AndroidXMedia3")
+        val secrets = listOf("SALONUSER", "SALONPASS", "SALONTOKEN", panel.address, "vod.mp4", "master.m3u8")
         assertEquals(emptyList<String>(), log.lines().filter { line -> secrets.any(line::contains) })
+        // Salon's own lines for this one: other apps of the phone have the same player, and say so.
+        val own = shell("logcat -d -b all --pid=${Process.myPid()}")
+        assertTrue(own.contains("the end of the player's noise"))
+        assertEquals(emptyList<String>(), own.lines().filter { it.contains("AndroidXMedia3") })
     }
 }

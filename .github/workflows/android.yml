@@ -318,8 +318,33 @@ jobs:
               "tests, the last one was $(last class).$(last test)"
             exit 1
           fi
+          if grep -q 'keyDispatchingTimedOut' tests.txt; then
+            echo "::error::Android ended the run: Salon's window didn't answer for 5 s. What its main thread did is in" \
+              "the lines 'mainThreadSilent', what the phone did is below"
+            timeout 60 adb -s emulator-5554 shell dumpsys cpuinfo | head -n 25 || true
+          fi
           grep -qE '^OK \([1-9][0-9]* tests?\)' tests.txt
           EOF
+          cat > calm.sh <<'EOF'
+          # A fresh phone starts a whole lot of its own for a minute or two, and an app that can't answer for 5 s
+          # meanwhile ends the run. So: less than half of its processors' time used, in three looks in a row.
+          look() { adb -s emulator-5554 shell head -n 1 /proc/stat | tr -d '\r' | awk '{ for (i = 2; i <= 9; i++) all += $i; print all, $5 + $6 }'; }
+          calm=0
+          read -r all idle <<< "$(look)"
+          for _ in $(seq 1 30); do
+            sleep 5
+            read -r all_now idle_now <<< "$(look)"
+            if [ -z "${all}" ] || [ -z "${all_now}" ]; then echo 'the phone does not tell how busy it is'; exit 0; fi
+            busy=$((100 - 100 * (idle_now - idle) / (all_now - all + 1)))
+            all="${all_now}"
+            idle="${idle_now}"
+            printf '%s %% ' "${busy}"
+            if [ "${busy}" -lt 50 ]; then calm=$((calm + 1)); else calm=0; fi
+            if [ "${calm}" = 3 ]; then echo '- the phone is calm'; exit 0; fi
+          done
+          echo '::warning::The phone never came to rest: the tests start all the same'
+          EOF
+          bash calm.sh
           # shellcheck disable=SC2086 # two or three words
           bash instrument.sh 600 ${TESTS}
 
