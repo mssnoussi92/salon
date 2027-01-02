@@ -7,6 +7,8 @@ export interface Kept<T> {
   get(name: string): T | undefined;
   /** `bytes`: what it takes, more or less. One that is over the whole size alone isn't kept. */
   put(name: string, value: T, bytes: number, ms: number): void;
+  /** All that is there and not too old. Looking through them is no use of them. */
+  values(): Iterable<T>;
   clear(): void;
   count(): number;
   bytes(): number;
@@ -50,6 +52,9 @@ export function createKept<T>(budgetBytes: number, clock: Pick<Clock, 'monotonic
       }
       entries.set(name, { value, bytes, until: clock.monotonic() + ms });
       held += bytes;
+    },
+    *values() {
+      for (const { value, until } of entries.values()) if (clock.monotonic() < until) yield value;
     },
     clear() {
       entries.clear();
