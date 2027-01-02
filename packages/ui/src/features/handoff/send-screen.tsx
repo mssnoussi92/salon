@@ -9,7 +9,7 @@
 //   (480 px; wider on TV).
 // - A new account (`mode: new`, and the QR page with nothing saved): the account form's paste box
 //   (not on TV) and three fields, "Save it on this phone too", **Check and send**.
-// - After the send: "Sent. Look at the TV." and **Done**. A send that didn't go says what is sure
+// - After the send: "Sent. Look at the other device." and **Done**. A send that didn't go says what is sure
 //   (05 §4.3.2): the code's own message under the boxes, Try again after a refusal, the words for no
 //   answer, the error table's words for a new account's check.
 // - Keys (05 §4.3.2 "Focus and order"): ‹ Back · code · All · each account · Send a new account
@@ -586,7 +586,7 @@ function SendForm({ model }: { readonly model: SendModel }) {
   );
 }
 
-/** "Sent. Look at the TV." with Done (05 §4.3.2 "Phone · Sent"). */
+/** "Sent. Look at the other device." with Done (05 §4.3.2 "Phone · Sent"). */
 function Sent({
   model,
   count,

@@ -14,7 +14,7 @@ const OUT: Readonly<Record<OutReason, string>> = {
 export const handoffSendEn = {
   /** The action, and the title (05 §4.3.2). */
   'handoff.send.title': 'Send to TV',
-  /** What shows it may be a phone: the Android app receives too (AND-03e). */
+  /** From here on "the other device": the one that receives may be a phone, in the Android app (AND-03e). */
   'handoff.send.code': 'Code shown on the other device',
   /** The six boxes' accessible description: one field. */
   'handoff.send.code.hint': 'Six digits',
@@ -38,14 +38,14 @@ export const handoffSendEn = {
   'handoff.send.block.tick': 'Tick at least one account.',
   'handoff.send.block.many': 'Tick 40 accounts at most: that’s the most one code carries.',
   'handoff.send.block.wait': 'Too many wrong codes. Wait a minute, then try again.',
-  'handoff.send.sent': 'Sent. Look at the TV.',
-  /** Not what the TV does next, which only the TV knows: it asks, or keeps them (ADR-0012 §8.1). */
+  'handoff.send.sent': 'Sent. Look at the other device.',
+  /** Not what that one does next, which only it knows: it asks, or keeps them (ADR-0012 §8.1). */
   'handoff.send.sent.count': (n: number) =>
     plural('en', n, {
       one: '1 account sent.',
       other: '# accounts sent.',
     }),
-  /** "Save it on this phone too" didn't work, though the account went to the TV. */
+  /** "Save it on this phone too" didn't work, though the account was sent. */
   'handoff.send.sent.unsaved':
     'It couldn’t be saved on this device too. You can add it in Accounts.',
   'handoff.send.done': 'Done',
@@ -54,7 +54,7 @@ export const handoffSendEn = {
   'handoff.send.refused': 'The home server’s helper isn’t responding. Nothing was sent.',
   'handoff.send.retry': 'Try again',
   'handoff.send.unsure':
-    'The home server didn’t answer, but the TV may have what you sent. Look at the TV first. If nothing is there, go back on the TV, choose Receive from my phone again, then enter the new code here.',
+    'The home server didn’t answer, but the other device may have what you sent. Look at it first. If nothing is there, go back on that device, choose Receive… again, then enter the new code here.',
   'handoff.send.unreadable': (n: number) =>
     plural('en', n, {
       one: 'The saved details of 1 account you ticked can’t be read on this device any more, so nothing was sent. It is unticked now: replace its details in Accounts to send it.',
@@ -63,12 +63,12 @@ export const handoffSendEn = {
     }),
   'handoff.send.many': 'One code carries 40 accounts at most, so nothing was sent. Untick some.',
   'handoff.send.foot':
-    'They go through your home server, which deletes them as soon as the TV has them.',
+    'They go through your home server, which deletes them as soon as the other device has them.',
   /** The screen waits for the companion's answer (CORE-12 asks once, after the first paint). */
   'handoff.send.asking': 'Asking the home server…',
   /** No companion, or one without the handoff (ADR-0012 §11): `#/send` opened by hand or a QR code. */
-  'handoff.send.none': 'Sending to a TV needs the home server',
+  'handoff.send.none': 'Sending accounts needs the home server',
   'handoff.send.none.secondary':
-    'Salon’s helper on your home server isn’t answering, so this device can’t send accounts to a TV. On the TV, you can still type the details.',
+    'Salon’s helper on your home server isn’t answering, so this device can’t send accounts. On the other device, you can still type the details.',
   'handoff.send.none.ok': 'OK',
 };

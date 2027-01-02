@@ -18,7 +18,7 @@ The household has about twenty accounts in its phone's browser. The Android app 
 |---|---|---|
 | 1 | In the Android app, on touch: **Receive from another device** on Welcome, above the add form (not in replace mode) and in Accounts. On the web a phone still only sends | `receive-here.test.tsx`, `receive-entries.test.tsx`, `welcome.test.tsx` |
 | 2 | The same S04: the code large, its time left, what to do with our own screens' names; the QR code on a tablet and the Fold opened only; then the accounts and **Keep** in the slot | the same; `receive-here.browser.test.tsx`: 412 × 915, 344 × 882, 915 × 412, 884 × 1104, in French and English |
-| 3 | The protocol doesn't change. Where the code is typed, S05 says "the other device" | `send.test.tsx`, `wire.test.ts` as before |
+| 3 | The protocol doesn't change. S05 keeps its name, **Send to TV**, and says "the other device" of the one that receives | `send.test.tsx`, `wire.test.ts` as before |
 | 4 | Hidden while the code is typed: the same code, asked at once when the app is shown, the accounts there; an expired code gives a new one by itself | `receive.test.ts`; `apps/web/src/android/kept.test.ts`, with the whole app, hidden and its timers stopped |
 | 5 | Without a home server, or a silent one, it opens the page where its address is typed | `apps/web/src/android/start.test.ts` |
 | 6 | No login, code or token in the log | `kept.test.ts` |
@@ -50,4 +50,3 @@ Accounts on the home server ("Salon anywhere", OD-33). Receiving in a browser on
 ## 11. Open points
 - UNVERIFIED on a real phone: how long Android lets the hidden page run, and the network as it wakes up. The design needs neither: what counts is the question asked on return.
 - If Android ends the hidden app, the code is lost with it: Receive again gives another one. What was sent to the lost code is deleted by the home server after 10 minutes at most, and is sent again.
-- After sending, S05 still says "Sent. Look at the TV." (05 §4.3.2).
