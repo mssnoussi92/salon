@@ -61,10 +61,12 @@ internal class Panel(
 
     /** How many had left when the next one came, and their goodbye hadn't arrived. */
     @Volatile private var lateGoodbyes = 0
-    private var last: Call? = null
+
+    /** Everyone who came so far, by the caller's port. */
+    private val earlier = mutableMapOf<Int, Call>()
 
     /** For the run's log. */
-    val story: String get() = "$looks times one line after another: the old one still held ${held.size} times $held, its goodbye late $lateGoodbyes times"
+    val story: String get() = "$looks times one line after another: an older one still held ${held.size} times $held, its goodbye late $lateGoodbyes times"
     private val cutOnce = CopyOnWriteArrayList<String>()
 
     private class Call(val socket: Socket) {
@@ -87,9 +89,11 @@ internal class Panel(
                 val ports = callersPorts?.invoke()
                 val before = seen.filter { ports == null || it.socket.port in ports }
                 lateGoodbyes += seen.size - before.size
-                val old = last
-                if (ports != null && old != null) looks += 1
-                last = call
+                // Not the last one alone: a playlist may have two lines open when the next stream comes.
+                if (ports != null && earlier.isNotEmpty()) looks += 1
+                earlier -= call.socket.port
+                val stillOpen = if (ports == null) emptyList() else earlier.filterKeys { it in ports }.values.toList()
+                earlier[call.socket.port] = call
                 most = maxOf(most, before.size + 1)
                 // Read before anyone looks at it: [isOver] is for what comes after a request.
                 val lines = try {
@@ -102,7 +106,7 @@ internal class Panel(
                 }
                 calls += call
                 call.asks = lines.first().substringAfter(' ').substringBefore(" HTTP")
-                if (ports != null && old != null && old.socket.port in ports) held += "${old.name} > ${call.name}"
+                held += stillOpen.map { "${it.name} > ${call.name}" }
                 if (before.isNotEmpty()) explain(call, before, came)
                 thread(isDaemon = true) {
                     try {
