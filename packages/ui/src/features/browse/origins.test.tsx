@@ -625,10 +625,10 @@ const sheet = (): string[] =>
 const inSheet = (): string =>
   plain(document.querySelector('[role="dialog"] .is-focused')?.textContent);
 /** The sheet whole: the rows that one doesn't see first come after its first picture. */
-const whole = (rows: number): Promise<void> =>
-  vi.waitFor(() => {
+const whole = (rows: number): Promise<boolean> =>
+  vi.waitUntil(() => {
     sync(() => dom.frames());
-    expect(sheet()).toHaveLength(rows);
+    return sheet().length === rows;
   });
 /** The name of a row as a screen reader says it. */
 const label = (b: Browse, at: number): string => plain(rowsOf(b)[at]?.getAttribute('aria-label'));

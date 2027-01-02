@@ -13,7 +13,6 @@ import type {
   OriginRailState,
   OriginRailVisit,
   OriginRow,
-  SalonEntry,
   SalonRailState,
 } from '@salon/core/app';
 import { NO_FILTERS } from '@salon/core/app';
@@ -162,7 +161,6 @@ export function fakeOrigins(
     return {
       places,
       top,
-      filters,
       availableIn: [],
       isAsking: false,
       isSorting: false,

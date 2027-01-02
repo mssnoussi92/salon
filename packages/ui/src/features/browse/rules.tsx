@@ -366,8 +366,6 @@ function SalonEmpty({ model }: { readonly model: BrowseModel }) {
   const { t } = useTranslator();
   const id = useStore(model.selected)?.id ?? '';
   const isWithout = useWithout(model);
-  // What the rail by language says of it changes with its answers.
-  useStore(model.across?.salon?.reading ?? NO_READING);
   const year = /^movie\/[^/]+\/(\d{4})$/.exec(id)?.[1];
   const own = model.origins?.empty();
   const retry = { label: t('browse.retry'), onPress: () => model.retry() };
