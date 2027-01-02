@@ -8,7 +8,7 @@ Newest first. Each entry outranks anything in docs 01–08 that disagrees with i
 Owner decisions, given in chat on 2027-01-02, with the page of [ADR-0025](adr/0025-salon-anywhere.md) in hand, after they had tried the app on the phone and on the TV. Recorded by the orchestrator.
 
 **Decisions:**
-1. **Yes: the first part of "Salon anywhere" first, at home, with nothing open to the internet.** The price, said to them: one library for everyone, each person sees what the others watch, and it can't be taken apart again.
+1. **Yes: the first part of "Salon anywhere" first, at home, with nothing open to the internet.** The price, said to them: one library for everyone, each person sees what the others watch, and it can't be taken apart again. In this part only the Android app shares (phone, tablet, TV); browsers, the LG's, the iPhone's and a computer's, keep lists of their own, as told to the owner.
 2. **Yes: the home server may open the accounts by itself when it starts.** The risk, said to them: whoever takes the machine has the accounts. **The condition:** both keys on the laptop, the one that installs Salon's versions and the one that opens the whole server, get a passphrase.
 3. **Yes: a copy of the server's library and accounts on the laptop once a week, and a printed sheet kept elsewhere.** A second person must know where the sheet is.
 

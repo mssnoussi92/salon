@@ -707,7 +707,7 @@ Since OD-14 the work finishes one device at a time, the Fold 4 first, in **round
 | 4 | "Salon anywhere", [ADR-0025](adr/0025-salon-anywhere.md), in two parts ([OD-37](decisions-log.md)). **Part 1, accepted:** the library, then the accounts, shared at home by the screens that have the Android app and kept on the home server, encrypted, with nothing open to the internet. Three deliveries: [`SYNC-01`](briefs/SYNC-01.md) (favourites and places), then the backup, then the accounts. **Part 2, only proposed and not to be built:** a public `https` address behind a login, and streams through home when away; the owner is asked again after using part 1 | `SYNC-01` to `SYNC-04`, `SRV-11`; part 2: `SRV-12`, [ADR-0018](adr/0018-https-mode-deferred.md) |
 | 5 | The option "Ramadan evenings", with prayer times and adhkar. It may miss Ramadan 2027 | §6.1.1 |
 
-**A small item right after `SYNC-01`:** in the app, the same proof of the server (ADR-0025 §3) before today's calls that carry a login: an index being prepared, the phone-to-TV code.
+**A small item right after `SYNC-01`:** the app's other calls to the home server use the same proof (ADR-0025 §3).
 
 **The whole order**
 

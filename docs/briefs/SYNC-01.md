@@ -80,12 +80,12 @@ ADR-0025 §2 (without its part 2), §3 "The proof", §4, §5, §9's notes for ro
 `UI-23` delivered. **Production's first promote** (`GZ-09`, then `REL-05`): the household's library is production's, which has no companion yet. No new dependency, no change of a firewall.
 
 ## 7. Files
-L4: `server/companion/src/modules/{devices,sync}`. L1: `infra/runbook/v0.2/E4-library.sh`, `infra/runbook/lib.sh` (`BACKUP_LEFT_OUT`), `infra/ct/salon`. L3: `core/app/sync`, `core/app/library/backup-merge.ts`. L7: `apps/android`, `packages/platform-android`. L6: `ui/features/devices`, `settings`. **Must not touch:** the handoff's wire, the index builds, the player, `SourceSecrets`.
+L4: `server/companion/src/modules/{devices,sync}`. L1: `infra/runbook/v0.2/E4-library.sh`, `infra/runbook/lib.sh` (`BACKUP_LEFT_OUT`), `infra/ct/salon`. L3: `core/app/sync`, `core/app/library/backup-merge.ts`. L7: `apps/android`, `packages/platform-android`. L6: `ui/features/devices`, `settings`. **Must not touch:** the handoff's wire, the index builds (but PR 3 may hold the next one while a joining runs, C9), the player, `SourceSecrets`.
 
 **The command** runs as the instance's own user, through one more `sudo` rule for `deploy`. It takes no argument and reads the code from its standard input, since `sudo` logs arguments; the rule forbids them. `E2` checks for exactly two rules, so it changes with `E4`. It gives `deploy` nothing new: who installs a version can already have everything opened (ADR-0025 §4). It leaves the code in a file that only that user can write, read once and deleted, not on a route: the two instances share the loopback.
 
 ## 8. Test plan and budgets
-Two real companions and three pages in one test, the mock provider, made-up names. A false server that answers all it can. Every check of §2 in the app on the emulator; the shared code keeps Chromium 79.
+Two real companions, and three devices that ask as the app does, by its bridge and without an `Origin` (three browser pages would be refused, B4); the mock provider, made-up names. A false server that answers all it can. Every check of §2 in the app on the emulator; the shared code keeps Chromium 79.
 
 | What | Limit | Here |
 |---|---|---|
