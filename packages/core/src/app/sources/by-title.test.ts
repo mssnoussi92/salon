@@ -36,7 +36,7 @@ const LISTS: readonly (readonly [string, readonly LangTag[]])[] = [
 ];
 
 const CHANNELS = NAMES.map((name, at): ItemSummary => ({
-  ...{ kind: 'live', id: String(at + 1), name, categoryIds: ['1'] },
+  ...{ kind: 'live', id: String(at + 1), name, title: name, categoryIds: ['1'] },
 }));
 
 it('in a list of the same name every copy is found as before; a `+` makes it unsure, and only two countries’ codes another channel', () => {
