@@ -59,6 +59,8 @@ function noHlsWorker(): Plugin {
 const ANDROID: Variant = {
   dir: 'android',
   base: () => '/',
+  // With the hash: every version of the app serves its files at the same address, for ever (PageFiles.kt).
+  assetName: 'assets/[name]-[hash]',
   classNames: 'android-class-names.json',
   plugins: [androidPage(), noHlsWorker()],
   workerPlugins: () => [noHlsWorker()],

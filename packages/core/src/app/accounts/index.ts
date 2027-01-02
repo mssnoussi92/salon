@@ -37,6 +37,11 @@ export interface AccountServices {
   readonly session: SessionService;
   readonly accounts: AccountService;
   /**
+   * Loads what the changes of an account need, ahead of a press (docs/04 B7): the root calls it
+   * once the first screen has painted. Never rejects; a change loads it itself when it must.
+   */
+  readonly loadChanges: () => Promise<void>;
+  /**
    * The saved accounts' data sessions (CORE-19a, ADR-0020 §1.1): the one pool, which both
    * services hold through. The finder, grouped Live TV and `PlayHolds` take holds from it.
    */
@@ -74,9 +79,11 @@ export interface AccountServices {
  */
 export function createAccountServices(deps: AccountServicesDeps): AccountServices {
   const core = createSessionCore(deps);
+  const { accounts, loadChanges } = createAccountService(deps, core);
   return {
     session: core.session,
-    accounts: createAccountService(deps, core),
+    accounts,
+    loadChanges,
     pool: core.pool,
     activeId: core.activeId,
     account: (id) => core.state.get(id),

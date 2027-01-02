@@ -142,7 +142,7 @@ Full rationale in ADR-0013. The table below is what every package must respect. 
 
 | Not available (or not safe) | Why | Use instead |
 |---|---|---|
-| Service worker, Cache Storage (`caches`), Web Push, Wake Lock | Need a secure context | Content-hashed assets plus the HTTP cache; an update check through `/version.json`; playing video keeps the screen awake |
+| Service worker, Cache Storage (`caches`), Web Push, Wake Lock | Need a secure context | Assets under a path of their own for each build, plus the HTTP cache; an update check through `/version.json`; playing video keeps the screen awake |
 | `crypto.subtle`, `crypto.randomUUID()` | Need a secure context | `crypto.getRandomValues()` for IDs and codes. Hashing that needs a key is done on the server. |
 | Clipboard API, `navigator.storage.persist()` / `estimate()` | Need a secure context | A selectable text field (US-45 AC3). Handle `QuotaExceededError`; keep an eviction canary (§6.5). |
 | `?.`, `??`, logical assignment, top-level `await` | Chromium 80 / 85 / 89 | Transpile to **ES2019** |
@@ -1227,7 +1227,7 @@ interface CategoryItemsPage { items: ItemSummary[]; total: number }
 ```
 > **The contract is made** (`CORE-01c`, 2026-12-22): `core/ports/companion.ts` and `core/schemas/companion.ts` hold the block above, version 2 only, and the phone, the TV and the companion use that one schema ([ADR-0012](adr/0012-phone-to-tv-account-handoff.md) §3).
 
-**The web makes the client in parts.** `createCompanionClient` (`CORE-12`) asks for the capabilities at start and is in the first download. `handoff` is `createHandoffCalls` (`core/app/handoff`, `CORE-17`), in the lazy chunk of S04 and S05, because it brings Valibot. `index` is `createIndexCalls` (`core/app/companion`, `CORE-01e`), for the lazy chunk of what searches (`CORE-16`): `ensure`, `status`, `cancel`, `search`, `titles` (`US-64`) and `shelves` (`US-74`). `items` is the data worker's (`core/data/index-pages.ts`, `CMP-05`; §3.4.2), without Valibot because the worker counts in the first download. While another account's build runs, `ensure` rejects with `COMPANION_UNAVAILABLE`, `httpStatus: 503` and `retryAfterMs`: not "no companion", but "ask again then". With `onceADay` (`US-72`; ADR-0011 §1) it may also reject with `httpStatus: 409`: the provider's server had its build of the day, and `retryAfterMs` is what is left of it.
+**The web makes the client in parts.** `createCompanionClient` (`CORE-12`) asks for the capabilities at start and is in the first download; the transport it asks through loads with that first request (`CHORE-BUDGET-3`). `handoff` is `createHandoffCalls` (`core/app/handoff`, `CORE-17`), in the lazy chunk of S04 and S05, because it brings Valibot. `index` is `createIndexCalls` (`core/app/companion`, `CORE-01e`), for the lazy chunk of what searches (`CORE-16`): `ensure`, `status`, `cancel`, `search`, `titles` (`US-64`) and `shelves` (`US-74`). `items` is the data worker's (`core/data/index-pages.ts`, `CMP-05`; §3.4.2), without Valibot because the worker counts in the first download. While another account's build runs, `ensure` rejects with `COMPANION_UNAVAILABLE`, `httpStatus: 503` and `retryAfterMs`: not "no companion", but "ask again then". With `onceADay` (`US-72`; ADR-0011 §1) it may also reject with `httpStatus: 409`: the provider's server had its build of the day, and `retryAfterMs` is what is left of it.
 
 **`features.handoff` is the one flag for the whole feature.** The companion sets it to `true` once its handoff module runs (`CMP-02`); `CMP-01`'s skeleton answers `false`. The client shows an entry point, a button or a menu row of the handoff only while it's `true` (05 §4.3); `null` capabilities (a 404, no answer) count as `false`. `appOrigins.tailnet` gives the QR code's address; without it the TV shows the code alone.
 
@@ -1425,7 +1425,7 @@ sequenceDiagram
   participant P as Provider
   B->>S: GET / (index.html, no-cache)
   S-->>B: index.html pointing at /r/BUILD/ assets
-  B->>S: shell JS and CSS (hashed, cached for a year)
+  B->>S: shell JS and CSS (under the build's path, cached for a year)
   UI->>UI: read the salon.boot marker from localStorage, pick the UI mode
   UI->>L: accounts, active account, favourites, progress
   UI->>UI: render Home from library snapshots, no network

@@ -236,6 +236,24 @@ describe('measureBudgets', () => {
   });
 });
 
+describe('the names of the files (CHORE-BUDGET-3)', () => {
+  it('refuses a hash in them: the entry names every lazy file', () => {
+    writeBuild();
+    const named = (file: string): Manifest => ({
+      ...MANIFEST,
+      'src/settings.ts': { file, name: 'settings', isDynamicEntry: true },
+    });
+    write({
+      'assets/settings2.js': 'a second one of that name',
+      'assets/settings-AbC1dE2f.js': '',
+    });
+    expect(measured(named('assets/settings2.js')).problems).toEqual([]);
+    expect(measured(named('assets/settings-AbC1dE2f.js')).problems).toEqual([
+      expect.stringMatching(/^assets\/settings-AbC1dE2f\.js: 1 file name\(s\) with a hash/),
+    ]);
+  });
+});
+
 describe('the parts that load with their screens (CHORE-SIZE-17)', () => {
   const root = new URL('../', import.meta.url);
 
@@ -249,6 +267,20 @@ describe('the parts that load with their screens (CHORE-SIZE-17)', () => {
     expect(problemsOf(part)).toEqual([]);
     // In the entry, in a chunk it imports, in the data worker.
     for (const file of ['assets/index.js', 'assets/vendor.js', 'assets/data-worker.js']) {
+      writeBuild();
+      write({ [file]: `const part = "${part.text}";` });
+      expect(problemsOf(part)).toEqual([
+        'src/part.ts is in the first download: it loads with the screens that use it',
+      ]);
+    }
+  });
+
+  it('a part that the data worker has too is refused in the page’s own files only (CHORE-BUDGET-3)', () => {
+    const part = { source: 'src/part.ts', text: 'known by this', inWorkerToo: true } as const;
+    writeBuild();
+    write({ 'assets/data-worker.js': `const part = "${part.text}";` });
+    expect(problemsOf(part)).toEqual([]);
+    for (const file of ['assets/index.js', 'assets/vendor.js']) {
       writeBuild();
       write({ [file]: `const part = "${part.text}";` });
       expect(problemsOf(part)).toEqual([

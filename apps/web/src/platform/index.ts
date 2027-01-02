@@ -10,7 +10,6 @@ export {
   keyMapFor,
 } from '@salon/core/capabilities';
 export {
-  createFetchTransport,
   createHlsjsEngineFactory,
   createHtml5EngineFactory,
   createWebExternalPlayer,
@@ -19,3 +18,4 @@ export {
 export { createInputSource, createShell } from '@salon/ui';
 export { WEB_COMPANION_BASE_URL } from './companion-base.ts';
 export { webDevice } from './device.ts';
+export { createFetchTransport } from './page-transport.ts';

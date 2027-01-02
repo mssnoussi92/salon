@@ -198,12 +198,7 @@ import {
   keyMapFor,
   webDevice,
 } from './platform/index.ts';
-import {
-  createPageSession,
-  createRedactor,
-  createSavedSession,
-  type WebSession,
-} from './session.ts';
+import { createRedactor, createSavedSession, type WebSession } from './session.ts';
 import { bootLanguage, connectLanguageSetting } from './interface-language.ts';
 import { createGroupedLiveSlot, type GroupedLiveSlot } from './grouped-live.ts';
 import { fetchLicences } from './licences.ts';
@@ -575,7 +570,13 @@ export async function startApp(browser: Browser, parts: AppParts): Promise<App |
   }
   const session: WebSession =
     accounts === undefined
-      ? createPageSession({ data, clock, log, redactor, randomBytes })
+      ? (await import('./login-parts.ts')).createPageSession({
+          data,
+          clock,
+          log,
+          redactor,
+          randomBytes,
+        })
       : createSavedSession({
           session: accounts.services.session,
           accounts: accounts.services.accounts,
@@ -1139,6 +1140,8 @@ export async function startApp(browser: Browser, parts: AppParts): Promise<App |
   // stops saying it is asking (US-05b; ADR-0012 §11).
   const stopAsking = afterFirstPaint(frame, clock, () => {
     void companion.start().then(() => handoff.answered());
+    // And what a press on an account needs (docs/04 B7), so that no press waits for it.
+    void accounts?.services.loadChanges();
   });
 
   return {
