@@ -9,6 +9,8 @@ import android.view.View
 import android.view.View.MeasureSpec.EXACTLY
 import android.view.View.MeasureSpec.makeMeasureSpec
 import android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import androidx.lifecycle.Lifecycle
 import androidx.media3.common.text.Cue
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -17,7 +19,9 @@ import kotlin.math.abs
 import org.json.JSONObject
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
+import org.junit.Assume.assumeFalse
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -341,6 +345,32 @@ class PlayerTest : InTheApp() {
         val (r, g, b) = listOf(through(Color.red(band)), through(Color.green(band)), through(Color.blue(band)))
         val under = colors.filterKeys { abs(Color.red(it) - r) <= 2 && abs(Color.green(it) - g) <= 2 && abs(Color.blue(it) - b) <= 2 }
         assertTrue("band: $under", under.values.sum() > 1000)
+    }
+
+    @Test
+    fun aPhonesBarsAreAwayWhileAFilmHasTheWindow() {
+        assumeFalse(look { Facts.isTv(it) })
+        fun areThere() = look { ViewCompat.getRootWindowInsets(it.stage)?.isVisible(WindowInsetsCompat.Type.statusBars()) } == true
+        fun place(rect: String) =
+            say("{ type: 'player.layout', id: ${id++}, rect: $rect, fit: 'contain', subtitles: { lift: 30, size: 100 } }")
+        place("null")
+        eventually("the bars") { areThere() }
+        channel(1)
+        playing(1)
+        eventually("the bars are away") { !areThere() }
+        channel(2)
+        eventually("the next channel") {
+            assertFalse("they blink", areThere())
+            heard().contains("player.playing 2")
+        }
+        place("{ x: 0, y: 200, w: 640, h: 360 }")
+        eventually("the film has a part of the page") { areThere() }
+        place("null")
+        eventually("the film has it all again") { !areThere() }
+        tell("release", seq = 2)
+        eventually("the film is over") { areThere() }
+        // What they cover was said at the hello: it is the same with and without them.
+        assertFalse(heard(), heard().contains("insets"))
     }
 
     @Test
