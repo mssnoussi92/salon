@@ -1,6 +1,6 @@
-// A film's or a series' copies in one account, asked of the account's index on the home server by
-// title (CORE-21; ADR-0020 §2.4; ADR-0011 §2), and how a list's titles are ranked against the
-// origin, whichever way they were found.
+// A film's, a series' or a channel's copies in one account, asked of the account's index on the home
+// server by title (CORE-21, CORE-21c; ADR-0020 §2.4; ADR-0011 §2), and how a list's titles are ranked
+// against the origin, whichever way they were found.
 //
 // Two providers rarely name a category alike (`FR • CINEMA`, `VOD | FR - ACTION`), so the way by
 // category keys finds nothing between them. The index is asked for the title's words, without the
@@ -11,10 +11,13 @@
 // never a copy of one that isn't, and isn't asked for.
 //
 // Two things a category of the same name vouches for, and a whole account doesn't (ADR-0020 §2.3): that
-// two copies which name no language are in the same one, and that two of no year are the same film.
+// two copies which name no language are in the same one, and that two of no year are the same film. A
+// channel has no year: there it is the country, `Channel 1` being one in Morocco and another in Tunisia.
 //
 // Never logged: the words, the titles, whose index it is (rule 12).
 import {
+  channelFactsOf,
+  compareChannels,
   isCategoryVisible,
   itemFactsOf,
   MATCH_LEVELS,
@@ -25,6 +28,7 @@ import {
   type CatalogueKind,
   type Category,
   type CategoryMatchKey,
+  type ChannelFacts,
   type ItemMatchFacts,
   type ItemSummary,
   type LangTag,
@@ -47,6 +51,8 @@ export interface OriginFacts {
   readonly facts: ItemMatchFacts | null;
   /** The same of a film or a series as a card reads it; null for a channel. */
   readonly title: ItemMatchFacts | null;
+  /** What a channel's name and lists say beside its key; null for a film or a series. */
+  readonly channel: ChannelFacts | null;
   /** The words of its name and its title as the index has them: `⁴ᴷ` stays as it is written. */
   readonly written: readonly string[];
   /** It is marked adult, or one of its categories is. */
@@ -61,17 +67,30 @@ export interface Match {
   readonly langHint: readonly LangTag[];
 }
 
+/** What is known of an item's categories. */
+interface Lists {
+  /** One of them is named as one of the origin's. */
+  readonly isAlike: (item: ItemSummary) => boolean;
+  /** Their names, for what a channel's say. */
+  readonly namesOf: (item: ItemSummary) => readonly string[];
+}
+
+/** Nothing: the account's categories aren't read yet. */
+const NO_LISTS: Lists = { isAlike: () => false, namesOf: () => [] };
+
 /**
- * The items that are the origin's, by their raw names, then as a card reads the others. `isAlike`: one
- * of the item's categories is named as one of the origin's. Without that, two are `exact` only when both
- * give the year and name the same languages, else `likely` (ADR-0020 §2.3).
+ * The items that are the origin's, by their raw names, then as a card reads the others. In no category
+ * named as one of the origin's, two are `exact` only when both name the same languages and give the
+ * year, else `likely`. A channel is, when both say the same country, or neither one and the same
+ * languages, and nothing else is in doubt; two names with two countries' codes are two channels
+ * (ADR-0020 §2.3).
  */
 export function ranked(
-  { facts, title }: OriginFacts,
+  { facts, title, channel }: OriginFacts,
   items: readonly ItemSummary[],
   tagsOf: (item: ItemSummary) => readonly LangTag[],
   rules: MatchingRules,
-  isAlike: (item: ItemSummary) => boolean,
+  { isAlike, namesOf }: Lists,
 ): readonly Match[] {
   if (facts === null) return [];
   const rawFacts = (item: ItemSummary): ItemMatchFacts | null =>
@@ -83,13 +102,22 @@ export function ranked(
     list: readonly RankedCandidate<ItemSummary>[],
     factsOf: typeof rawFacts,
   ): Match[] =>
-    list.map(({ candidate, level }) => {
+    list.flatMap(({ candidate, level }) => {
+      const match = { item: candidate, level, langHint: tagsOf(candidate) };
+      if (level === 'differs') return [match];
+      const said =
+        channel === null
+          ? 'unsaid'
+          : compareChannels(channel, channelFactsOf(candidate.name, namesOf(candidate), rules));
+      if (said === 'another') return [];
       const isStated = (): boolean => {
+        if (said !== 'unsaid') return said === 'same';
         const theirs = factsOf(candidate);
-        return origin.year !== undefined && theirs !== null && sayTheSame(origin, theirs);
+        const isDated = channel !== null || origin.year !== undefined;
+        return isDated && theirs !== null && sayTheSame(origin, theirs);
       };
-      const isSure = level !== 'exact' || isAlike(candidate) || isStated();
-      return { item: candidate, level: isSure ? level : 'likely', langHint: tagsOf(candidate) };
+      const isSure = level !== 'exact' || (said !== 'unsure' && (isAlike(candidate) || isStated()));
+      return [isSure ? match : { ...match, level: 'likely' }];
     });
   // The second reading costs as much again: for the names that hold the title's first word.
   const word = title?.key.split(' ')[0];
@@ -152,8 +180,9 @@ const PLAIN_START = /^[a-z0-9\u0600-\u06ff]/;
 /**
  * What the index is asked. It keeps the names as they are written, and a key is plain: `Larkhollow³` has
  * the key `larkhollow 3`, and no word `3` there. So only the words of the key that the name has as
- * written, whole or with a raised sign behind: what comes back is more, and the match rules choose. A name with none of them, all in letters
- * of another style, is asked plain, as others write it: `isWhole` false, one written alike isn't found.
+ * written, whole or with a raised sign behind: what comes back is more, and the match rules choose. A
+ * name with none of them, all in letters of another style, is asked plain, as others write it: `isWhole`
+ * false, one written alike isn't found.
  */
 function questionOf({
   facts,
@@ -191,8 +220,8 @@ function itemsOf(
 }
 
 /**
- * The titles that the account's index has for the film's; null: it gave no answer. What it says once
- * `signal` has aborted means nothing.
+ * The titles that the account's index has for the film's, or the channel's; null: it gave no answer.
+ * What it says once `signal` has aborted means nothing.
  */
 export async function askIndex(
   question: TitleQuestion,
@@ -217,7 +246,7 @@ export async function askIndex(
   const hits = answer.groups[kind] ?? [];
   const items = itemsOf(question, hits);
   const tagsOf = (item: ItemSummary): readonly LangTag[] => items.get(item) ?? [];
-  const levels = ranked(wanted, [...items.keys()], tagsOf, rules, () => false).map((m) => m.level);
+  const levels = ranked(wanted, [...items.keys()], tagsOf, rules, NO_LISTS).map((m) => m.level);
   const level = MATCH_LEVELS.find((one) => levels.includes(one)) ?? null;
   return { hits, isCut: !asked.isWhole || isCutAt(hits), level };
 }
@@ -253,8 +282,10 @@ export function matchesIn(
     if (isIn) mayPlay.push(item);
     else if (!categoryIds.every(isListed)) unlisted.push(item);
   }
+  const namesOf = ({ categoryIds }: ItemSummary): readonly string[] =>
+    categories.filter(({ id }) => categoryIds.includes(id)).map(({ name }) => name);
   const matching = (items: readonly ItemSummary[]): readonly Match[] =>
-    ranked(wanted, items, (item) => tags.get(item) ?? [], rules, isAlike);
+    ranked(wanted, items, (item) => tags.get(item) ?? [], rules, { isAlike, namesOf });
   const isAll = !isListEmpty && !isCut && matching(unlisted).length === 0;
   return { matches: matching(mayPlay), isAll };
 }

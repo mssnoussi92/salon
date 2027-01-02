@@ -69,7 +69,8 @@ export interface SourcesPartsDeps {
   readonly mode: ReadableStore<OtherSourcesMode>;
   /**
    * Grouped Live TV's sources of the row playing (US-67b; ADR-0020 §4.9): its other sources are
-   * offered or tried at once, with no lookup. Absent: the finder looks, as for any item.
+   * offered or tried at once, before the finder looks in the accounts that it is without (CORE-21c).
+   * Absent: the finder looks, as for any item.
    */
   readonly sourcesOf?: OtherSourcesDeps['sourcesOf'];
   /** The household by title (CORE-20): its parts, and what orders a card's copies. */

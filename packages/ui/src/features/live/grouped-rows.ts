@@ -260,9 +260,7 @@ export function createGroupedRows(deps: GroupedRowsDeps): GroupedRows {
       sourcesOf: (row) => row.sources,
       playFrom: playSource,
       more: ({ sources }, signal) =>
-        shared.copies !== undefined && isFavourites(selected.get())
-          ? lookElsewhere(shared.copies, sources, signal)
-          : null,
+        shared.copies === undefined ? null : lookElsewhere(shared.copies, sources, signal),
     },
 
     opened() {

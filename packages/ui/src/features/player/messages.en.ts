@@ -130,10 +130,11 @@ export const playerEn = {
   'player.sources.offer': (nickname: string) => `Play from “${isolate(nickname)}”`,
   'player.sources.label.year': 'Year unknown',
   'player.sources.label.language': 'Language not stated',
+  'player.sources.label.channel': 'May be another channel',
   'player.sources.label.version': 'Other language version',
   'player.sources.none': 'Not in your other accounts',
   /** CORE-21: the same would say too much: an account not searched whole, or a copy that isn't sure. */
-  'player.sources.partly': "Not found. Some accounts couldn't be searched entirely.",
+  'player.sources.partly': "Nothing found so far. Some accounts aren't fully searched yet.",
   'player.sources.unsure': 'Perhaps in another account: see Choose the source',
   'player.sources.trying': (nickname: string) => `Trying “${isolate(nickname)}”…`,
   'player.sources.tried': (nicknames: string) => `Also tried: ${nicknames}`,
@@ -152,7 +153,7 @@ export const playerEn = {
   /** The sheet: an account's one word when it lists no copy, and "In use elsewhere". */
   'player.sources.word.looking': 'Looking…',
   'player.sources.word.notfound': 'Not found',
-  'player.sources.word.partly': 'Not looked at entirely',
+  'player.sources.word.partly': 'Nothing found so far',
   'player.sources.word.toolarge': 'Too big for this device',
   'player.sources.word.noanswer': "Didn't answer",
   'player.sources.word.expired': 'Expired',

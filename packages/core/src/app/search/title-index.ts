@@ -1,8 +1,8 @@
 // The accounts' indexes for the other-sources finder (CORE-21; ADR-0020 §2.4), without a search
 // screen: what is known of them, and the question itself with its patience (index-search.ts). It asks
-// for no build, ever: it is asked when a film has just failed, and a build beside what plays next
-// would spoil it (OD-23, OD-27). An account without an index gets one the next time Search or a smart
-// category opens (account-indexes.ts).
+// for no build, ever: it is asked when a film or a channel has just failed, and a build beside what
+// plays next would spoil it (OD-23, OD-27). An account without an index gets one the next time Search or
+// a smart category opens (account-indexes.ts).
 import type { Account, AccountId } from '../../domain/index.ts';
 import type { Clock, CompanionClient, Logger } from '../../ports/index.ts';
 import type { TitleIndex } from '../sources/types.ts';

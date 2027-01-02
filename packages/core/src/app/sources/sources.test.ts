@@ -80,9 +80,10 @@ describe('limits and settings (ADR-0020 §1.4, §2.4, §2.5, §4.1)', () => {
     expect(POOL_LIMITS).toEqual({ maxLookupSessions: 4, idleCloseMs: 600_000 });
   });
 
-  it('reads at most 2 categories per account and lookup, keeps 200 results for 12 h, and waits as CORE-21b says', () => {
+  it('reads at most 2 categories per account and lookup, lists 6 copies of a channel, keeps 200 results for 12 h, and waits as CORE-21b says', () => {
     expect(FINDER_LIMITS).toEqual({
       maxCategoriesPerAccount: 2,
+      maxChannelCopies: 6,
       servers: 3,
       serversBesidePicture: 2,
       indexMs: 1_000,

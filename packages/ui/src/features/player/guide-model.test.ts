@@ -617,8 +617,10 @@ describe('across the accounts (US-67b; ADR-0020 §4.8)', () => {
       return entry;
     };
     const { signal } = new AbortController();
-    // A category's rows have every account.
-    expect(guide.sheet.across?.more?.(shown(), signal)).toBeNull();
+    // A category's row is looked for too, but in the accounts that it has (CORE-21c).
+    guide.sheet.across?.more?.(shown(), signal);
+    await flush();
+    expect(finder.asked.map(({ exclude }) => exclude)).toEqual([[MONDAY.id, BACKUP.id]]);
     guide.select(FAVOURITES_ID);
     const favourite = shown();
     const found = guide.sheet.across?.more?.(favourite, signal);
