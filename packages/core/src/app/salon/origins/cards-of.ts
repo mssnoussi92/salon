@@ -11,7 +11,7 @@ export interface CardsThere {
 }
 
 /** The Top 500 and Best rated end there, whoever has more. */
-const TOP_CARDS = 500;
+export const TOP_CARDS = 500;
 
 /**
  * Of the entry that is open. Whole: every page of every account was read. An account that is there by the
@@ -26,13 +26,14 @@ export function cardsOf(
 ): CardsThere {
   if (state.s !== 'ready') return { count: 0, isWhole: false };
   const count = state.rows.length;
-  if (row.by === 'best' && count >= TOP_CARDS) return { count, isWhole: true };
   const isAll = place === 'all' && row.by === 'all' && !hasFilter(filters);
+  const isFull = row.by === 'best' && count >= TOP_CARDS;
   const isWhole =
     !isAsking &&
     state.reading.rest === 'none' &&
+    state.waiting === undefined &&
     state.notes.length === 0 &&
     notes.length === 0 &&
-    (byNames.length === 0 || isAll);
+    (byNames.length === 0 || isAll || isFull);
   return { count, isWhole };
 }

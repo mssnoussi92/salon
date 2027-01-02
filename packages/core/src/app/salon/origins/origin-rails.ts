@@ -526,7 +526,8 @@ export function createOriginRails(kind: SmartKind, deps: OriginRailsDeps): Origi
     }
 
     function accountsChanged(): void {
-      if (!isOpen) return;
+      // Today's rail is the screen's own, and stays until the next opening.
+      if (!isOpen || phase === 'today') return;
       if (whoIsAsked() === who) {
         progressed(true);
         return;
@@ -569,6 +570,8 @@ export function createOriginRails(kind: SmartKind, deps: OriginRailsDeps): Origi
         if (!isOpen || phase !== 'ready' || isSameFilters(next, filters)) return;
         filters = next;
         isLanding = false;
+        // What was answered before says nothing of whether the home server is there.
+        if (isAway) fresh.clear();
         askOther();
       },
       retry() {
@@ -609,6 +612,8 @@ export function createOriginRails(kind: SmartKind, deps: OriginRailsDeps): Origi
   return {
     kind,
     open: (at = null) => visitOf(at),
+    haveSameLists: (a, b) => questions.haveSameLists(a, b),
+    isSorted: (id) => questions.isSorted(id),
     dispose() {
       for (const visit of [...visits]) visit.close();
       listNames.dispose();

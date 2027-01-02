@@ -130,5 +130,8 @@ export interface OriginRails {
    * household's first language.
    */
   open(at?: string | null): OriginRailVisit;
+  /** For the cards: what the shelves have said of two accounts, and of one's index. */
+  haveSameLists(a: AccountId, b: AccountId): boolean;
+  isSorted(id: AccountId): boolean;
   dispose(): void;
 }

@@ -17,7 +17,7 @@ import type { CompanionClient, ShelvesRequest } from '../../../ports/index.ts';
 import type { ContentLanguageState } from '../../languages/types.ts';
 import type { AccountIndexes, IndexRef } from '../../search/types.ts';
 import { isSameIndex } from '../../smart/account-titles.ts';
-import { categoriesShown, isAdult } from '../../sources/shown.ts';
+import { leftOutByOrigin } from '../questions.ts';
 import { createSameLists } from '../same-lists.ts';
 import type { SalonRailsDeps } from '../rails.ts';
 import type { SalonRails } from '../types.ts';
@@ -58,6 +58,10 @@ export interface ShelfQuestions {
   basisOf(id: AccountId): string | undefined;
   /** The one of `ids` that is asked for this account too: itself, or one with the same lists. */
   askedFor(id: AccountId, ids: readonly AccountId[]): AccountId;
+  /** Two accounts whose shelves were equal have the same lists. */
+  haveSameLists(a: AccountId, b: AccountId): boolean;
+  /** The film database had been through its index, when it last answered. */
+  isSorted(id: AccountId): boolean;
   /** Never rejects, but once `signal` has aborted what it gives means nothing. */
   ask(id: AccountId, where: RailWhere, signal: AbortSignal): Promise<ShelfAnswer>;
 }
@@ -115,9 +119,8 @@ export function createShelfQuestions(kind: SmartKind, deps: ShelfQuestionsDeps):
     const of = rail.categories(id);
     const before = shownOf.get(id);
     if (before?.of === of && before.by === by) return before;
-    const isShown = categoriesShown(by, kind, of);
     const shown: Shown = {
-      excludeCategoryIds: of.filter((one) => !isShown(one) || isAdult(one)).map((one) => one.id),
+      excludeCategoryIds: leftOutByOrigin(kind, by, of),
       includeAdultItems: false,
       ...(by.showAdult ? { countMarkedAdult: true } : {}),
     };
@@ -193,6 +196,9 @@ export function createShelfQuestions(kind: SmartKind, deps: ShelfQuestionsDeps):
       // One that the film database has been through answers better for all.
       return those.find((one) => sorted.has(one)) ?? those[0] ?? id;
     },
+
+    haveSameLists: (a, b) => same.compare(a, b) === 'same',
+    isSorted: (id) => sorted.has(id),
 
     async ask(id, where, signal) {
       const ref = refOf(id);

@@ -54,9 +54,15 @@ describe('the number of an entry', () => {
   });
 
   it('is whole at the 500th of the best, whoever has more', () => {
-    const over = { reading: { read: 1, lists: 2, rest: 'over' } };
     const best = railAt('all', { by: 'best' }, { byNames: [A] });
-    expect(cardsOf(cards(500, over), best)).toEqual({ count: 500, isWhole: true });
-    expect(cardsOf(cards(499, over), best).isWhole).toBe(false);
+    expect(cardsOf(cards(500), best)).toEqual({ count: 500, isWhole: true });
+    expect(cardsOf(cards(499), best).isWhole).toBe(false);
+  });
+
+  it('isn’t whole at the 500th of the best while a better one may come, or waits', () => {
+    const best = railAt('all', { by: 'best' });
+    const coming = { reading: { read: 1, lists: 0, rest: 'below' } };
+    expect(cardsOf(cards(500, coming), best).isWhole).toBe(false);
+    expect(cardsOf(cards(500, { waiting: 3 }), best).isWhole).toBe(false);
   });
 });

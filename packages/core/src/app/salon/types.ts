@@ -286,9 +286,9 @@ export type SalonReadState<Row> =
       /** The accounts of which a list didn't come, each with its first reason. */
       readonly notes: readonly GroupNote[];
       /**
-       * Films and series that an index gives: how many newer ones came after the first cards were drawn,
-       * and wait for `SalonEntryVisit.settle` so that no card moves. No screen says the number
-       * (`SmartCards.waiting`). Absent: none.
+       * Films and series that an index gives: how many newer ones, or better ones in the Top 500 and Best
+       * rated, came after the first cards were drawn and wait for `SalonEntryVisit.settle`, so that no card
+       * moves. No screen says the number (`SmartCards.waiting`). Absent: none.
        */
       readonly waiting?: number;
       /**

@@ -25,6 +25,14 @@
 //   the first cards or later in the same visit, also when the lists were first, and then the indexes that
 //   nobody could ask at the opening are asked too. None when no index answers within its limit. A genre
 //   chosen is a question of its own, which no list answers.
+// - **An entry of the rail by where films were made** (US-74; ./origins): the indexes alone say it, so no
+//   list is read in their place while they may answer, and an account that fails is a note. Only the
+//   lists that the entry names come after the titles. An index that joins later is asked, and one that
+//   failed is asked again at will: **the cards that are there stay meanwhile** (`inPlace`), and what comes
+//   goes after them until `settle`.
+// - **Best rated and the Top 500** end at 500 cards and are in the order of the scores once all have
+//   answered: a late one takes its place at once, or at `settle` while the person is among the cards. A title
+//   is there once, with one account too.
 // - **One index for accounts with the same lists** (./entry-answers.ts): the others' copies stand behind the
 //   first one's on its card.
 // - **An index file of before** answers less, and is asked all the same: titles without a genre, a year
@@ -38,12 +46,12 @@ import {
   THEMES_OF,
   type AccountId,
   type LibraryKey,
-  type SalonCategoryId,
   type SmartKind,
   type ThemeId,
 } from '../../domain/index.ts';
 import { derived, writable, type Unsubscribe } from '../../ports/index.ts';
 import { SMART_PAGES } from '../smart/limits.ts';
+import { askedAccounts } from '../smart/household.ts';
 import { createSmartList, type SmartList } from '../smart/smart-list.ts';
 import type { SmartCards, SmartPages, SmartVisit } from '../smart/types.ts';
 import type { TitleCard } from '../sources/cards/types.ts';
@@ -52,6 +60,7 @@ import type {
   AccountItem,
   CategoryGroup,
   CategoryGroupMember,
+  GroupNote,
   TitleKind,
 } from '../sources/types.ts';
 import {
@@ -62,6 +71,7 @@ import {
   type EntryAnswersDeps,
 } from './entry-answers.ts';
 import { SALON_READING } from './limits.ts';
+import { TOP_CARDS } from './origins/cards-of.ts';
 import { createSameLists, type SameLists } from './same-lists.ts';
 import { createSalonTitles, type SalonTitlesDeps } from './title-reading.ts';
 import type {
@@ -86,6 +96,8 @@ type Phase = 'asking' | 'index' | 'after' | 'lists';
 const NOBODY: readonly AskedTogether[] = [];
 const NO_LISTS: CategoryGroup = { key: '', name: '', members: [] };
 const LOADING: SalonTitlesState = { s: 'loading' };
+const AWAY = appError('COMPANION_UNAVAILABLE', 'search');
+const ALWAYS = writable(true);
 
 const sameList = (a: readonly unknown[], b: readonly unknown[]): boolean =>
   a.length === b.length && a.every((one, at) => one === b[at]);
@@ -94,7 +106,8 @@ const sameList = (a: readonly unknown[], b: readonly unknown[]): boolean =>
  * What a row leaves of an entry: its own lists, and no title but by them; or under a year, one theme's
  * genres.
  */
-function askedBy({ category, where, lists }: SalonEntry, row: SalonRow | null): AsksWhat {
+function askedBy({ category, where, lists, from }: SalonEntry, row: SalonRow | null): AsksWhat {
+  if (from !== undefined) return { category, where, lists, from };
   if (row === null) {
     const isYear = typeof category.about === 'number';
     return { category, where, lists, ...(isYear ? { countGenres: true } : {}) };
@@ -105,8 +118,11 @@ function askedBy({ category, where, lists }: SalonEntry, row: SalonRow | null): 
   return { category, where: genres.length === 0 ? null : { ...where, genres }, lists: null };
 }
 
-const keyOf = ({ category: { id } }: SalonEntry, row: SalonRow | null): string =>
-  row === null ? id : JSON.stringify([id, row.by]);
+function keyOf({ category: { id }, from, where }: SalonEntry, row: SalonRow | null): string {
+  // With the filters that are on, which its ID doesn't say.
+  if (from !== undefined) return JSON.stringify([from.id, where]);
+  return row === null ? id : JSON.stringify([id, row.by]);
+}
 
 export function createSalonEntryTitles(deps: SalonEntryTitlesDeps): SalonEntryTitles {
   const { account, accounts, languages, rails, view, clock, log, replacedSince } = deps;
@@ -136,8 +152,13 @@ export function createSalonEntryTitles(deps: SalonEntryTitlesDeps): SalonEntryTi
   const byLists = createSalonTitles({ ...deps, sameListsOf: same.lists });
   const serverOf = ({ accountId }: AccountItem): string | undefined =>
     account(accountId)?.sourceKey;
+  const takePart = askedAccounts(deps);
 
-  function createEntry(kind: SmartKind, id: SalonCategoryId, isAdult: boolean) {
+  function createEntry({ category, from }: SalonEntry) {
+    const kind = category.kind as SmartKind;
+    const isAdult = category.about === 'adult';
+    const isTop = from?.order === 'top';
+    const maxCards = isTop ? Math.min(TOP_CARDS, limits.maxCards) : limits.maxCards;
     const startedAt = clock.monotonic();
     const state = writable<SalonTitlesState>(LOADING);
     let what: AsksWhat;
@@ -174,11 +195,21 @@ export function createSalonEntryTitles(deps: SalonEntryTitlesDeps): SalonEntryTi
     let stopTail: Unsubscribe | undefined;
     /** What they come after. */
     let first: readonly TitleCard[] = [];
+    /**
+     * Somebody was asked again while cards were there: they stay, whatever is read anew. `still`: in their
+     * places too, until `settle`. `read`: until all is read and nobody is among them.
+     */
+    let stays: 'still' | 'read' | null = null;
+    /** Whose index had given nothing at the last drawing, and who of them had failed. */
+    let lacked = '';
+    /** The lists that showed when it was left with the person among the cards. */
+    let leftLists: readonly string[] = [];
 
     function createList(): SmartList {
       return createSmartList({
         deps: {
-          ...{ view, accounts, account, languages, clock, log },
+          ...{ accounts, account, languages, clock, log },
+          view: isTop ? { ...view, together: ALWAYS } : view,
           indexes: {
             plan: writable([]),
             refOf: () => null,
@@ -186,7 +217,7 @@ export function createSalonEntryTitles(deps: SalonEntryTitlesDeps): SalonEntryTi
             leave: () => undefined,
           },
         },
-        pages,
+        pages: { ...pages, maxCards: isTop ? Math.min(TOP_CARDS, pages.maxCards) : pages.maxCards },
         titles: {
           isThere: () => answers.isThere(),
           refOf: (one) => answers.refOf(togetherOf(one)),
@@ -198,9 +229,12 @@ export function createSalonEntryTitles(deps: SalonEntryTitlesDeps): SalonEntryTi
             counts.set(one.id, genres);
             countRows();
           }),
+        questionOf: (id) => JSON.stringify(togetherOf(id)),
         serverOf,
-        keep: limits.aheadCards,
+        // By rank, the first cards are right only once all have answered.
+        keep: isTop ? 0 : limits.aheadCards,
         drawEveryMs: limits.drawEveryMs,
+        onDrawn,
       });
     }
 
@@ -315,6 +349,16 @@ export function createSalonEntryTitles(deps: SalonEntryTitlesDeps): SalonEntryTi
       return last < 0 ? now.cards.length + left : last + 1;
     }
 
+    /** Those that only an index can say, and whose index has failed. */
+    function notesNow(): readonly GroupNote[] {
+      if (from === undefined) return [];
+      const listed = (what.lists?.members ?? []).map(({ accountId }) => accountId);
+      return (list?.failed() ?? [])
+        .flatMap((one) => togetherOf(one).all)
+        .filter((accountId) => !listed.includes(accountId))
+        .map((accountId) => ({ accountId, error: AWAY }));
+    }
+
     function indexState(now: SmartCards): SalonTitlesState {
       if (now.s !== 'ready') return LOADING;
       const rows = now.cards.map(cardOf).filter((card) => !byLists.isLeftOut(card));
@@ -325,14 +369,16 @@ export function createSalonEntryTitles(deps: SalonEntryTitlesDeps): SalonEntryTi
           ? isNear
             ? 'coming'
             : 'below'
-          : now.end === 'cut' || rows.length >= limits.maxCards
-            ? 'over'
+          : now.end === 'cut' || rows.length >= maxCards
+            ? isTop && rows.length >= maxCards
+              ? 'none'
+              : 'over'
             : 'none';
       return {
         s: 'ready',
         rows: phase === 'after' ? first.filter((card) => !byLists.isLeftOut(card)) : rows,
         reading: { read: 0, lists, rest },
-        notes: [],
+        notes: notesNow(),
         ...(now.waiting > 0 && phase === 'index' ? { waiting: now.waiting } : {}),
       };
     }
@@ -345,18 +391,100 @@ export function createSalonEntryTitles(deps: SalonEntryTitlesDeps): SalonEntryTi
       return { ...now, reading: { ...now.reading, rest: 'over' } };
     }
 
+    function withNotes(now: SalonTitlesState): SalonTitlesState {
+      const notes = notesNow();
+      if (now.s !== 'ready' || notes.length === 0) return now;
+      return { ...now, notes: [...now.notes, ...notes] };
+    }
+
+    /** The card that is there, with the copies of now: it keeps its key and the copy that it shows. */
+    function renewed(card: TitleCard, now: TitleCard): TitleCard {
+      const [head] = card.sources;
+      const isHead = (one: AccountItem): boolean =>
+        one.accountId === head.accountId && one.itemKey === head.itemKey;
+      const copies = [...now.sources.filter(isHead), ...now.sources.filter((one) => !isHead(one))];
+      const [lead = now.sources[0], ...others] = copies;
+      return sameList(card.sources, copies) ? card : { key: card.key, sources: [lead, ...others] };
+    }
+
+    /** What is there while it `stays`: no card less until all is read again, and the new ones after it. */
+    function inPlace(next: SalonTitlesState): SalonTitlesState {
+      const was = state.get();
+      if (stays === null || was.s !== 'ready' || next.s === 'failed') return next;
+      const isRead = next.s === 'ready' && ['none', 'over'].includes(next.reading.rest);
+      const found = next.s === 'ready' ? next.rows : [];
+      const byKey = new Map(found.map((card) => [card.key, card]));
+      const idOf = ({ accountId, itemKey }: AccountItem): string => `${accountId} ${itemKey}`;
+      /** Made for the first card that has another key now: nearly none has. */
+      let byCopy: ReadonlyMap<string, TitleCard> | undefined;
+      const nowOf = ({ key, sources }: TitleCard): TitleCard | undefined => {
+        const now = byKey.get(key);
+        if (now !== undefined) return now;
+        byCopy ??= new Map(
+          found.flatMap((card) => card.sources.map((copy) => [idOf(copy), card] as const)),
+        );
+        return byCopy.get(idOf(sources[0]));
+      };
+      const isHere = ({ accountId, libraryKey }: AccountItem): boolean =>
+        takePart.get().includes(accountId) && account(accountId)?.libraryKey === libraryKey;
+      const isUnread = (card: TitleCard): boolean => !isRead && card.sources.every(isHere);
+      let rows: readonly TitleCard[];
+      if (stays === 'read' && held === 0) {
+        // Nobody is among them: what was read has its order, and the others go as they are read.
+        const unread = was.rows.filter((card) => nowOf(card) === undefined && isUnread(card));
+        if (unread.length === 0) {
+          stays = null;
+          return next;
+        }
+        rows = [...found, ...unread];
+      } else {
+        const left = new Set(found);
+        const kept = was.rows.flatMap((card): readonly TitleCard[] => {
+          const now = nowOf(card);
+          if (now !== undefined) return left.delete(now) ? [renewed(card, now)] : [];
+          return isUnread(card) ? [card] : [];
+        });
+        rows = [...kept, ...left];
+      }
+      if (next.s === 'ready') return { ...next, rows };
+      const reading = { read: 0, lists: listsLeft()?.members.length ?? 0, rest: 'coming' } as const;
+      return { s: 'ready', rows, reading, notes: notesNow() };
+    }
+
+    /** An index that gave nothing is asked again beside the cards: nobody can say that they are all. */
+    function orComing(next: SalonTitlesState): SalonTitlesState {
+      if (from === undefined || next.s !== 'ready' || next.reading.rest !== 'none') return next;
+      const isAsked = (list?.lacking().length ?? 0) > (list?.failed().length ?? 0);
+      return isAsked ? { ...next, reading: { ...next.reading, rest: 'coming' } } : next;
+    }
+
+    /** One that fails again changes no card, and its note is back all the same. */
+    function onDrawn(): void {
+      if (from === undefined) return;
+      const now = JSON.stringify([list?.lacking(), list?.failed()]);
+      if (now === lacked) return;
+      lacked = now;
+      draw();
+    }
+
+    /** What is there stays while somebody is asked again. By rank, the list itself sees to it. */
+    function stay(): void {
+      const now = state.get();
+      if (from !== undefined && !isTop && now.s === 'ready' && now.rows.length > 0) stays = 'still';
+    }
+
     function draw(): void {
       if (current === null) return;
       let next: SalonTitlesState;
       if (awaits !== undefined) next = awaits === 'lists' ? LOADING : { s: 'failed', ...awaits };
       else if (phase === 'asking' || !mayShow()) next = LOADING;
-      else if (tail !== undefined) next = orOver(tail.state.get());
+      else if (tail !== undefined) next = withNotes(orOver(tail.state.get()));
       else if (phase === 'lists') {
         // No index answers, and no name says it.
         const [one] = accounts.get();
-        const error = appError('COMPANION_UNAVAILABLE', 'search');
-        next = one === undefined ? LOADING : { s: 'failed', accountId: one.id, error };
+        next = one === undefined ? LOADING : { s: 'failed', accountId: one.id, error: AWAY };
       } else next = index === undefined ? LOADING : indexState(index.state.get());
+      next = inPlace(orComing(next));
       if (next.s === 'ready' && rowsUnder.length > 0) next = { ...next, narrowBy: rowsUnder };
       if (next.s === 'loading' && state.get().s === 'loading') return;
       state.set(next);
@@ -423,7 +551,7 @@ export function createSalonEntryTitles(deps: SalonEntryTitlesDeps): SalonEntryTi
         if (now.cards.length === 0) return;
         closeTail();
         settleOn('index');
-      } else if (now.cards.length >= limits.maxCards) {
+      } else if (isTop || now.cards.length >= maxCards) {
         closeTail();
         settleOn('index');
       } else {
@@ -463,7 +591,7 @@ export function createSalonEntryTitles(deps: SalonEntryTitlesDeps): SalonEntryTi
       // It is in order again, unless the person comes back among the cards.
       if (!wasHeld) visit.settle();
       onIndex(visit.state.get());
-      if (phase !== 'asking') return;
+      if (phase !== 'asking' || from !== undefined) return;
       stopWaiting = clock.after(limits.indexAloneMs, () => {
         const lists = listsLeft(true);
         if (phase === 'asking' && lists !== null) openTail(lists, []);
@@ -490,7 +618,8 @@ export function createSalonEntryTitles(deps: SalonEntryTitlesDeps): SalonEntryTi
     }
 
     function goOnByLists(): boolean {
-      const lists = phase === 'lists' && wasHeld ? listsLeft(true) : null;
+      const canGoOn = phase === 'lists' && wasHeld && from === undefined;
+      const lists = canGoOn ? listsLeft(true) : null;
       if (lists === null) return false;
       openTail(lists, first);
       askGenres();
@@ -498,8 +627,47 @@ export function createSalonEntryTitles(deps: SalonEntryTitlesDeps): SalonEntryTi
       return true;
     }
 
+    const listsNow = (): readonly string[] =>
+      (listsLeft(true)?.members ?? []).map(
+        ({ accountId, category: { id } }) => `${accountId} ${id}`,
+      );
+
+    /** Who was asked is asked the same: nobody has left, and nothing is hidden that wasn't. */
+    const goesOn = (now: readonly AskedTogether[]): boolean =>
+      together
+        .get()
+        .every((one) =>
+          now.some(
+            ({ first: id, request, all }) =>
+              id === one.first &&
+              request === one.request &&
+              one.all.every((member) => all.includes(member)),
+          ),
+        );
+    const hasJoined = (now: readonly AskedTogether[]): boolean =>
+      goesOn(now) && now.some(({ first: id }) => !together.get().some((one) => one.first === id));
+
+    /** Opened again, with the person about to be among the cards: what was hidden meanwhile is gone. */
+    function comeBack(): void {
+      const now = answers.whoIsAsked(what);
+      const lists = new Set(listsNow());
+      if (!goesOn(now) || !leftLists.every((one) => lists.has(one))) stays = null;
+      else if (hasJoined(now)) stay();
+    }
+
     /** The rail has the entry anew, or what a library shows has changed. */
     function changed(): void {
+      if (from !== undefined && phase !== 'asking' && phase !== 'index') {
+        const isJoin = hasJoined(answers.whoIsAsked(what));
+        if (isJoin) stay();
+        if (isJoin && phase === 'lists') {
+          // By where films were made only an index says it all: one that joins is asked.
+          closeTail();
+          ask();
+          draw();
+          return;
+        }
+      }
       if (phase === 'lists') {
         const lists = listsLeft(true);
         if (lists === null) closeTail();
@@ -515,8 +683,9 @@ export function createSalonEntryTitles(deps: SalonEntryTitlesDeps): SalonEntryTi
       const isKept = before.every((one) =>
         now.some((next) => JSON.stringify(next) === JSON.stringify(one)),
       );
-      // Those that come after the indexes had ended give their lists, so that nothing moves.
-      if (phase === 'after' && isKept) {
+      // Those that come after the indexes had ended give their lists, so that nothing moves. By where films
+      // were made there is none for them: they are asked, and the first cards keep their places all the same.
+      if (phase === 'after' && isKept && (from === undefined || now.length === before.length)) {
         const lists = listsLeft();
         if (lists === null) closeTail();
         else if (tail === undefined) openTail(lists, first);
@@ -546,6 +715,8 @@ export function createSalonEntryTitles(deps: SalonEntryTitlesDeps): SalonEntryTi
 
     function close(): void {
       wasHeld = held > 0;
+      if (stays !== null) stays = wasHeld ? 'still' : null;
+      leftLists = wasHeld && from !== undefined ? listsNow() : [];
       held = 0;
       current = null;
       for (const stop of stops) stop();
@@ -557,7 +728,6 @@ export function createSalonEntryTitles(deps: SalonEntryTitlesDeps): SalonEntryTi
     }
 
     return {
-      id,
       startedAt,
       open(entry: SalonEntry, row: SalonRow | null): SalonEntryVisit {
         const visit = {};
@@ -565,7 +735,12 @@ export function createSalonEntryTitles(deps: SalonEntryTitlesDeps): SalonEntryTi
         current = visit;
         awaits = entry.awaits;
         what = askedBy(entry, row);
-        stops = [languages.onChanged(changed), deps.capabilities.subscribe(askGenres)];
+        if (wasHeld && from !== undefined) comeBack();
+        const chosenAnew = (): void => {
+          stays = null;
+          changed();
+        };
+        stops = [languages.onChanged(chosenAnew), deps.capabilities.subscribe(askGenres)];
         if (awaits !== undefined) {
           phase = 'asking';
           draw();
@@ -596,13 +771,28 @@ export function createSalonEntryTitles(deps: SalonEntryTitlesDeps): SalonEntryTi
             }
           }),
           settle: whileOpen(() => {
+            if (stays !== null) {
+              stays = 'read';
+              held = 0;
+              draw();
+            }
             if (phase !== 'index') return;
             held = 0;
             index?.settle();
           }),
           retry: whileOpen(() => {
             if (awaits !== undefined) return;
-            if (tail !== undefined) tail.retry();
+            if (from !== undefined && index !== undefined) {
+              // The home server is asked again, whatever lists are there beside it.
+              stay();
+              if (phase === 'lists') {
+                closeTail();
+                phase = 'asking';
+              } else tail?.retry();
+              index.retry();
+              onIndex(index.state.get());
+              draw();
+            } else if (tail !== undefined) tail.retry();
             else if (index === undefined) ask();
             else {
               if (phase === 'lists') phase = 'asking';
@@ -637,11 +827,10 @@ export function createSalonEntryTitles(deps: SalonEntryTitlesDeps): SalonEntryTi
 
   return {
     open(entry, row = null) {
-      const { id, kind, about } = entry.category;
       const key = keyOf(entry, row);
       if (kept?.key !== key || !isGood(kept.entry.startedAt, entry)) {
         forget();
-        kept = { key, entry: createEntry(kind as SmartKind, id, about === 'adult') };
+        kept = { key, entry: createEntry(entry) };
       }
       return kept.entry.open(entry, row);
     },

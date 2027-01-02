@@ -104,6 +104,7 @@ export function createSalonTitlesParts(
   const titles = createSalonEntryTitles({
     ...shared,
     rails,
+    origins,
     maxCopies: maxCopiesOf(maxCategoryBytes),
   });
   // Opening a section may prepare an index, later, once a day a server (OD-30 item 2).

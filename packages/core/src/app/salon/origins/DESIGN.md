@@ -40,11 +40,15 @@ That this device had the years is one yes or no that it keeps over a start. Noth
 - **After a change of filters they stay until all have answered,** then change once. What the household hides is asked again in the same way. When nobody answers, they stay for good, and `isAway` says so.
 - From a row that only lists' names make (Ramadan, 4K), a filter opens All years: no name says a rating.
 - A row that is held never leaves, and has `isEmpty` when nothing is in it. **But what the household switched off is gone at once,** held or remembered, before anybody answers: the adult entry when no library that takes part shows adult titles, and an entry that was taken off the rail. All years of the same place is open then. While a library's choices are being read, it shows none.
-- **An account joins or leaves while the section is open:** the rail stays on the screen as long as an account whose years are on it takes part. The newcomer is asked and adds its rows, one that left takes its own along. Else which rail it is is decided anew.
+- **An account joins or leaves while the section is open:** the rail stays on the screen as long as an account whose years are on it takes part. The newcomer is asked and adds its rows, one that left takes its own along. Else which rail it is is decided anew; but today's rail, once it is there, stays until the next opening.
 - A refusal that isn't a 404 is one account's fault: it joins by its lists' names. When every index refuses a change of filters, the rail stays as it was and `isAway` says so, as after a silence. `isAway` ends when somebody answers, not by what is known from before.
 
 ## 4. The cards (the second pull request)
-The reader of US-72 (`../entry-titles.ts`) with the question of the rail: no list beside it, by `order: 'top'` for Best rated and the Top 500. There 500 cards make it whole; elsewhere 2,000 are the most (`rest: 'over'`, "the older ones are under their years"). The scores stay in the list that puts the pages in order. While the home server may answer, the lists are never read in its place: when nobody answers, the state is `failed`.
+The reader of US-72 (`../entry-titles.ts`) with the question of the rail: no list beside it, by `order: 'top'` for Best rated and the Top 500. There 500 cards make it whole, once every index that was asked has answered; elsewhere 2,000 are the most (`rest: 'over'`, "the older ones are under their years"). The scores stay in the list that puts the pages in order. While the home server may answer, the lists are never read in its place: when nobody answers, the state is `failed`.
+
+**The Top 500 and Best rated are by rank:** once all have answered, the first card is the best one. A late title takes its place at once while nobody is among the cards; else it waits (`waiting`, and not whole) until `settle`. So the place that a screen says is right as soon as the list is whole. **A title is there once, with one account too** (05 §4.7.1): its copies in HD and 4K are one card, the first in the index's order; in every other entry with one account each copy is a card (US-71 AC12).
+
+**What is there stays while somebody is asked again:** by Try again, or because an account with an index joins, also an entry that the lists opened or that has failed. No card goes or moves meanwhile, and what comes goes after them. `settle` puts them in order: the titles of the indexes, then the lists; in a long entry those that were read again go first, and the others stay below until they are read. The entry isn't whole while an index that gave nothing is asked again, and its note is back when it fails again. What the household hides is gone at once all the same.
 
 Two pages of two writings (`builtAt`, `filledAt`): that index is asked again from the start, as far as it had come; what it gave already is passed over and the rest goes to the end. The entry isn't whole meanwhile.
 
@@ -69,7 +73,15 @@ Two pages of two writings (`builtAt`, `filledAt`): that index is asked again fro
 - one that joins, comes back or leaves: the rail is never torn down, also while a filter is being answered
 - adult titles switched off, while the section is open on them and since it was left: gone at once, at a new start too
 - a row by lists' names before they are known: nothing asked, then its cards, or All years, or a failure that says so
-- nobody answers: Try again asks, and the rail stays as it was
+- nobody answers: Try again asks, and the rail stays as it was; a filter that was refused and is taken off asks too
 - 30 random steps, by seed: the open row is on the rail, none is there twice, nothing switched off shows
+
+*Who is late, joins or is asked again (`origin-late.test.ts`):*
+- the best are in order once all have answered, with the person among the cards or not, and beyond 500; never whole before
+- with one account a title is among the best once, and each copy is a card elsewhere
+- an index joins an entry that the lists opened, or that has failed
+- Try again at the foot, an account that joins, a Back: no card less, none moves; what is hidden goes
+- after Try again, back at the top: the newest first, also with more pages below; an index that was built meanwhile is asked; one that is silent again has its note back
+- random steps, by seed, over all three; twenty accounts that come one after another: one first page each
 
 *The cards (`origin-titles.test.ts`):* each title once over the accounts; the Top 500 by its scores, 500 cards at most (B11); `isWhole` (B12); another writing between two pages; an index that is silent; the lists of an account without one; more than 2,000 cards.

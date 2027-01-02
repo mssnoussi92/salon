@@ -6,6 +6,7 @@
 // - One request at a time for an account. What the person leaves is aborted, and an answer that comes
 //   all the same is dropped: its signal has aborted.
 // - An account that gives nothing keeps what it gave, is named in the line, and stops nobody.
+// - One that joins is asked beside the others, who keep what they gave and aren't asked again.
 // - Logs carry counts, codes and times: no filter, no entry, no title, no account (rule 12).
 import {
   toAppError,
@@ -28,7 +29,7 @@ import {
   type AccountTitles,
   type AskedAccount,
 } from './account-titles.ts';
-import { mergeSteps, type MergedCards, type MergeOptions } from './merge.ts';
+import { addedAt, mergeSteps, type MergedCards, type MergeOptions } from './merge.ts';
 import type { AccountCount, SmartCards, SmartPages, SmartTitlesDeps, SmartVisit } from './types.ts';
 
 export interface SmartListDeps {
@@ -42,6 +43,8 @@ export interface SmartListDeps {
   readonly asked: ReadableStore<readonly AccountId[]>;
   /** One of them, asked what the list is about. */
   readonly of: (account: Account) => AskedAccount;
+  /** What `of` would ask it now, when that can change by itself: who is asked something else begins anew. */
+  readonly questionOf?: (id: AccountId) => string;
   /** The totals of the first pages, for who draws the rail. */
   readonly answered?: (totals: readonly AccountCount[]) => void;
   readonly serverOf?: MergeOptions['serverOf'];
@@ -55,6 +58,8 @@ export interface SmartListDeps {
    * 22 accounts takes 20 ms and more, at each answer. Absent: each at once.
    */
   readonly drawEveryMs?: number;
+  /** After each drawing, also one that changes no card: who lacks may be another (`SmartList.lacking`). */
+  readonly onDrawn?: () => void;
 }
 
 export interface SmartList {
@@ -64,6 +69,8 @@ export interface SmartList {
   askAgain(): void;
   /** The accounts that haven't given all that the list needs: they failed, or have no index. */
   lacking(): readonly AccountId[];
+  /** Those of them that are on their way no more. */
+  failed(): readonly AccountId[];
   /** The films that wait (`MergedCards.above`). */
   above(): readonly TitleCard[];
   /** Lets everything go. */
@@ -74,6 +81,8 @@ export interface SmartList {
 interface Part {
   readonly account: Account;
   readonly asked: AskedAccount;
+  /** `SmartListDeps.questionOf`, when it was made. */
+  readonly question: string | undefined;
   /** Newest first; after a change those of before, until its new first page is there. */
   copies: readonly KeyedCopy[];
   /** Those it had before its first page was asked again: one that didn't change stays the same object. */
@@ -136,10 +145,12 @@ export function createSmartList({
   titles,
   asked: inOrder,
   of,
+  questionOf,
   answered,
   serverOf,
   keep = 0,
   drawEveryMs,
+  onDrawn,
 }: SmartListDeps): SmartList {
   const { view, accounts, indexes, clock, log } = deps;
   const state = writable(LOADING, sameState);
@@ -178,6 +189,9 @@ export function createSmartList({
   let isLate = true;
   /** When a first page was asked; undefined once the log has said how long they took. */
   let askedAt: number | undefined;
+  /** What puts a copy in order, when it isn't its day (`AccountPage.values`). */
+  const values = new WeakMap<AccountItem, number>();
+  const orderBy = (copy: AccountItem): number => values.get(copy) ?? addedAt(copy.item);
   /** The accounts that didn't answer, logged once until they do. */
   const leftOut = new Set<AccountId>();
 
@@ -217,6 +231,7 @@ export function createSmartList({
     } else {
       state.set({ s: 'failed', ...(error === undefined ? {} : { error }) });
     }
+    onDrawn?.();
   }
 
   /** Cards that may be shown: `ahead` at a time, so a grid that scrolls isn't merged at every row. */
@@ -267,6 +282,7 @@ export function createSmartList({
         maxCards: pages.maxCards,
         held: shown.slice(0, still),
         serverOf,
+        orderBy,
       },
     );
     const wereAsked = new Set(giving.filter(({ isAsking }) => isAsking));
@@ -332,7 +348,7 @@ export function createSmartList({
 
   // --- Asking -----------------------------------------------------------------------------------
 
-  function took(part: Part, { copies, given, total }: AccountPage): void {
+  function took(part: Part, { copies, given, total, values: inOrderBy }: AccountPage): void {
     const isFirst = part.at === 0;
     if (isFirst) part.before = new Map(part.copies.map((one) => [one.copy.itemKey, one]));
     const keyed = copies.map((copy): KeyedCopy => {
@@ -340,6 +356,10 @@ export function createSmartList({
       const isSame = was !== undefined && JSON.stringify(was.copy) === JSON.stringify(copy);
       return isSame ? was : (keyCopies([copy])[0] as KeyedCopy);
     });
+    for (const [at, { copy }] of keyed.entries()) {
+      const value = inOrderBy?.[at];
+      if (value !== undefined) values.set(copy, value);
+    }
     part.copies = isFirst ? keyed : [...part.copies, ...keyed];
     part.at += given;
     // An empty page is the last one, whatever the total says.
@@ -458,6 +478,16 @@ export function createSmartList({
       list.map(({ id, sourceKey, libraryKey }) => [id, sourceKey, libraryKey]),
     ]);
 
+  const partOf = (
+    account: Account,
+    asked: AskedAccount,
+    copies: readonly KeyedCopy[] = [],
+  ): Part => ({
+    ...{ account, asked, copies, question: questionOf?.(account.id) },
+    ...{ before: new Map(), at: 0, total: undefined, ref: null },
+    ...{ isAsking: false, isCut: false, isSlow: false, error: undefined },
+  });
+
   /** Asks every account from its first page. The cards stay, without what no library shows any more. */
   function startOver(): void {
     endRound();
@@ -471,16 +501,13 @@ export function createSmartList({
     ];
     const left = new Set<AccountItem>();
     const before = new Map(parts.map((part) => [part.account.id, part.copies]));
-    parts = now.map((account): Part => {
+    parts = now.map((account) => {
       const { id, libraryKey } = account;
       const asked = of(account);
       const own = known.filter((one) => one.accountId === id && one.libraryKey === libraryKey);
       for (const copy of asked.stillShown(own)) left.add(copy);
-      return {
-        ...{ account, asked, before: new Map(), at: 0, total: undefined, ref: null },
-        ...{ isAsking: false, isCut: false, isSlow: false, error: undefined },
-        copies: (before.get(id) ?? []).filter(({ copy }) => left.has(copy)),
-      };
+      const copies = (before.get(id) ?? []).filter(({ copy }) => left.has(copy));
+      return partOf(account, asked, copies);
     });
     const isLeft = (copy: AccountItem): boolean => left.has(copy);
     held = onlyWith(shown.slice(0, held), isLeft).length;
@@ -502,6 +529,29 @@ export function createSmartList({
     else show();
   }
 
+  /** Others have come, and nothing else has changed: they alone are asked. False: it isn't so. */
+  function takeIn(now: readonly Account[]): boolean {
+    if (isOld || parts.length === 0 || together !== view.together.get()) return false;
+    const isAsBefore = ({ account, question }: Part): boolean =>
+      now.some(
+        ({ id, sourceKey, libraryKey }) =>
+          id === account.id &&
+          sourceKey === account.sourceKey &&
+          libraryKey === account.libraryKey &&
+          questionOf?.(id) === question,
+      );
+    if (!parts.every(isAsBefore)) return false;
+    const before = new Map(parts.map((part) => [part.account.id, part]));
+    parts = now.map((account) => before.get(account.id) ?? partOf(account, of(account)));
+    partsKey = keyOf(now);
+    // Nobody has said yet that these are all.
+    end = 'more';
+    askIndexed();
+    if (isBehind || !parts.some(isBeginning)) update();
+    else show();
+    return true;
+  }
+
   /** As it was left: only what was on its way, or had failed, is asked again. */
   function goOn(): void {
     isLate = true;
@@ -515,7 +565,7 @@ export function createSmartList({
     const now = accountsNow();
     // A switch leaves nobody in use for a moment: the next one is on its way.
     if ((now.length === 0 && parts.length > 0) || keyOf(now) === partsKey) return;
-    startOver();
+    if (!takeIn(now)) startOver();
     if (hasStayed) followBuilds();
   }
 
@@ -574,6 +624,11 @@ export function createSmartList({
     hasStayed = false;
   }
 
+  const isLacking = ({ error, ref, total }: Part): boolean =>
+    error !== undefined || ref === null || total === undefined;
+  const idsOf = (some: readonly Part[]): readonly AccountId[] =>
+    some.map(({ account }) => account.id);
+
   return {
     open() {
       const visit = {};
@@ -612,12 +667,8 @@ export function createSmartList({
     },
 
     askAgain,
-    lacking: () =>
-      parts
-        .filter(
-          ({ error, ref, total }) => error !== undefined || ref === null || total === undefined,
-        )
-        .map(({ account }) => account.id),
+    lacking: () => idsOf(parts.filter(isLacking)),
+    failed: () => idsOf(parts.filter((part) => isLacking(part) && !part.isAsking)),
     above: () => above,
 
     drop() {
