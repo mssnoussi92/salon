@@ -41,11 +41,14 @@ import {
   itemOf,
   ITEMS_PER_BLOCK,
   NUMBERS,
+  ORIGINS,
   rowOf,
   RULES,
+  SCORES,
   type FileHeader,
   type ItemRow,
 } from './rows.ts';
+import { railByNames, type RailFacts } from './title-origins.ts';
 import type { FileProblem, IndexFile } from './types.ts';
 import { bytesToPack, tooHeavy } from './weigh.ts';
 import type { Unbroken } from './worker-end.ts';
@@ -389,6 +392,9 @@ async function readFrom<T>(
 
 /** A list of one byte each, never a view on the member: its memory is given back. */
 const copyOf = (bytes: Buffer): Uint8Array => new Uint8Array(bytes);
+/** The same of two bytes each. */
+const pairsOf = (bytes: Buffer): Uint16Array =>
+  Uint16Array.from({ length: bytes.byteLength / 2 }, (_, at) => bytes.readUInt16LE(at * 2));
 
 /** What `read` makes of a list that must have this length in bytes. */
 const listOf = <T>(
@@ -442,10 +448,21 @@ async function factsOf(
     ratings: await listOf(memberOf('ratings'), titles, copyOf),
     years: await listOf(memberOf('years'), titles, copyOf),
     languages: await listOf(memberOf('languages'), titles, copyOf),
-    genres: await listOf(memberOf('genres'), titles * 2, (bytes) =>
-      Uint16Array.from({ length: titles }, (_, at) => bytes.readUInt16LE(at * 2)),
-    ),
+    genres: await listOf(memberOf('genres'), titles * 2, pairsOf),
   };
+}
+
+/** The two lists of the rail, from the members under their names; undefined when one isn't there. */
+async function railOf(
+  { facts = {} }: FileHeader,
+  members: readonly Buffer[],
+  titles: number,
+): Promise<RailFacts | undefined> {
+  const names = Object.keys(facts);
+  if (![ORIGINS, SCORES].every((list) => names.includes(list))) return undefined;
+  const listIn = (list: string): Promise<Uint16Array> =>
+    listOf(members[names.indexOf(list)], titles * 2, pairsOf);
+  return { isSorted: true, origins: await listIn(ORIGINS), scores: await listIn(SCORES) };
 }
 
 /**
@@ -523,6 +540,12 @@ export interface OpenIndex {
    * has none until its account's next build.
    */
   readonly facts: TitleFacts | undefined;
+  /**
+   * What the rail of films and series asks (CMP-08). Of a file without the two lists, one that the film
+   * database hasn't been through, it is made from the lists' names, the first time that it is asked.
+   * undefined: as `facts`.
+   */
+  readonly rail: () => RailFacts | undefined;
   /** The positions of a category's titles, in the provider's order (CMP-05). */
   readonly positionsIn: (kind: CatalogueKind, categoryId: string) => Uint32Array;
   /**
@@ -537,6 +560,15 @@ export interface OpenIndex {
   readonly bytes: number;
 }
 
+/** Which writing of an index an answer is from: a build's, and the film database's over it (CMP-08). */
+export const writingOf = ({
+  builtAt,
+  filledAt,
+}: FileHeader): { readonly builtAt: number; readonly filledAt?: number } => ({
+  builtAt,
+  ...(filledAt !== undefined && { filledAt }),
+});
+
 /** Reads the first line alone, and compares it with the size of the file. */
 export function readIndexHeader(path: string): Promise<Result<FileHeader, FileProblem>> {
   return fromFile(path, async (file) => (await headerIn(file)).header);
@@ -550,14 +582,18 @@ export function openIndexFile(path: string): Promise<Result<OpenIndex, FileProbl
     const sizes = [...header.matcher, ...factSizesOf(header)];
     const lists = await membersAt(file, end, sizes);
     const { packed, bytes } = await packedOf(lists, titles);
-    const facts = await factsOf(header, lists.slice(MATCHER_MEMBERS), titles);
-    const factBytes = sum(Object.values(facts ?? {}).map(lengthOf));
+    const factMembers = lists.slice(MATCHER_MEMBERS);
+    const facts = await factsOf(header, factMembers, titles);
+    let rail = facts && (await railOf(header, factMembers, titles));
+    // The rail's two lists as well, whether they are there or made later.
+    const factBytes = facts ? sum(Object.values(facts).map(lengthOf)) + titles * 4 : 0;
     const blocks = await membersAt(file, end + sum(sizes), header.items);
     return {
       header,
       search: searchEngineOf(packed),
       rows: packed,
       facts,
+      rail: () => (rail ??= facts && railByNames(header.categories, packed, facts)),
       positionsIn: (kind, categoryId) => positionsIn(packed, kind, categoryId),
       async itemsAt(positions) {
         // Where it stands, not what it is: a wrong position can be `undefined`, as one read past the

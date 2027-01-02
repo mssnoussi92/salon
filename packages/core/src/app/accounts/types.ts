@@ -145,9 +145,11 @@ export interface SessionService {
   readonly active: ReadableStore<ActiveSession | null>;
   /**
    * Start-up (03 §4.1): reads the saved accounts and opens the session of the active one (the first
-   * in order when none is marked), then checks its status in the background. Resolves with it, or
-   * null with no account. Rejects with an AppFailure, op `start`, when the accounts can't be read
-   * or that session can't open; `accounts` then holds what was read. Once only.
+   * in order when none is marked; when its secrets are gone, the first that has its own, for this
+   * time), then checks its status in the background. Resolves with it, or null with no account.
+   * Rejects with an AppFailure, op `start`, when the accounts can't be read or that session can't
+   * open (STORAGE_LOST: no account has its secrets); `accounts` then holds what was read, and an
+   * account without its secrets has the `checkError` STORAGE_LOST. Once only.
    */
   start(): Promise<ActiveSession | null>;
   /**

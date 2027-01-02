@@ -45,6 +45,7 @@ class MainActivity : ComponentActivity() {
             override val edges get() = covered
             override val hidden get() = shown.hidden
             override val network get() = calls
+            override val kept by lazy { Kept.of(this@MainActivity) }
             override fun open(load: Load, to: Stream.Listener) =
                 MediaStream(this@MainActivity, load, stage, { userAgent }, { on -> keepScreenOn(on) }, to)
             override fun arrange(place: Place) = stage.arrange(place)

@@ -19,8 +19,15 @@ import kotlin.concurrent.thread
  * - `keep/<file>`: as `movie`, but the line that sends elsewhere stays until the player leaves it;
  * - `cut/<file>`: breaks in the middle, once; `cuts/<file>`: there, and at once each time after.
  * `/player_api.php?…` gets what [api] says. A `live` playlist is one of `hls`.
+ *
+ * [goodbyeMs]: how late the goodbye of a caller may be when the next one comes. None on a computer, where
+ * `WireTest` holds the app to its order. A busy emulator was seen to bring one 4 to 8 ms late.
  */
-internal class Panel(private val api: (String) -> String? = { null }, private val file: (String) -> ByteArray) : AutoCloseable {
+internal class Panel(
+    private val api: (String) -> String? = { null },
+    private val goodbyeMs: Int = 0,
+    private val file: (String) -> ByteArray,
+) : AutoCloseable {
     private val door = ServerSocket(0, 50, InetAddress.getByName("127.0.0.1"))
     val address = "http://127.0.0.1:${door.localPort}"
 
@@ -51,9 +58,10 @@ internal class Panel(private val api: (String) -> String? = { null }, private va
         thread(isDaemon = true) {
             while (!door.isClosed) {
                 val call = Call(runCatching { door.accept() }.getOrNull() ?: break)
-                // The one before has said goodbye before this one came, or it hasn't.
-                val before = there
                 val came = System.nanoTime()
+                // The one before has said goodbye before this one came, or it hasn't.
+                var before = there
+                while (before.isNotEmpty() && System.nanoTime() - came < goodbyeMs * 1_000_000) before = there
                 most = maxOf(most, before.size + 1)
                 // Read before anyone looks at it: [isOver] is for what comes after a request.
                 val lines = try {

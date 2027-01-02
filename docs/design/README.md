@@ -1,6 +1,6 @@
 # The look "Le salon", in pictures
 
-One picture per screen of the new look, in its colouring **Velours** ([OD-22](../decisions-log.md)). They were drawn for Salon in December 2026; the words are French, one of the app's two languages.
+One picture per screen of the new look, in its colouring **Velours** ([OD-22](../decisions-log.md)). They were drawn for Salon in December 2026, and five on 2027-01-01 (films by language and by year, `UI-22`); the words are French, one of the app's two languages.
 
 - **Everything in them is invented:** the channels, their logos, the films, the series, the posters, the programmes, the accounts, and the people in the credits (`phone-end-episode`, `phone-still-watching`). Salon ships with no content ([ADR-0001](../adr/0001-content-free-household-only-player.md)), and nothing in this folder goes into a build.
 - **[docs/05](../05-ux-design.md) wins.** Where a picture and that document differ, build what the document says. The differences we know are listed below.
@@ -15,6 +15,7 @@ One picture per screen of the new look, in its colouring **Velours** ([OD-22](..
 | Live TV · the sheet of a channel (Right), with its evening | [tv-live](tv-live.webp) · [tv-channel-sheet](tv-channel-sheet.webp) | §4.6, §2.17 |
 | The same sheet, an earlier drawing | [tv-row-options](tv-row-options.webp) | §4.6 |
 | Movies (Series is the same) · the accounts' sheet, with the category's choices | [tv-films](tv-films.webp) · [tv-accounts](tv-accounts.webp) | §4.7, §4.4 |
+| Movies by language and by year: the years, two filters on · the languages, with the countries of Arabic · the filters | [tv-films-years](tv-films-years.webp) · [tv-films-languages](tv-films-languages.webp) · [tv-films-filters](tv-films-filters.webp) | §4.7.1 |
 | A film · a film of which the provider says nothing | [tv-film](tv-film.webp) · [tv-film-bare](tv-film-bare.webp) | §4.8 |
 | A series | [tv-series](tv-series.webp) | §4.9 |
 | Player: live · its channel list | [tv-player-live](tv-player-live.webp) · [tv-player-list](tv-player-list.webp) | §4.11.3 |
@@ -30,6 +31,7 @@ One picture per screen of the new look, in its colouring **Velours** ([OD-22](..
 | Screen | Picture | docs/05 |
 |---|---|---|
 | Phone: Home · Live TV · Movies | [phone-home](phone-home.webp) · [phone-live](phone-live.webp) · [phone-films](phone-films.webp) | §4.5, §4.6, §4.7 |
+| Phone: Movies by language and by year · its filters | [phone-films-years](phone-films-years.webp) · [phone-films-filters](phone-films-filters.webp) | §4.7.1 |
 | Phone: Home, nothing watched yet · an account ends in 3 days · in 5 hours | [phone-home-empty](phone-home-empty.webp) · [phone-home-expiry-days](phone-home-expiry-days.webp) · [phone-home-expiry-hours](phone-home-expiry-hours.webp) | §4.5, §4.4 |
 | Phone: the sheet of a channel, with its evening | [phone-channel-sheet](phone-channel-sheet.webp) | §4.6, §2.17 |
 | Phone: a film · a series | [phone-film](phone-film.webp) · [phone-series](phone-series.webp) | §4.8, §4.9 |
@@ -55,7 +57,7 @@ What isn't drawn, and why words are enough for it: docs/05 §4.0.
 | `phone-home-empty` | Another arrangement of the ornament | Way 2, `uDu`, as in `tv-home-empty` (§4.5) |
 | `tv-live`, `tv-player-list` | "Programme inconnu" on a channel without a programme | Nothing on that line; on the wall, the channel's name and its category (§4.6) |
 | `tv-films`, `tv-accounts` | A missing poster with its title on a dark plate in the middle | The linen plate at its foot, as in `phone-films` (§2.11) |
-| `tv-films`, `tv-film`, `tv-series`, the phone's | No language chips; the series has no plot and no line of facts | The chips (§4.18), the facts, the plot's line (§4.8, §4.9) |
+| `tv-films` and the other films' pictures, `tv-film`, `tv-series`, the phone's | No language chips; the series has no plot and no line of facts | The chips (§4.18), the facts, the plot's line (§4.8, §4.9) |
 | `tv-accounts` | Accounts and choices only | Add account and Manage accounts come after the accounts (§4.4) |
 | `tv-player-audio` | "pas lisible ici" beside a sound track | Later: nothing tells the app that yet (§4.11.1) |
 | `laptop-films` | The light behind the clock, which is hard to read there | It hangs nearer the middle, at 1000, 40 (§2.12) |
@@ -67,7 +69,7 @@ What isn't drawn, and why words are enough for it: docs/05 §4.0.
 ## `icons/`: the drawings to build from
 | File | What | Used by |
 |---|---|---|
-| `sprite.svg` | The 74 icons of docs/05 §2.10, one `<symbol>` each. The app takes only those it uses | `UI-13a` |
+| `sprite.svg` | The 75 icons of docs/05 §2.10, one `<symbol>` each. The app takes only those it uses | `UI-13a` |
 | `ic_launcher_monochrome.svg` | The mark alone, in one colour, 108 × 108 | `UI-13a` (the mark in the top line and on Welcome) and the Android app |
 | `ic_launcher_background.svg`, `ic_launcher_foreground.svg` | The two layers of the app icon, 108 × 108 | The Android app; `UI-13a` for the web's icons |
 | `tv_banner.svg` | The banner of the TV home, 320 × 180; its word is Rubik drawn as outlines | The Android app |

@@ -9,6 +9,7 @@ import {
   type ItemSummary,
 } from '@salon/core/domain';
 import type { SearchRequest } from '@salon/core/ports';
+import { fillIndexFile, type FillOrder } from './fill-file.ts';
 import { createIndexFileMaker } from './index-file.ts';
 import { FORMAT_WITHOUT_FACTS, type FileHeader } from './rows.ts';
 import type { IndexFiles } from './types.ts';
@@ -46,6 +47,25 @@ export async function putIndex(
   await files.keep(indexId, await maker.write(files.begin(indexId), builtAt));
 }
 
+/**
+ * The film database goes over an index, as in a stretch: `known` says what it knows of each title.
+ * Nothing: the file gets the two lists of the rail all the same.
+ */
+export async function sortIndex(
+  files: IndexFiles,
+  dir: string,
+  indexId: IndexId,
+  known: FillOrder['known'] = () => undefined,
+): Promise<void> {
+  const end = await fillIndexFile({
+    ...{ dir, indexId, known, now: () => Date.now(), signal: new AbortController().signal },
+    unbroken: (make) => make(),
+  });
+  if (end === 'stopped' || !end.ok) throw new Error('sortIndex: the file is not read');
+  const { builtAt, written } = end.value;
+  if (written !== undefined) await files.fill(indexId, { builtAt, ...written });
+}
+
 /** A file's header, and what follows it. */
 function takenApart(path: string): { header: FileHeader; content: Buffer } {
   const bytes = readFileSync(path);
@@ -79,6 +99,17 @@ export function withList(path: string, name: string, list: Uint8Array): void {
   const member = gzipSync(list);
   const later = { ...header, facts: { ...facts, [name]: member.byteLength } };
   putTogether(path, later, content.subarray(0, at), member, content.subarray(at));
+}
+
+/**
+ * The file without the day of the film database's facts in it: a companion where that is off takes the
+ * others away, and one where it is on would write them again.
+ */
+export function withoutFilledAt(path: string): void {
+  const { header, content } = takenApart(path);
+  const { filledAt, ...others } = header;
+  if (filledAt === undefined) throw new Error('withoutFilledAt: it says none');
+  putTogether(path, others, content);
 }
 
 /** The file without the rules that made it, as before CHORE-SEARCH-17: whole otherwise. */

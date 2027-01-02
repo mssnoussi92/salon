@@ -384,3 +384,75 @@ describe('details already saved, in the add form (US-08 through US-06’s review
     expect(h.heading()).toBe(HOME_HEADING);
   });
 });
+
+describe('a saved account of the same server whose login is lost, in the add form (AND-03b)', () => {
+  /** The details of somebody, maybe that account's. */
+  async function asked(
+    uiMode: 'tv' | 'desktop' | 'touch',
+    locale: 'en-GB' | 'fr-FR' = 'en-GB',
+  ): Promise<FormHarness> {
+    const session = fakeSession(null);
+    session.check.mockResolvedValue(session.replacing({ lost: true }));
+    const words = locale === 'en-GB' ? en : fr;
+    const h = await startForm({ session, uiMode, locale });
+    type(h, words['onboarding.form.server'], SERVER);
+    type(h, words['onboarding.form.username'], 'USER2');
+    type(h, words['onboarding.form.password'], 'PASS2');
+    sync(() => h.button(words['onboarding.form.submit']).click());
+    await settle();
+    return h;
+  }
+
+  it('says that nobody can tell, with two keys: Save as a new account focused, then its Replace', async () => {
+    const h = await asked('tv');
+    expect(plain(h.text())).toContain(
+      '“Trial Monday” uses this server too, but its login was lost. Salon can’t tell whether it is this account.',
+    );
+    expect(plain(h.text())).not.toContain('already saved');
+    expect(field(h, en['onboarding.card.nickname']).value).toBe(NICKNAME);
+    expect(h.focused()).toBe('save');
+    expect(plain(document.activeElement?.textContent)).toBe('Save as a new account');
+    h.press('right');
+    expect(h.focused()).toBe('replace');
+    expect(plain(document.activeElement?.textContent)).toBe('Replace “Trial Monday”');
+    expect(h.session.save).not.toHaveBeenCalled();
+    expect(h.session.replaced).not.toHaveBeenCalled();
+  });
+
+  it('OK at once saves it beside the other', async () => {
+    const h = await asked('tv');
+    h.ok();
+    await settle();
+    expect(h.session.save).toHaveBeenCalledWith(NICKNAME, false);
+    expect(h.session.replaced).not.toHaveBeenCalled();
+    expect(h.heading()).toBe(HOME_HEADING);
+  });
+
+  it('its Replace writes them into that account; a failure offers the same again', async () => {
+    const h = await asked('desktop');
+    h.session.replaced.mockResolvedValueOnce({
+      kind: 'failed',
+      error: appError('STORAGE_FULL', 'replace-account'),
+    });
+    sync(() => button(h, 'Replace “Trial Monday”').click());
+    expect(h.text()).toContain(en['onboarding.card.replacing']);
+    await settle();
+    expect(h.focused()).toBe('save-retry');
+    h.ok();
+    await settle();
+    expect(h.session.replaced.mock.calls).toEqual([[SAVED.id], [SAVED.id]]);
+    expect(h.session.save).not.toHaveBeenCalled();
+  });
+
+  it('on the phone, in French: both keys, the new account’s in the slot', async () => {
+    const h = await asked('touch', 'fr-FR');
+    expect(plain(h.text())).toContain(
+      '« Trial Monday » utilise aussi ce serveur, mais ses identifiants ont été perdus. Salon ne peut pas savoir si c’est ce compte.',
+    );
+    button(h, 'Remplacer « Trial Monday »');
+    sync(() => button(h, fr['onboarding.host.new']).click());
+    await settle();
+    expect(h.session.save).toHaveBeenCalledWith(NICKNAME, false);
+    expect(h.session.replaced).not.toHaveBeenCalled();
+  });
+});

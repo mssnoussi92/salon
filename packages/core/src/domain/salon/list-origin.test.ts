@@ -108,7 +108,8 @@ describe('a list (K9)', () => {
     ...['Dub', 'Dubbed', 'KIDS DUBBED', 'Dubbed Movies', 'Doublé', 'DOUBLES', 'Doublées'],
     ...['DOUBLAGE', 'Films Doublés', 'مدبلج', 'مدبلجة', 'المدبلجة', 'دبلجة', 'أفلام مدبلجة'],
     ...['Sub', 'Subtitle', 'Subtitled', 'Subtitles', 'Sous-titré', 'SOUS TITRES', 'Sous-titrées'],
-    ...['مترجم', 'مترجمة', 'ترجمة'],
+    ...['VOSTAR', 'Soustitré', 'SOUSTITRES', 'Soustitrées', 'Soustitrage'],
+    ...['مترجم', 'مترجمة', 'ترجمة', 'ترجمات', 'الترجمات', 'دوبلاج'],
   ];
   const between = (sign: string) => (one: string, two: string) => `${one}${sign}${two}`;
   const WRITTEN: readonly (readonly [string, (one: string, two: string) => string])[] = [
@@ -132,6 +133,46 @@ describe('a list (K9)', () => {
       return originAmong(lists, ['ar']).groups.length > 0;
     });
     expect(withAnother).toEqual([]);
+  });
+
+  it('isn’t of the language that it is dubbed into, in that language’s own word for it', () => {
+    const names = {
+      'TR | Dublaj': '',
+      'TR | DUBLAJ 2026': '',
+      'TR | Türkçe Dublaj': '',
+      'Türkçe Dublajlı Filmler': '',
+      'DUBLAJLI | TR': '',
+      'Spain | Dobladas': '',
+      'LAT | Películas dobladas': '',
+      'GERMANY | Synchronisiert': '',
+      'Italy | Doppiato': '',
+      'PT | Dublado': '',
+      'BR | DUBLADOS': '',
+      'RO | Dublate': '',
+      'Albania | Dubluar': '',
+      'CZ | Dabing': '',
+      'HU | Szinkronos': '',
+      'SERBIA | Sinhronizovano': '',
+      'Sweden | Dubbade': '',
+      'RU | Дубляж': '',
+      'GR | ΜΕΤΑΓΛΩΤΤΙΣΜΕΝΑ': '',
+      'IR | دوبله فارسی': '',
+      'Israel | מדובבים': '',
+      // The people still says where they were made.
+      'TR | Korean Dublaj': 'asian',
+      'TR | Hollywood Dublaj': 'en',
+      'GERMANY | Turkish Synchronisiert': 'turkish',
+      // Dubbed into another language: Turkish series for those who hear Arabic or French.
+      'AR | Turkish Dubbed': 'turkish',
+      'AR | Italian Dubbing': 'other',
+      'TR | Doublé': 'turkish',
+    };
+    expect(read(names)).toEqual(names);
+    // Without that word, each of these countries gives its group.
+    const countries = Object.keys(names).flatMap((name) => /^[A-Za-z]+(?= \|)/.exec(name) ?? []);
+    expect(countries.filter((name) => read({ [name]: '' })[name] === '')).toEqual(['DUBLAJLI']);
+    const lists = ['TR | Dublaj', 'TR | ACTION'].map((name) => originOfList(name, 'movie'));
+    expect(originAmong(lists, ['other']).groups).toEqual([]);
   });
 
   // Each in every form: with the accents and without, and in capitals.

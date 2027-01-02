@@ -166,6 +166,9 @@ export const onboardingEn = {
   /** The add form: the same server and user are saved already, so Replace, not a second copy. */
   'onboarding.card.known': (name: string) =>
     `This account is already saved as “${name}”. Replace updates its details instead of adding it twice.`,
+  /** The add form: one saved for the same server has lost its login, so nobody can tell (AND-03b). */
+  'onboarding.card.lost': (name: string) =>
+    `“${name}” uses this server too, but its login was lost. Salon can’t tell whether it is this account.`,
   /** 05 §4.16 "Different server on replace": Save as a new account focused. */
   'onboarding.host.title': 'Different server',
   'onboarding.host.sentence': (from: string) => `Favourites and progress from ${from} won’t match.`,

@@ -470,6 +470,18 @@ describe('an account already on this TV (US-05 AC3; ADR-0012 §9)', () => {
     receiver.dispose();
   });
 
+  it('one whose login is lost is nobody’s match, whoever is received (AND-03b)', async () => {
+    const h = await setupHandoff();
+    const papa = await h.save('Papa', 'USER1');
+    const maman = await h.save('Maman', 'USER2');
+    await h.t.secretStore.delete(papa);
+    for (const user of ['USER1', 'USER3']) {
+      const receiver = await received(h, sentAccount('USER2'), sentAccount(user));
+      expect(listOf(receiver).accounts.map((row) => row.updates)).toEqual([maman, null]);
+      receiver.dispose();
+    }
+  });
+
   it.each([
     ['no-answer', NO_ANSWER],
     ['refused', REFUSED],
@@ -596,6 +608,64 @@ describe('the offer to replace an account that is out (US-05 AC10; ADR-0012 §10
     expect((await h.t.secretStore.get(old))?.username).toBe('USER1');
     expect((await h.t.secretStore.get(other))?.username).toBe('OLD2');
     receiver.dispose();
+  });
+
+  describe('a saved account whose login is lost (AND-03b)', () => {
+    /** Papa's login can't be read for now, and Maman's is fine; both have months left. */
+    async function papaLost() {
+      const h = await setupHandoff();
+      const papa = await h.save('Papa', 'USER1');
+      const maman = await h.save('Maman', 'USER2');
+      const read = h.t.secretStore.get.bind(h.t.secretStore);
+      h.t.secretStore.get = (id) =>
+        id === papa ? Promise.reject(fail('STORAGE_LOST', 'start')) : read(id);
+      return { h, papa, maman, userOf: async (id: AccountId) => (await read(id))?.username };
+    }
+
+    it('is offered by its name, unticked; left so, somebody else’s account goes beside it', async () => {
+      const { h, papa, maman, userOf } = await papaLost();
+      const receiver = await received(h, sentAccount('USER3', SERVER, 'Nour'));
+      expect(rowOf(receiver, 0)).toMatchObject({
+        nickname: 'Nour',
+        updates: null,
+        ticked: true,
+        offer: { id: papa, nickname: 'Papa', why: 'lost', ticked: false },
+      });
+      expect(await receiver.keep()).toMatchObject({ saved: 1, updated: 0, replaced: 0, failed: 0 });
+      expect(h.t.session.accounts.get().map((view) => view.nickname)).toEqual([
+        'Papa',
+        'Maman',
+        'Nour',
+      ]);
+      // It could be read again: nothing was lost.
+      expect(await Promise.all([papa, maman].map(userOf))).toEqual(['USER1', 'USER2']);
+      receiver.dispose();
+    });
+
+    it('ticked, takes the login received, and keeps its name', async () => {
+      const { h, papa, userOf } = await papaLost();
+      const receiver = await received(h, sentAccount('USER1', SERVER, 'Sent'));
+      receiver.tickOffer('0', true);
+      expect(await receiver.keep()).toMatchObject({ saved: 0, replaced: 1, failed: 0 });
+      expect(h.t.session.accounts.get().map((view) => view.nickname)).toEqual(['Papa', 'Maman']);
+      expect(await userOf(papa)).toBe('USER1');
+      receiver.dispose();
+    });
+
+    it('when several are, each is offered on one row; never on another server', async () => {
+      const { h, papa, maman } = await papaLost();
+      await h.t.secretStore.delete(maman);
+      const receiver = await received(
+        h,
+        sentAccount('USER3', OTHER_SERVER),
+        sentAccount('USER3'),
+        sentAccount('USER4'),
+        sentAccount('USER5'),
+      );
+      const offers = listOf(receiver).accounts.map((row) => row.offer?.id ?? null);
+      expect(offers).toEqual([null, papa, maman, null]);
+      receiver.dispose();
+    });
   });
 
   it('is ticked with its row, and unticked with it for good', async () => {

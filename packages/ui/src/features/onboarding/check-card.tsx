@@ -18,7 +18,9 @@
 // line says what stays: the same server's favourites and progress (AC2), or the different-server
 // warning (AC3), whose dialog asks again when Replace is pressed with **Save as a new account** focused
 // and **Replace anyway**. In the add form, details already saved (same server and user) say so and
-// offer that account's Replace instead of a second copy.
+// offer that account's Replace instead of a second copy. When one saved for that server has lost its
+// login (AND-03b), nobody can tell: a line says so, **Save as a new account** is the main key, with its
+// name field, and that account's Replace stands beside it.
 import { countdownOf, type ErrorAction } from '@salon/core/app';
 import type { AccountStatus } from '@salon/core/domain';
 import { writable } from '@salon/core/ports';
@@ -37,6 +39,7 @@ import { useApp, useUiMode } from '../../shell/context.ts';
 import { FocusZone, useFocusEngine } from '../../shell/focus/index.ts';
 import { TABLE_SCOPE } from '../../shell/header/header-model.ts';
 import { expiryChip, statusChip } from '../../shell/header/expiry.ts';
+import { pageReveal } from '../../shell/page-reveal.ts';
 import { useStage, useTableSlot, useWall } from '../../shell/stage/use-stage.ts';
 import { useStore } from '../../shell/use-store.ts';
 import { UTILITY_CLASSES } from '../../styles/index.ts';
@@ -285,11 +288,10 @@ function ReplaceLine({ replace, mode }: { readonly replace: Replacement; mode: F
     );
   }
   const name = isolate(replace.nickname);
+  const known = replace.lost === true ? 'onboarding.card.lost' : 'onboarding.card.known';
   return (
     <div class={styles.below}>
-      <Notice
-        text={t(mode.s === 'replace' ? 'onboarding.card.same' : 'onboarding.card.known', name)}
-      />
+      <Notice text={t(mode.s === 'replace' ? 'onboarding.card.same' : known, name)} />
     </div>
   );
 }
@@ -378,7 +380,12 @@ export function CheckCard({ model, keeping }: CheckCardProps) {
   const sendable = useStore(model.canSend) && ui !== 'tv';
   const busy = saving(status);
   const checked = status.s === 'checked' ? status : null;
-  const replace = checked?.replace;
+  /** A saved account of the same server whose login is lost: it may be this one, or not. */
+  const lost = checked?.replace?.lost === true ? checked.replace : undefined;
+  const replace = lost === undefined ? checked?.replace : undefined;
+  /** That one's Replace runs, not the main key. */
+  const replacing =
+    lost !== undefined && checked?.save.s === 'saving' && checked.save.kind === 'replace';
   const unnamed = nickname.trim() === '';
   /** Which key saves: Try again after a failure does the same. */
   const save = useRef(() => model.save());
@@ -410,9 +417,11 @@ export function CheckCard({ model, keeping }: CheckCardProps) {
       ? {
           id: 'save',
           label: t(
-            checked === null || allowsHls(checked.status)
-              ? 'onboarding.card.save'
-              : 'errors.action.save.anyway',
+            lost !== undefined
+              ? 'onboarding.host.new'
+              : checked === null || allowsHls(checked.status)
+                ? 'onboarding.card.save'
+                : 'errors.action.save.anyway',
           ),
           onPress: press(() => model.save()),
         }
@@ -449,7 +458,7 @@ export function CheckCard({ model, keeping }: CheckCardProps) {
   );
   return (
     <section class={walled ? styles.walled : undefined} aria-label={t('onboarding.card.title')}>
-      <FocusZone id="check" layout="column" onBack={back}>
+      <FocusZone id="check" layout="column" onBack={back} reveal={pageReveal}>
         {walled ? (
           ui === 'desktop' && (
             <div class={styles.back}>
@@ -493,6 +502,7 @@ export function CheckCard({ model, keeping }: CheckCardProps) {
                 <span class={styles.warningText}>{t('onboarding.card.hls')}</span>
               </p>
             )}
+            {lost !== undefined && <ReplaceLine replace={lost} mode={mode} />}
             {replace === undefined ? (
               <div class={styles.below}>
                 <TextField
@@ -522,9 +532,21 @@ export function CheckCard({ model, keeping }: CheckCardProps) {
                   <Button
                     {...main}
                     variant="primary"
-                    loading={busy}
+                    loading={busy && !replacing}
                     disabled={missing}
                     {...(missing ? { reason: t('onboarding.card.nickname.missing') } : {})}
+                  />
+                </div>
+              )}
+              {lost !== undefined && (
+                <div class={styles.slot}>
+                  <Button
+                    id="replace"
+                    label={t('onboarding.card.replace', isolate(lost.nickname))}
+                    loading={replacing}
+                    onPress={() => {
+                      if (!busy) model.replace();
+                    }}
                   />
                 </div>
               )}

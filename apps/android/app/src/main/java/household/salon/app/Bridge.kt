@@ -13,7 +13,7 @@ internal data class Edges(val top: Int = 0, val right: Int = 0, val bottom: Int 
 /**
  * The app's side of `SalonNative` (ADR-0021 §5; core/ports/native.ts is the contract, and says what
  * each message means). On the main thread only. What later items bring is refused as `unsupported`:
- * logins and the library's copy (AND-03b), files and other apps (AND-11).
+ * files and other apps (AND-11).
  */
 internal class Bridge(private val shell: Shell, private val log: (String) -> Unit) {
     interface Shell {
@@ -24,6 +24,9 @@ internal class Bridge(private val shell: Shell, private val log: (String) -> Uni
 
         /** Every call of the page goes through it. */
         val network: Network
+
+        /** The logins and the library's copy. */
+        val kept: Kept
 
         /** Opens a stream; [lock] sees to it that there is one at a time. */
         fun open(load: Load, to: Stream.Listener): Stream
@@ -82,6 +85,7 @@ internal class Bridge(private val shell: Shell, private val log: (String) -> Uni
             message.type == "http.abort" -> shell.network.abort(message.text("request").orEmpty())
             message.type == "player.layout" -> shell.arrange(placeOf(message))
             message.type.startsWith("player.") -> play(message)
+            message.type.startsWith("secrets.") || message.type.startsWith("library.") -> keep(message)
             message.type == "session.meta" -> Unit // For the media session, AND-09.
             message.type == "session.mode" && message.text("onLeave") == "stop" -> Unit
             else -> refuse(message, "unsupported")
@@ -109,6 +113,13 @@ internal class Bridge(private val shell: Shell, private val log: (String) -> Uni
             "player.selectAudio" -> lock.command(seq) { it.selectAudio(message.text("track").orEmpty()) }
             "player.selectText" -> lock.command(seq) { it.selectText(message.text("track")) }
             "player.release" -> lock.release(seq)
+        }
+    }
+
+    private fun keep(message: Read.Message) {
+        val from = visit
+        shell.kept.take(message) { type, answer ->
+            shell.later { if (from == visit) say(type, answer.put("to", message.id)) }
         }
     }
 

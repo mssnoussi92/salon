@@ -20,8 +20,8 @@ import type { BrokenOff, RunningStretch, StartStretch } from './run-stretch.ts';
 import type { StretchEnd } from './stretch.ts';
 
 const DAY_MS = 24 * 60 * 60_000;
-/** No fact stays longer in a file. After 9 days it is written again (fill-file.ts). */
-const MOST_FILLED_MS = 10 * DAY_MS;
+/** No fact stays longer in a file. After 8 days it is written again (fill-file.ts). */
+export const MOST_FILLED_MS = 10 * DAY_MS;
 /** Under a day, so that a night that starts a little early compares them too. */
 const CHECK_GENRES_MS = 20 * 60 * 60_000;
 /** Between a stretch that ended with `failures` and the next try; the last one from then on. */
@@ -124,7 +124,10 @@ export function createPasses(deps: PassesDeps): Passes {
       });
       if (!isGood) rest(restMs);
     }
-    await dropOld();
+    // After days without the server every file is an old one, and a build may stop the first stretch
+    // before it has written them again. The next one, right after that build, does it or removes them.
+    const isStopped = typeof end === 'string' ? paused > 0 || isClosed : end.why === 'stopped';
+    if (!isStopped) await dropOld();
     // Else the stretch has saved the cache, and that took them out.
     if (typeof end === 'string' || end.why === 'disk') {
       await deps.dropOldAnswers().catch(() => undefined);
