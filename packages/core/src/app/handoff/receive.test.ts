@@ -15,6 +15,7 @@ import {
   failingWrites,
 } from '../accounts/accounts.test-support.ts';
 import { STATUS_MIN_INTERVAL_MS } from '../accounts/index.ts';
+import type { HandoffReceiver } from './index.ts';
 import {
   TOKEN,
   envelopeOf,
@@ -299,8 +300,13 @@ describe('the app comes back in front (AND-03e)', () => {
     expect(receiver.state.get()).toEqual({ phase: 'expired' });
     h.comeBack();
     await flush();
-    expect(receiver.state.get()).toEqual({ phase: 'waiting', code: '482914' });
+    // It says that it is another one.
+    expect(receiver.state.get()).toEqual({ phase: 'waiting', code: '482914', renewed: true });
     expect(receiver.secondsLeft.get()).toBe(600);
+    // One that the person asks for needs no word.
+    receiver.newCode();
+    await flush();
+    expect(receiver.state.get()).toEqual({ phase: 'waiting', code: '482915' });
     receiver.dispose();
   });
 
@@ -311,7 +317,7 @@ describe('the app comes back in front (AND-03e)', () => {
     forget(h);
     h.comeBack();
     await flush();
-    expect(receiver.state.get()).toEqual({ phase: 'waiting', code: '482915' });
+    expect(receiver.state.get()).toEqual({ phase: 'waiting', code: '482915', renewed: true });
     expect(receiver.secondsLeft.get()).toBe(600);
     receiver.dispose();
   });
@@ -343,7 +349,7 @@ describe('the app comes back in front (AND-03e)', () => {
     h.companion.failure = null;
     forget(h);
     await h.pass(2_000);
-    expect(receiver.state.get()).toEqual({ phase: 'waiting', code: '482915' });
+    expect(receiver.state.get()).toEqual({ phase: 'waiting', code: '482915', renewed: true });
     receiver.dispose();
   });
 
@@ -358,7 +364,111 @@ describe('the app comes back in front (AND-03e)', () => {
     await flush();
     expect(receiver.state.get()).toEqual({ phase: 'waiting', code: '482913' });
     receiver.dispose();
-    expect(h.comeBack()).toBe(0);
+    expect([h.hide(), h.comeBack()]).toEqual([0, 0]);
+  });
+});
+
+// Android may cut what a hidden app asks: a check then gets no answer, which says nothing of its server.
+describe('checks while the app is hidden (AND-03e)', () => {
+  const on = (n: number) => `http://p${String(n)}.example:8080`;
+  const results = (receiver: HandoffReceiver) => listOf(receiver).accounts.map((row) => row.result);
+
+  it('twenty accounts on two servers: those cut are made again by themselves, one at a time per server', async () => {
+    const h = await setupHandoff();
+    const users = Array.from({ length: 20 }, (_, i) => `USER${String(i + 1)}`);
+    h.answers = { USER5: null, USER6: null };
+    const receiver = await received(h, ...users.map((user, i) => sentAccount(user, on(i % 2))));
+    expect(asked(h)).toEqual(users.slice(0, 6));
+    expect(h.hide()).toBe(1);
+    h.answers = { USER7: NO_ANSWER };
+    for (const user of ['USER5', 'USER6']) h.checks.get(user)?.reject(NO_ANSWER);
+    await flush();
+    // The others went on, and one that began while the app was hidden got no answer either.
+    expect(asked(h)).toHaveLength(20);
+    expect(listOf(receiver).counts).toMatchObject({ answered: 17, noAnswer: 0, waiting: true });
+    h.answers = { USER5: null, USER6: null, USER7: null };
+    h.comeBack();
+    await flush();
+    expect(asked(h).slice(20)).toEqual(['USER5', 'USER6']);
+    h.checks.get('USER5')?.resolve(ACTIVE);
+    await flush();
+    expect(asked(h).slice(22)).toEqual(['USER7']);
+    for (const user of ['USER6', 'USER7']) h.checks.get(user)?.resolve(ACTIVE);
+    await flush();
+    expect(listOf(receiver).counts).toMatchObject({ answered: 20, ticked: 20, waiting: false });
+    await receiver.keep();
+    expect(h.t.session.accounts.get()).toHaveLength(20);
+    receiver.dispose();
+  });
+
+  it('one still under way as the app comes back: made again once it has failed, and then it is said', async () => {
+    const h = await setupHandoff();
+    h.answers = { USER1: null };
+    const receiver = await received(h, sentAccount('USER1'));
+    h.hide();
+    h.comeBack();
+    await flush();
+    expect(asked(h)).toEqual(['USER1']);
+    h.answers = { USER1: NO_ANSWER };
+    h.checks.get('USER1')?.reject(NO_ANSWER);
+    await flush();
+    // Once: this time the app was in front, so nobody answers there.
+    expect(asked(h)).toEqual(['USER1', 'USER1']);
+    expect(rowOf(receiver, 0)).toMatchObject({ result: 'no-answer', ticked: false });
+    receiver.dispose();
+  });
+
+  it('a no for a reason is left alone, and so is one that got no answer in front of the person', async () => {
+    const h = await setupHandoff();
+    h.answers = { USER1: NO_ANSWER, USER2: null, USER3: null, USER4: null };
+    const receiver = await received(
+      h,
+      ...['USER1', 'USER2', 'USER3', 'USER4'].map((user, i) => sentAccount(user, on(i))),
+    );
+    h.hide();
+    h.checks.get('USER2')?.reject(REFUSED);
+    h.checks.get('USER3')?.resolve(EXPIRED);
+    h.checks.get('USER4')?.resolve(ACTIVE);
+    await flush();
+    h.comeBack();
+    await flush();
+    expect(asked(h)).toHaveLength(4);
+    expect(results(receiver)).toEqual(['no-answer', 'refused', 'expired', 'active']);
+    receiver.dispose();
+  });
+
+  it('hidden again before the next try, it waits again; one the person unticked stays so', async () => {
+    const h = await setupHandoff();
+    h.answers = { USER1: null, USER2: null };
+    const receiver = await received(h, sentAccount('USER1'), sentAccount('USER2', on(2)));
+    receiver.tick('1', false);
+    h.hide();
+    h.answers = {};
+    for (const user of ['USER1', 'USER2']) h.checks.get(user)?.reject(NO_ANSWER);
+    await flush();
+    h.hide();
+    await flush();
+    expect(asked(h)).toHaveLength(2);
+    h.comeBack();
+    await flush();
+    expect(results(receiver)).toEqual(['active', 'active']);
+    expect(listOf(receiver).accounts.map((row) => row.ticked)).toEqual([true, false]);
+    receiver.dispose();
+  });
+
+  it('a TV without any account still keeps them by itself: a check that was cut isn’t a no', async () => {
+    const h = await setupHandoff();
+    h.answers = { USER1: null };
+    const receiver = await received(h, sentAccount('USER1'));
+    h.hide();
+    h.answers = {};
+    h.checks.get('USER1')?.reject(NO_ANSWER);
+    await flush();
+    await expect(receiver.keepByItself()).resolves.toBeNull();
+    h.comeBack();
+    await flush();
+    await expect(receiver.keepByItself()).resolves.toMatchObject({ saved: 1 });
+    receiver.dispose();
   });
 });
 

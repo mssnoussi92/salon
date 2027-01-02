@@ -113,6 +113,20 @@ describe('the code', () => {
     expect(r.path()).toBe('/add');
   });
 
+  it('one that came by itself as the app came back says so; one the person asks for doesn’t', async () => {
+    const r = await startReceive({ uiMode: 'touch' });
+    expect(r.text()).not.toContain(hereEn['handoff.here.renewed']);
+    sync(() => r.receiver.state.set({ phase: 'waiting', code: '135790', renewed: true }));
+    await settle();
+    expect(r.text()).toContain(hereEn['handoff.here.renewed']);
+    stopReceive();
+    const tv = await startReceive({ uiMode: 'tv' });
+    sync(() => tv.receiver.state.set({ phase: 'waiting', code: '135790', renewed: true }));
+    await settle();
+    expect(tv.text()).toContain('135 790');
+    expect(tv.text()).not.toContain(hereEn['handoff.here.renewed']);
+  });
+
   it('the Fold opened: “this device”, and the QR code for another phone', async () => {
     resize(884, 1104);
     const r = await startReceive({ uiMode: 'touch' });
@@ -157,12 +171,31 @@ describe('the accounts received', () => {
     expect(r.text()).toContain(hereEn['handoff.here.choose.one']);
   });
 
-  it('one that didn’t answer: Check again on the page', async () => {
+  it('those that got no answer: how many, with Check again; nothing once they have answered', async () => {
     const r = await startReceive({ uiMode: 'touch' });
-    sync(() => r.receiver.receive([row(1), row(2, { result: 'no-answer' })]));
+    const silent = (n: number) => row(n, { result: 'no-answer', ticked: false });
+    sync(() => r.receiver.receive([row(1), silent(2)]));
     await settle();
+    expect(r.button('Check again').parentElement?.textContent).toBe(
+      '1 account got no answerCheck again',
+    );
+    sync(() => r.receiver.receive([row(1), silent(2), silent(3)]));
+    await settle();
+    expect(r.text()).toContain('2 accounts got no answer');
     sync(() => r.button('Check again').click());
     expect(r.receiver.checkAgain).toHaveBeenCalledOnce();
+    sync(() => r.receiver.receive([row(1), row(2), row(3)]));
+    await settle();
+    expect(r.text()).not.toContain('no answer');
+    expect(r.buttons('Check again')).toHaveLength(0);
+  });
+
+  it('a TV keeps Check again beside Keep, without the line', async () => {
+    const r = await startReceive({ uiMode: 'tv' });
+    sync(() => r.receiver.receive([row(1), row(2, { result: 'no-answer', ticked: false })]));
+    await settle();
+    expect(r.button('Check again')).toBeDefined();
+    expect(r.text()).not.toContain('got no answer');
   });
 
   it('in French, Back asks with “cet appareil”', async () => {

@@ -80,8 +80,11 @@ export interface ReceivedCounts {
 export type ReceiveState =
   /** Asking for a code. */
   | { readonly phase: 'opening' }
-  /** The code is shown and polled. */
-  | { readonly phase: 'waiting'; readonly code: string }
+  /**
+   * The code is shown and polled. `renewed`: the app came back to a code that was over, nothing had come
+   * on it, and this one took its place by itself.
+   */
+  | { readonly phase: 'waiting'; readonly code: string; readonly renewed?: true }
   | { readonly phase: 'expired' }
   /** The companion gave no code, or stopped answering: `retry`. */
   | { readonly phase: 'unavailable'; readonly error: AppError }
@@ -218,7 +221,8 @@ export interface HandoffServiceDeps {
   readonly clock: Clock;
   /**
    * The Android app (AND-03e), which is hidden while the code is typed in the same phone's browser: back
-   * in front, the receiver asks at once. Absent: it goes by its timers alone.
+   * in front, the receiver asks at once, and makes again the checks that were cut. Absent: it goes by its
+   * timers alone.
    */
   readonly lifecycle?: Pick<Lifecycle, 'on'>;
   readonly log: Logger;

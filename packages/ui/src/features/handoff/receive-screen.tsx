@@ -20,7 +20,7 @@
 // Touch has no wall: its words are on the page, the code large, and the main key is in the slot, but for
 // Type the details instead, which isn't what one comes for. The QR code shows on a tablet and the Fold
 // opened alone: a phone can't scan its own screen. The page scrolls, and the list waits for Keep, which
-// can't be missed there. It says "this device" (./here.ts).
+// can't be missed there; beside it, how many got no answer, with Check again. It says "this device" (./here.ts).
 // Back asks "Leave without keeping them?" once accounts came and some aren't kept (05 §4.16),
 // **Keep choosing** focused. A row never shows a user name or a password (US-10).
 import { describeError, type ReceivedAccount, type ReceiveState } from '@salon/core/app';
@@ -203,13 +203,17 @@ function TimeLeft({ model }: { readonly model: ReceiveModel }) {
 /** A key of the table, or of the slot on touch. */
 type Key = Pick<SlotKey, 'id' | 'label' | 'onPress' | 'disabled'> & { readonly icon: IconName };
 
-/** The keys at the table's foot: `main`, in the slot on touch, then the others. */
+/**
+ * The keys at the table's foot: `main`, in the slot on touch, then the others. `why`: what the others are
+ * for, in a line before them; they then stay in sight beside the slot, over the page that scrolls.
+ */
 function Keys(props: {
   readonly main?: Key;
   readonly others: readonly Key[];
   readonly up?: string;
+  readonly why?: string;
 }) {
-  const { main, others, up } = props;
+  const { main, others, up, why } = props;
   const inSlot = useUiMode() === 'touch' && main !== undefined;
   useTableSlot(inSlot ? { main } : null);
   const onPage = inSlot ? undefined : main;
@@ -221,8 +225,9 @@ function Keys(props: {
       rememberLast={false}
       {...(keys[0] === undefined ? {} : { defaultChild: keys[0].id })}
       {...(up === undefined ? {} : { next: { up } })}
-      class={styles.keys}
+      class={cx(styles.keys, why !== undefined && styles.inSight)}
     >
+      {why !== undefined && <p class={styles.inSightWhy}>{why}</p>}
       {keys.map((key) => (
         <Button key={key.id} {...key} variant={key === onPage ? 'primary' : 'secondary'} />
       ))}
@@ -257,19 +262,26 @@ function useKeys(model: ReceiveModel): Readonly<Record<'type' | 'newcode' | 'ret
 }
 
 /** The code, on the wall and in its window, and what is awaited, on the table. */
-function CodeStage(props: { readonly model: ReceiveModel; readonly code: string | null }) {
+function CodeStage(props: {
+  readonly model: ReceiveModel;
+  readonly code: string | null;
+  /** It took the place of one that nothing came on, by itself. */
+  readonly renewed: boolean;
+}) {
   const { t } = useTranslator();
   const say = useSay();
   const mode = useUiMode();
   const touch = mode === 'touch';
   const phone = useIsPhone(mode);
-  const { model, code } = props;
+  const { model, code, renewed } = props;
   const tailnet = useStore(model.tailnet);
   const { type } = useKeys(model);
   const address = code === null || (touch && phone) ? null : sendAddress(tailnet, code);
   let how = t(address === null ? 'handoff.receive.enter' : 'handoff.receive.scan');
   if (import.meta.env.SALON_ANDROID && touch) how = t('handoff.here.enter', phone);
   const [opening, qr] = [say('title'), say('qr')];
+  const anew =
+    import.meta.env.SALON_ANDROID && touch && renewed ? t('handoff.here.renewed') : undefined;
   // One object per code: the wall is said again, and its window drawn, only when it changes.
   const says = useMemo<WallSays>(() => {
     if (code === null) return { size: 1, title: opening };
@@ -277,6 +289,7 @@ function CodeStage(props: { readonly model: ReceiveModel; readonly code: string 
       size: 'code',
       title: how,
       code: codeGroups(code).join(' '),
+      ...(anew === undefined ? {} : { sentence: anew }),
       ...(address === null
         ? {}
         : {
@@ -287,7 +300,7 @@ function CodeStage(props: { readonly model: ReceiveModel; readonly code: string 
             },
           }),
     };
-  }, [opening, how, qr, code, address]);
+  }, [opening, how, qr, code, address, anew]);
   return (
     <>
       <Says says={says} />
@@ -563,6 +576,7 @@ function Received(props: {
       {none && <Keys main={keys.newcode} others={[keys.type]} up={lastStop} />}
       {!none && touch && (
         <>
+          {button.reason !== undefined && <p class={styles.why}>{button.reason}</p>}
           <Keys
             main={{
               id: 'keep',
@@ -573,8 +587,10 @@ function Received(props: {
             }}
             others={counts.noAnswer > 0 ? [again] : []}
             up={lastStop}
+            {...(import.meta.env.SALON_ANDROID && counts.noAnswer > 0
+              ? { why: t('handoff.here.unanswered', counts.noAnswer) }
+              : {})}
           />
-          {button.reason !== undefined && <p class={styles.why}>{button.reason}</p>}
         </>
       )}
       {!none && !touch && (
@@ -649,7 +665,11 @@ function ReceiveView({ model }: ScreenProps<ReceiveModel>) {
         )}
         {received && <Received model={model} state={state} none={stage === 'none'} />}
         {stage === 'code' && (
-          <CodeStage model={model} code={state.phase === 'waiting' ? state.code : null} />
+          <CodeStage
+            model={model}
+            code={state.phase === 'waiting' ? state.code : null}
+            renewed={state.phase === 'waiting' && state.renewed === true}
+          />
         )}
         {(stage === 'expired' || stage === 'problem') && <NoCode model={model} state={state} />}
       </FocusZone>

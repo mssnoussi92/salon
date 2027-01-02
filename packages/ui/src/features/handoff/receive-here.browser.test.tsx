@@ -76,6 +76,16 @@ for (const [, width, height] of SCREENS.filter(([mode]) => mode === 'touch')) {
         expectSeen(rest[1], 'the way out');
       });
 
+      it('a code that came by itself says why, under it', async () => {
+        await open();
+        const r = await startReceive({ uiMode: 'touch', locale });
+        sync(() => r.receiver.state.set({ phase: 'waiting', code: '135790', renewed: true }));
+        await atRest();
+        expectFits();
+        expectSeen(paragraph(/^135\s790$/), 'the code');
+        expectSeen(document.querySelector('main h2 ~ p + p'), 'why');
+      });
+
       it.runIf(phone)('no QR code: a phone can’t scan its own screen', async () => {
         await open();
         const r = await startReceive({ uiMode: 'touch', locale });
@@ -95,7 +105,7 @@ for (const [, width, height] of SCREENS.filter(([mode]) => mode === 'touch')) {
         expectSeen(qr()?.parentElement, 'the QR code');
       });
 
-      it('the accounts received: Keep under the thumb, the last one reached by scrolling', async () => {
+      it('the accounts received: Keep under the thumb, those without an answer beside it, the last one reached by scrolling', async () => {
         await open();
         const r = await startReceive({ uiMode: 'touch', locale });
         sync(() =>
@@ -114,15 +124,23 @@ for (const [, width, height] of SCREENS.filter(([mode]) => mode === 'touch')) {
         expect(name?.textContent).toBe(ORDINARY);
         expect(name?.scrollWidth).toBeLessThanOrEqual((name?.clientWidth ?? 0) + 1);
         const keep = document.querySelector('[data-focus-id$="/slot"]');
-        expectSeen(keep, 'Keep');
         const again = document.querySelector('[data-focus-id$="/checkagain"]');
-        const last = r.boxes()[r.boxes().length - 1];
-        for (const each of [last, again]) {
-          each?.scrollIntoView({ block: 'center' });
-          await atRest();
-          expectSeen(each, each?.textContent ?? 'nothing');
+        // What Keep leaves out, and the key that asks again, stay beside it wherever the page is.
+        const expectBeside = (): void => {
           expectSeen(keep, 'Keep');
-        }
+          expectSeen(again, 'Check again');
+          expectSeen(again?.parentElement?.querySelector('p'), 'who got no answer');
+        };
+        expectBeside();
+        const boxes = r.boxes();
+        boxes[10]?.scrollIntoView({ block: 'center' });
+        await atRest();
+        expectSeen(boxes[10], 'a row in the middle');
+        expectBeside();
+        window.scrollTo(0, document.documentElement.scrollHeight);
+        await atRest();
+        expectSeen(boxes[boxes.length - 1], 'the last row');
+        expectBeside();
       });
 
       it('Welcome: Receive from another device, and Add an account in the slot', async () => {

@@ -104,6 +104,31 @@
   margin-inline-end: var(--space-4);
 }
 
+/* Touch: with its line, over the page's foot while the rows scroll under it. The wall itself is behind it, at
+   the place of the window where it is, so that no box shows; it goes on under the table's round corners. */
+.inSight {
+  position: sticky;
+  bottom: calc(var(--nav-block-end-size, 0rem) - var(--radius-table));
+  z-index: var(--z-raised);
+  align-items: center;
+  margin-block-end: calc(-1 * var(--radius-table));
+  margin-inline-start: calc(-1 * (var(--ring-room) + var(--row-pad)));
+  margin-inline-end: calc(-1 * (var(--ring-room) + var(--row-pad)));
+  padding-block-end: calc(var(--space-3) + var(--radius-table));
+  padding-inline-start: calc(var(--ring-room) + var(--row-pad));
+  background-color: var(--color-wall-top);
+  background-image: var(--matter-wall);
+  background-repeat: no-repeat;
+  background-attachment: fixed;
+  background-size: 100vw var(--viewport-block-size);
+}
+
+.inSightWhy {
+  flex: 1 1 10rem;
+  min-inline-size: 0;
+  margin-block-end: 0;
+}
+
 /* 88 TV px, as in the picture. */
 :root[data-ui='tv'] .keys {
   --control-height: 5.5rem;

@@ -79,7 +79,8 @@ export interface TestHandoff {
   answers: Answers;
   /** Checks waiting for the test, by user name. */
   readonly checks: Map<string, Deferred<AccountStatus>>;
-  /** The app comes back in front (`lifecycle`, AND-03e); how many receivers heard it. */
+  /** The app is hidden (`lifecycle`, AND-03e), then back in front; how many receivers heard it. */
+  hide(): number;
   comeBack(): number;
   /** Moves the clock a second at a time, letting what falls due run. */
   pass(ms: number): Promise<void>;
@@ -98,12 +99,17 @@ export async function setupHandoff(): Promise<TestHandoff> {
   const companion = new FakeCompanion(() => t.clock.monotonic());
   const checks = new Map<string, Deferred<AccountStatus>>();
   const saved: Record<string, AccountStatus> = {};
-  const shown = new Set<() => void>();
+  const heard = { hidden: new Set<() => void>(), visible: new Set<() => void>() };
   const lifecycle: Pick<Lifecycle, 'on'> = {
     on(event, listener) {
-      if (event === 'visible') shown.add(listener);
-      return () => void shown.delete(listener);
+      if (event !== 'hidden' && event !== 'visible') return () => undefined;
+      heard[event].add(listener);
+      return () => void heard[event].delete(listener);
     },
+  };
+  const tell = (event: keyof typeof heard): number => {
+    for (const listener of [...heard[event]]) listener();
+    return heard[event].size;
   };
   const h: TestHandoff = {
     t,
@@ -121,10 +127,8 @@ export async function setupHandoff(): Promise<TestHandoff> {
     }),
     answers: {},
     checks,
-    comeBack() {
-      for (const listener of [...shown]) listener();
-      return shown.size;
-    },
+    hide: () => tell('hidden'),
+    comeBack: () => tell('visible'),
     async pass(ms) {
       await flush();
       for (let left = ms; left > 0; left -= 1000) {
