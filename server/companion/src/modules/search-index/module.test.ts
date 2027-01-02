@@ -1,5 +1,5 @@
 // The index over HTTP, on the real worker, folder and guard (CMP-03a: DESIGN.md §2, §3, §10, §11; M1
-// to M4, M6 to M12, M15, M17, M18, M21; CMP-03b: §12, S8 to S16; CMP-08: S18; CMP-05: P3 to P8; US-64: N1, and P6 of
+// to M4, M6 to M12, M15, M17, M18, M21; CMP-03b: §12, S8 to S16; CMP-08: S18, S19; CMP-05: P3 to P8; US-64: N1, and P6 of
 // its route, whose other tests are in titles.test.ts). `dev`, whose guard lets it ask this machine: the
 // panels are here. The rules that need days or a refusal are in builds.test.ts. Invented names only.
 import {
@@ -737,6 +737,21 @@ describe('POST /index/:indexId/search', () => {
     expect(await built(test, panel.url)).toMatchObject({ error: 'AUTH_REFUSED' });
     await searched();
     expect(states).toEqual(['building', 'failed', 'failed']);
+  });
+
+  it('S19 a name that the provider cut in the middle of an emoji costs nobody the index', async () => {
+    const cut = 'Le Phare Gris \ud83d';
+    const { url } = await panelOf({
+      ...FILMS,
+      get_vod_streams: [film(1, cut), film(2, 'Phare\ud83d'), film(3, 'Le Phare de Brume')],
+    });
+    const test = await companion();
+    const { indexId } = await built(test, url);
+    for (let turn = 0; turn < 2; turn += 1) {
+      expect(await namesIn(test, indexId)).toHaveLength(3);
+      expect(await namesIn(test, indexId, { q: 'phare gris' })).toEqual([cut]);
+    }
+    expect((await statusOf(test, indexId)).state).toBe('ready');
   });
 
   it('S10 404 for an index nobody built, its first build included, and for what is no index ID', async () => {

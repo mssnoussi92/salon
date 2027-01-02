@@ -43,6 +43,7 @@
     "companion:dev": "node server/companion/dev/dev.ts",
     "companion:memory": "node server/companion/bench/index-memory.ts",
     "companion:films": "node server/companion/bench/film-pass.ts",
+    "companion:household": "node server/companion/bench/household.ts",
     "companion:search": "node server/companion/dev/search-check.ts",
     "mock:provider": "node packages/test-fixtures/mock-provider/cli.ts",
     "e2e": "echo 'e2e: not set up yet (QA-03)' >&2 && exit 1"

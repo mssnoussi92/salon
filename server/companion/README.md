@@ -43,6 +43,8 @@ It starts the built companion with the production unit's Node flags, and compare
 
 `pnpm build && pnpm companion:films` does the same for a pass of the film database (`CMP-06`): 133,647 invented titles in five accounts, a stand-in for TMDB on this machine, and a person who searches and opens rails meanwhile. Two minutes; by hand, not in CI.
 
+`pnpm build && pnpm companion:household` types a few words, letter by letter, in an invented household of twenty accounts, and says how long each letter takes until the last account has answered. It judges nothing. Two minutes at most; Linux only, by hand.
+
 ## The handoff
 
 [ADR-0012](../../docs/adr/0012-phone-to-tv-account-handoff.md); `src/modules/handoff.ts`. The envelope is `{ v: 2, enc: 'none', accounts: [{ sourceType, nickname?, config, secrets }] }`, 1 to 40 accounts, 64 KB at most. It stays in memory until the TV reads it, 10 minutes after the code was given at most, and a restart loses it. It is never logged and never on disk.
