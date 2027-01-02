@@ -168,7 +168,11 @@ internal class PhoneSpeaker(private val context: Context, private val heard: (In
         val answer = when (sounds.requestAudioFocus(next)) {
             AudioManager.AUDIOFOCUS_REQUEST_GRANTED -> Answer.YES
             AudioManager.AUDIOFOCUS_REQUEST_DELAYED -> Answer.WHEN_IT_IS_FREE
-            else -> return Answer.NO
+            else -> {
+                // Android keeps it in the app until then, and with it the whole screen.
+                sounds.abandonAudioFocusRequest(next)
+                return Answer.NO
+            }
         }
         // Only now: no other app gets the sound in between.
         asked?.let(sounds::abandonAudioFocusRequest)

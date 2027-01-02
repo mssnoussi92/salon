@@ -4,6 +4,7 @@ import android.media.AudioFocusRequest
 import android.media.AudioManager
 import android.os.Handler
 import android.os.HandlerThread
+import androidx.lifecycle.Lifecycle
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import java.util.concurrent.CountDownLatch
@@ -91,6 +92,25 @@ class OneSoundTest : WithStreams() {
         tell("play", seq = 2)
         playingAgain(2)
         oneAtATime()
+    }
+
+    /** As when a call goes on: the page closes the stream it has paused, and the person leaves Salon. */
+    @Test
+    fun hiddenWithNothingOpenItWaitsForTheSoundNoLonger() {
+        goTo("#/play/live/1")
+        channel(1)
+        playing(1)
+        val voice = another(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT)
+        paused(1)
+        tell("release")
+        eventually("released") { heard().endsWith("player.released 1") }
+        Thread.sleep(3000)
+        assertEquals("the voice, and Salon that waits: another stream may follow", 2, asked())
+        app.moveToState(Lifecycle.State.CREATED)
+        eventually("only the voice", 10) { asked() == 1 }
+        end(voice)
+        Thread.sleep(500)
+        assertEquals("and nothing comes back to it", 0, asked())
     }
 
     @Test
