@@ -250,13 +250,40 @@ describe('an index file', () => {
     expect(index.bytes - bytes).toBe(3 * longer);
   });
 
-  it('N5 the facts count in what an index takes in memory: 9 bytes a title, 4 of them the rail’s', async () => {
+  it('N5 the facts count in what an index takes in memory: 10 bytes a title, 4 of them the rail’s', async () => {
     const path = await write(titles(1_201));
     const { bytes, header } = await opened(path);
     asFormat1(path);
     const old = await opened(path);
     const shorter = JSON.stringify(header).length - JSON.stringify(old.header).length;
-    expect(bytes - old.bytes).toBe(9 * 1_201 + 3 * shorter);
+    expect(bytes - old.bytes).toBe(10 * 1_201 + 3 * shorter);
+  });
+
+  it('N6 a title has the tags of its name and its categories, also in a file of older rules', async () => {
+    const told = titles(1_201);
+    const path = await write(told);
+    const langTagsOf = langTagsAmong(CATEGORIES);
+    const named = told.map(([kind, item]) => langTagsOf(kind, item));
+    expect(new Set(named.map(String)).size).toBeGreaterThan(4);
+    const tagsIn = (index: OpenIndex) =>
+      told.map(([kind, item], at) => index.langTagsOf(kind, item, at));
+    const index = await opened(path);
+    expect(tagsIn(index)).toEqual(named);
+    // They are the file's: no name is read for them.
+    const unnamed: ItemSummary = { kind: 'movie', id: '1', name: '', title: '', categoryIds: [] };
+    expect(named.map((_, at) => index.langTagsOf('movie', unnamed, at))).toEqual(named);
+
+    // The tags that another rule gave are not today's: the name is read again.
+    const parts = partsOf(path);
+    const wrong = gzipSync(Buffer.alloc(1_201));
+    const facts = { ...parts.facts, languages: wrong };
+    rewrite(path, { ...parts, facts }, { rules: { ...RULES, languages: 'old' } });
+    expect(tagsIn(await opened(path))).toEqual(named);
+    rewrite(path, { ...parts, facts }, { rules: { ...RULES, titles: 'old' } });
+    expect(tagsIn(await opened(path))).toEqual(named);
+    rewrite(path, parts);
+    asFormat1(path);
+    expect(tagsIn(await opened(path))).toEqual(named);
   });
 
   it('F2 an engine opened from a file finds what one made from the same rows finds', async () => {
@@ -718,6 +745,35 @@ describe('F5 a file that is not a whole index of this format', () => {
       rewrite(path, { ...parts, matcher });
       for (const open of [openIndexFile, openTitles])
         expect(await open(path), json).toEqual(BROKEN);
+    }
+  });
+
+  it('is refused when its words are no list of words', async () => {
+    const parts = partsOf(path);
+    const first = gunzipSync(parts.matcher[0] as Buffer).toString();
+    const places = first.slice(first.indexOf(',"places":'));
+    const words = first.slice(0, -places.length);
+    const withWords = (text: string) =>
+      rewrite(path, { ...parts, matcher: parts.matcher.with(0, gzipSync(text + places)) });
+    // As it was made, and with a letter that is written another way.
+    for (const good of [words, words.replace('","', '\\u0061","')]) {
+      withWords(good);
+      expect((await openIndexFile(path)).ok, good.slice(0, 40)).toBe(true);
+    }
+    for (const bad of [
+      words.replace('{"words":[', '{"words": ['),
+      words.replace('","', '", "'),
+      words.replace('","', '",7,"'),
+      words.replace('","', '"'),
+      words.replace('","', '\\u0061",7,"'),
+      words.replace('","', '\\u00","'),
+      words.slice(0, -1),
+      words.slice(0, -2),
+      `${words.slice(0, -1)},]`,
+      `${words},"more":[]`,
+    ]) {
+      withWords(bad);
+      expect(await openIndexFile(path), bad.slice(0, 40)).toEqual(BROKEN);
     }
   });
 

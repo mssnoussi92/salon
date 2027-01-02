@@ -238,6 +238,8 @@ export interface TestAccounts extends TestLibrary {
   /** The saved account records, as the pool reads them (CORE-19e's views read each library). */
   readonly account: AccountServices['account'];
   readonly replacedSince: AccountServices['replacedSince'];
+  /** Loads the part with the account changes (CHORE-BUDGET-3). */
+  readonly loadChanges: AccountServices['loadChanges'];
   /** What the companion said of an account's index (CORE-16). */
   readonly keepIndexRef: AccountServices['keepIndexRef'];
   readonly events: string[];

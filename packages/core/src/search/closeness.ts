@@ -1,6 +1,7 @@
 // How close a word of the catalogue is to a word of a query (US-38; PRD US-38 AC2, AC3, AC5, AC8).
 // Both are normalised words (core/domain/text).
 import { withoutArticle } from '../domain/index.ts';
+import { wordListOf } from './word-list.ts';
 
 /** From worst to best, so the better of two is the larger one. */
 export const CLOSENESS = {
@@ -21,66 +22,93 @@ const DIGITS_ONLY = /^[0-9]+$/;
 
 /** One word of a query, read once for a whole search. */
 interface TypedWord {
-  readonly text: string;
+  readonly letters: Uint16Array;
   /** The word without the article ال it was typed with. */
-  readonly bare: string | undefined;
+  readonly bare: Uint16Array | undefined;
   /** It may hold one typing mistake. */
   readonly mayMistype: boolean;
 }
 
+const lettersOf = (text: string): Uint16Array => wordListOf([text]).letters;
+
 export function typedWordOf(text: string): TypedWord {
+  const bare = withoutArticle(text);
   return {
-    text,
-    bare: withoutArticle(text),
+    letters: lettersOf(text),
+    bare: bare === undefined ? undefined : lettersOf(bare),
     mayMistype: text.length >= TYPO_MIN_LETTERS && !DIGITS_ONLY.test(text),
   };
 }
 
-/** Whether `word` has the rest of `typed`, from letter `typedAt`, at `wordAt`. */
-function hasRest(word: string, wordAt: number, typed: string, typedAt: number): boolean {
+/** Whether the word that ends at `to` has the rest of `typed`, from letter `typedAt`, at `at`. */
+function hasRest(
+  letters: Uint16Array,
+  at: number,
+  to: number,
+  typed: Uint16Array,
+  typedAt: number,
+): boolean {
+  const shift = at - typedAt;
+  if (typedAt < typed.length && typed.length + shift > to) return false;
   for (let i = typedAt; i < typed.length; i += 1) {
-    if (word.charCodeAt(wordAt + i - typedAt) !== typed.charCodeAt(i)) return false;
+    if (letters[shift + i] !== typed[i]) return false;
   }
   return true;
 }
 
 /**
- * Whether one mistake turns `typed` into the start of `word`, read from letter `from`: another
+ * Whether one mistake turns `typed` into the start of the word in `letters` from `from` to `to`: another
  * letter, one too many, one missing, or two neighbours swapped. The first letter that differs is
  * where the mistake is, or as good a place as any, so only that one is tried.
  */
-export function isOneMistakeAway(word: string, from: number, typed: string): boolean {
+export function isOneMistakeAway(
+  letters: Uint16Array,
+  from: number,
+  to: number,
+  typed: Uint16Array,
+): boolean {
+  const most = Math.min(typed.length, to - from);
   let at = 0;
-  while (at < typed.length && word.charCodeAt(from + at) === typed.charCodeAt(at)) at += 1;
+  while (at < most && letters[from + at] === typed[at]) at += 1;
   const here = from + at;
   return (
-    hasRest(word, here + 1, typed, at + 1) ||
-    hasRest(word, here, typed, at + 1) ||
-    hasRest(word, here + 1, typed, at) ||
-    (word.charCodeAt(here) === typed.charCodeAt(at + 1) &&
-      word.charCodeAt(here + 1) === typed.charCodeAt(at) &&
-      hasRest(word, here + 2, typed, at + 2))
+    hasRest(letters, here + 1, to, typed, at + 1) ||
+    hasRest(letters, here, to, typed, at + 1) ||
+    hasRest(letters, here + 1, to, typed, at) ||
+    (here + 1 < to &&
+      at + 1 < typed.length &&
+      letters[here] === typed[at + 1] &&
+      letters[here + 1] === typed[at] &&
+      hasRest(letters, here + 2, to, typed, at + 2))
   );
 }
 
 /**
- * How close `word` is to what was typed. `bareAt` is where the word starts without its article: a
- * word is found with it and without it (AC8). 0 when it has none.
+ * How close the word in `letters` from `from` to `to` is to what was typed. `bareAt` is how many letters
+ * its article has: a word is found with it and without it (AC8). 0 when it has none.
  *
- *   closenessOf('المدينه', 2, typedWordOf('مدينه'))   // same
- *   closenessOf('pirates', 0, typedWordOf('pirats'))  // near
+ *   المدينه, 2, typedWordOf('مدينه')   // same
+ *   pirates, 0, typedWordOf('pirats')  // near
  */
-export function closenessOf(word: string, bareAt: number, typed: TypedWord): number {
-  const { text, bare, mayMistype } = typed;
-  if (word.startsWith(text)) {
-    return word.length === text.length ? CLOSENESS.same : CLOSENESS.starts;
+export function closenessOf(
+  letters: Uint16Array,
+  from: number,
+  to: number,
+  bareAt: number,
+  typed: TypedWord,
+): number {
+  const { letters: text, bare, mayMistype } = typed;
+  if (hasRest(letters, from, to, text, 0)) {
+    return to - from === text.length ? CLOSENESS.same : CLOSENESS.starts;
   }
-  if (bareAt > 0 && word.startsWith(text, bareAt)) {
-    return word.length - bareAt === text.length ? CLOSENESS.same : CLOSENESS.starts;
+  const bareFrom = from + bareAt;
+  if (bareAt > 0 && hasRest(letters, bareFrom, to, text, 0)) {
+    return to - bareFrom === text.length ? CLOSENESS.same : CLOSENESS.starts;
   }
   const isNear =
-    (bare !== undefined && word.startsWith(bare)) ||
+    (bare !== undefined && hasRest(letters, from, to, bare, 0)) ||
     (mayMistype &&
-      (isOneMistakeAway(word, 0, text) || (bareAt > 0 && isOneMistakeAway(word, bareAt, text))));
+      (isOneMistakeAway(letters, from, to, text) ||
+        (bareAt > 0 && isOneMistakeAway(letters, bareFrom, to, text))));
   return isNear ? CLOSENESS.near : CLOSENESS.none;
 }

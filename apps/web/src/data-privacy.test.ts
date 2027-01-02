@@ -30,7 +30,8 @@ import {
   type Started,
 } from './accounts.test-support.ts';
 import { createDataPrivacy, type DataPrivacyDeps } from './data-privacy.ts';
-import { createPageSession, createRedactor, type WebSession } from './session.ts';
+import { createPageSession } from './page-session.ts';
+import { createRedactor, type WebSession } from './session.ts';
 import { createLastChannelSetting } from './stored-setting.ts';
 
 /** A second provider account (OD-11: several saved accounts). */

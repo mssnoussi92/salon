@@ -8,7 +8,7 @@
 | Reviewer | A different agent for each; the TL for the contract |
 | Design PR first? | Yes, this one: ADR-0024 §1.1 to §1.3, §2, §6.1, §9, §9.1 (AM-77) and this brief |
 | Brief written by, date | BE-2, 2027-01-01; to be reviewed by the TL |
-| Status | In progress (PR 1, the design: #269; PR 2, the cache, the match, the order: #270; a cut of the internet no longer ends the pass: #276; PR 3, the index files and the measure: #277; PR 4, the contract: #280; PR 5, the companion's answers: #284; PR 8, names alone and Arabic names: #289; PR 9, twenty accounts at once: #292; PR 6, the device's service, in two: the rail: #293; the cards: #295; then, for twenty accounts, fewer questions and no failure when there are too many: #306, and its review's two rare rows: in review) |
+| Status | In progress (PR 1, the design: #269; PR 2, the cache, the match, the order: #270; a cut of the internet no longer ends the pass: #276; PR 3, the index files and the measure: #277; PR 4, the contract: #280; PR 5, the companion's answers: #284; PR 8, names alone and Arabic names: #289; PR 9, twenty accounts at once: #292; PR 6, the device's service, in two: the rail: #293; the cards: #295; then, for twenty accounts, fewer questions and no failure when there are too many: #306, and its review's two rare rows: #308; a search of about twenty accounts follows the letters: in review) |
 
 ## 1. Goal
 Arabic films are where Arabic films are looked for, whatever list a provider puts them in, and one finds them by year (OD-34 point 4). The film database says it title by title; the provider's list decides only where the database doesn't know. The server goes first: it needs 20 to 26 hours of slow requests before a screen has anything to show.
