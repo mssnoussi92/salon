@@ -73,6 +73,22 @@ describe('startChannel (PERS-05)', () => {
     expect(s.player.play.mock.calls[0]?.[1].zapList).toMatchObject({ index: 1 });
   });
 
+  it('with the list it was watched from, the player looks for that one (US-16 AC6)', async () => {
+    const s = setUp({
+      library: fakeLibrary({
+        lastChannel: { ...lastChannel('5'), listId: 'group:live/en/sport' },
+        live: [favourite('live', '1'), favourite('live', '5')],
+      }).service,
+    });
+    (await s.start())?.(nav);
+    const [, ctx, from] = s.player.play.mock.calls[0] ?? [];
+    expect(ctx).not.toHaveProperty('zapList');
+    expect(from).toMatchObject({
+      listId: 'group:live/en/sport',
+      favourites: { listId: 'favourites', index: 1 },
+    });
+  });
+
   it.each(['reload', 'back_forward', 'prerender', undefined])(
     'a page the browser calls "%s" is Home’s',
     async (type) => {
@@ -143,7 +159,7 @@ describe('startChannel (PERS-05)', () => {
       ]);
 
     it('together: it plays from the account that has it, with the favourites when it is one', async () => {
-      const both = home([favourite('live', '5')]);
+      const both = home([favourite('live', '5'), favourite('live', '6')]);
       const keep = vi.fn<(entries: readonly unknown[], rows: readonly GroupedChannel[]) => void>();
       const s = setUp({
         together: both.pages.together,

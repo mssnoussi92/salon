@@ -230,6 +230,8 @@ export interface FakePlayback extends PlaybackController, OutsideSubtitlesContro
   readonly shiftSubtitles: Mock<OutsideSubtitlesControl['shiftSubtitles']>;
   /** The channels a settled zap started (US-20 AC3: one per burst). */
   readonly tuned: PlayContext[];
+  /** What opened a stream, in turn: each `play` but one that the channel playing took, and each zap. */
+  readonly started: PlayContext[];
   /** The context of the last `play`. */
   last(): PlayContext;
   /** The attempt under way plays now (a zap's, else the last `play`'s): paused or muted as given. */
@@ -281,6 +283,7 @@ export function fakePlayback(clock?: Clock): FakePlayback {
   const outsideText = writable<OutsideTextState | null>(null);
   const stillWatching = writable<StillWatching | null>(null);
   const tuned: PlayContext[] = [];
+  const started: PlayContext[] = [];
   let pending: PlayContext | null = null;
   let settle: (() => void) | null = null;
   // DESIGN.md §8.3: live contexts that reached `starting`, the one before and the one now.
@@ -304,6 +307,7 @@ export function fakePlayback(clock?: Clock): FakePlayback {
       pending = null;
       if (attemptOf(state.get())?.itemKey === target.itemKey) return;
       tuned.push(target);
+      started.push(target);
       state.set({ s: 'starting', ctx: target, route: ROUTE, since: 0 });
     });
   };
@@ -318,6 +322,7 @@ export function fakePlayback(clock?: Clock): FakePlayback {
     position: writable<{ readonly current: number; readonly duration?: number }>({ current: 0 }),
     banner,
     tuned,
+    started,
     tracks,
     stillWatching,
     outsideText,
@@ -339,7 +344,21 @@ export function fakePlayback(clock?: Clock): FakePlayback {
       settle?.();
       pending = null;
       banner.set(ctx.item.kind === 'live' ? bannerOf(ctx) : null);
+      const now = state.get();
+      const isOn = now.s === 'starting' || now.s === 'playing' || now.s === 'recovering';
+      if (
+        isOn &&
+        ctx.item.kind === 'live' &&
+        now.ctx.accountId === ctx.accountId &&
+        now.ctx.itemKey === ctx.itemKey
+      ) {
+        // §8.5: the same channel takes the new context, with no new stream.
+        currentCtx = ctx;
+        state.set({ ...now, ctx });
+        return Promise.resolve();
+      }
       state.set({ s: 'starting', ctx, route: ROUTE, since: 0 });
+      started.push(ctx);
       return Promise.resolve();
     }),
     zap: vi.fn<PlaybackController['zap']>((step) => {

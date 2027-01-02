@@ -371,9 +371,13 @@ export function createAccountsLibrary(deps: AccountsLibraryDeps): AccountsLibrar
       }
       return null;
     },
-    // One record on the device: its date and its channel say whether it is the same card.
+    // One record on the device: its date and its channel say whether it is the same card, and its
+    // list how it is resumed.
     (a, b) =>
-      a?.watchedAt === b?.watchedAt && a?.itemKey === b?.itemKey && a?.accountId === b?.accountId,
+      a?.watchedAt === b?.watchedAt &&
+      a?.itemKey === b?.itemKey &&
+      a?.accountId === b?.accountId &&
+      a?.listId === b?.listId,
   );
 
   const badges = derived(

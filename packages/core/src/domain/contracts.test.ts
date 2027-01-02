@@ -155,7 +155,7 @@ describe('library records (03 §5.2; ADR-0007)', () => {
     expectTypeOf<ItemSnapshot['backdrop']>().toEqualTypeOf<string | undefined>();
   });
 
-  it('the channel watched last is a live item of a library with its date, and no progress (US-40 AC5)', () => {
+  it('the channel watched last is a live item of a library with its date and its list, and no progress (US-40 AC5)', () => {
     const last: LastChannel = {
       itemKey: itemKeyOf(lk, 'live', '1'),
       libraryKey: lk,
@@ -165,7 +165,11 @@ describe('library records (03 §5.2; ADR-0007)', () => {
     };
     expect(last.watchedAt).toBe(1);
     expectTypeOf<LastChannel>().toExtend<LibrarySnapshot>();
-    expectTypeOf<Exclude<keyof LastChannel, keyof LibrarySnapshot>>().toEqualTypeOf<'watchedAt'>();
+    expectTypeOf<Exclude<keyof LastChannel, keyof LibrarySnapshot>>().toEqualTypeOf<
+      'watchedAt' | 'listId'
+    >();
+    // A record from before it was kept has none (US-16 AC6).
+    expectTypeOf<LastChannel['listId']>().toEqualTypeOf<string | undefined>();
     expectTypeOf<LastChannel>().not.toExtend<ProgressInput>();
   });
 

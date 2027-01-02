@@ -73,6 +73,7 @@ import {
   chooseTrack as pickTrack,
   chosenOf,
   DEFAULT_SETTLE_MS,
+  sameChosen,
   outsideSubtitlesOf,
   type BusyRefusal,
   type FailedPlay,
@@ -116,6 +117,7 @@ import {
   type PickedFile,
   type SubtitleFileNews,
 } from '../tracks/subtitle-files.ts';
+import { createListBehind } from './list-behind.ts';
 import { createAutoplay, type Autoplay } from './autoplay.ts';
 import { createFilms, type Films } from './films.ts';
 import type { GestureOffers } from './gestures.ts';
@@ -234,7 +236,10 @@ export interface PlayerModel extends ScreenModel {
    * is pressed (US-23 AC1); null while hidden.
    */
   readonly banner: ReadableStore<ChannelBanner | null>;
-  /** A live channel opened from a list of two or more: Up/Down, CH± and ▲ ▼ zap (US-20). */
+  /**
+   * A live channel opened from a list of two or more, or resumed, whose list is found while it plays:
+   * Up/Down, CH± and ▲ ▼ zap (US-20).
+   */
   readonly canZap: boolean;
   /**
    * The channel Last channel goes to now (US-22): the one watched before the channel on screen,
@@ -704,11 +709,32 @@ export function createPlayerModel(
   }
   const item: PlayContext = handed;
   const live = item.item.kind === 'live';
+  const { catalogue, languages } = ctx.services;
+  const from = handoff.from ?? {};
+  /** A channel resumed without its list (US-16): the list is looked for once the picture is there. */
+  const behind =
+    live && item.zapList === undefined && catalogue !== undefined
+      ? createListBehind({
+          clock,
+          find: async (signal) => {
+            const { findList } = await import('./find-list.ts');
+            const { grouped } = more;
+            return findList({ clock, catalogue, languages, grouped }, item, from, signal);
+          },
+          say: (what) =>
+            ctx.overlays.showToast({ text: ctx.i18n.translator.get().t(`player.list.${what}`) }),
+        })
+      : null;
+  const stopBehind = playback.state.subscribe(({ s }) => {
+    if (s === 'playing' || s === 'failed') behind?.start();
+  });
   const zapping = createZapping({
     playback,
     clock,
     item,
     handoff,
+    behind,
+    onLeave: () => leaveRun(),
   });
 
   const settled = writable(false);
@@ -818,7 +844,6 @@ export function createPlayerModel(
     asked = null;
   };
   // Previous and next film (US-70): a film's list, its own category's once it plays.
-  const { catalogue, languages } = ctx.services;
   /** What an item is read from: the page's own, another account's for a copy chosen there. */
   const servicesAt = servicesOf(ctx, item.accountId);
   const films =
@@ -936,28 +961,38 @@ export function createPlayerModel(
    * part is there before a channel's screen is (./index.ts).
    */
   const list = parts.guide;
-  const guide =
+  const makeGuide =
     live && catalogue !== undefined && list !== undefined
-      ? list.createChannelGuide({
-          ctx,
-          catalogue,
-          item,
-          ...list.groupedGuide(more.grouped),
-          channel: zapping.channel,
-          // A channel chosen there is a zap's target: the banner names it, the controls stay hidden.
-          tune(next) {
-            if (left) return;
-            if (next.item.kind === 'live') leaveRun();
-            zapping.tune(next);
-            // The channel already there takes `next` and stays as it is: one that the platform paused
-            // (a call, another app's sound) plays, since it was chosen (AND-04).
-            const now = pausable();
-            const there = playback.state.get();
-            if (now?.paused === true && 'ctx' in there && there.ctx === next) togglePlayback(now);
-          },
-          relist: (next, from) => !left && zapping.relist(next, from),
-        })
+      ? (channel: PlayContext) =>
+          list.createChannelGuide({
+            ctx,
+            catalogue,
+            item: channel,
+            ...list.groupedGuide(more.grouped),
+            channel: zapping.channel,
+            // A channel chosen there is a zap's target: the banner names it, the controls stay hidden.
+            tune(next) {
+              if (left) return;
+              if (next.item.kind === 'live') leaveRun();
+              zapping.tune(next);
+              // The channel already there takes `next` and stays as it is: one that the platform paused
+              // (a call, another app's sound) plays, since it was chosen (AND-04).
+              const now = pausable();
+              const there = playback.state.get();
+              if (now?.paused === true && 'ctx' in there && there.ctx === next) togglePlayback(now);
+            },
+            relist: (next, from) => !left && zapping.relist(next, from),
+          })
       : null;
+  const lateGuide =
+    behind === null || makeGuide === null ? undefined : list?.createLateGuide(makeGuide, item);
+  const guide = lateGuide ?? makeGuide?.(item) ?? null;
+  const stopFound = behind?.list.subscribe((zapList) => {
+    // Another channel was chosen meanwhile, in a list of its own.
+    if (zapList !== null && sameChosen(zapping.current(), item)) {
+      lateGuide?.take({ ...item, zapList });
+    }
+  });
   /** The channel list is open: the controls stay hidden under it. */
   const guideOpen = (): boolean => guide !== null && guide.panel.get() !== 'closed';
 
@@ -1397,8 +1432,13 @@ export function createPlayerModel(
   };
   const openGuide = (): void => {
     if (guide === null || left) return;
-    hide();
-    guide.open();
+    const open = (): void => {
+      hide();
+      guide.open();
+    };
+    // Without its list, it opens on the categories: one can be chosen there when none was found.
+    if (behind !== null && zapping.current().zapList === undefined) behind.whenThere(open, open);
+    else open();
   };
   const tap = (): void => {
     if (guide !== null && guideOpen()) {
@@ -1469,7 +1509,6 @@ export function createPlayerModel(
           },
           zap(step) {
             if (left || stepFilm(step)) return;
-            if (zapping.canZap) leaveRun();
             zapping.zap(step);
           },
         })
@@ -1623,7 +1662,6 @@ export function createPlayerModel(
     },
     zap(step, by) {
       if (left) return;
-      if (zapping.canZap) leaveRun();
       if (!zapping.zap(step)) return;
       if (by === 'button') show();
     },
@@ -1710,6 +1748,9 @@ export function createPlayerModel(
       episodes?.dispose();
       seasons?.dispose();
       autoLine.dispose();
+      stopFound?.();
+      stopBehind();
+      behind?.dispose();
       guide?.dispose();
       touch?.dispose();
       zapping.dispose();

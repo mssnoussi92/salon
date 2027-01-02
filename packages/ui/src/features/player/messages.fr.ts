@@ -40,6 +40,9 @@ export const playerFr = {
   'player.options.sources': 'Sources',
   'player.options.tonight': 'Ce soir',
   'player.options.today': 'Aujourd’hui',
+  'player.list.slow': 'Recherche des autres chaînes…',
+  'player.list.failed':
+    'Les autres chaînes n’ont pas pu être chargées. Appuyez de nouveau pour réessayer.',
   'player.guide.open': 'Liste des chaînes',
   'player.guide.close': 'Fermer la liste des chaînes',
   'player.guide.channels': 'Chaînes',

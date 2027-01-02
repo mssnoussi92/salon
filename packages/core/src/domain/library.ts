@@ -71,6 +71,11 @@ export interface LastChannel extends LibrarySnapshot {
   readonly kind: 'live';
   /** Epoch ms: when it had played long enough to count. Its date in the row "Continue". */
   readonly watchedAt: number;
+  /**
+   * The list it was watched from (`PlayContext.zapList`'s ID): what Up and Down walk when it is resumed
+   * (US-16). Absent: it had none, or the record is older than 2 January 2027.
+   */
+  readonly listId?: string;
 }
 
 /** Live never creates progress (US-40 AC5). */

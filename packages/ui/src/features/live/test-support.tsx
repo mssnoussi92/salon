@@ -52,7 +52,7 @@ import type {
 } from '../../shell/types.ts';
 import { createUiMode } from '../../shell/ui-mode.ts';
 import { loadRace } from '../../virtual/virtual-view.tsx';
-import { playerFeature } from '../player/index.ts';
+import { playerFeature, type PlayerFeature } from '../player/index.ts';
 import {
   fakePlayback,
   manualClock,
@@ -350,6 +350,8 @@ export interface Live {
   readonly active: WritableStore<LiveAccount | null>;
   readonly catalogue: FakeCatalogue;
   readonly playback: FakePlayback;
+  /** The player's launcher, as Home has it too. */
+  readonly player: PlayerFeature;
   readonly clock: ManualClock;
   /** The real LibraryService over `store` (absent with `library: false`). */
   readonly library: LibraryService | undefined;
@@ -473,7 +475,9 @@ export async function startLive(options: LiveOptions = {}): Promise<Live> {
   const player = playerFeature({
     uiMode,
     session: { active },
-    ...(zap === undefined ? {} : { grouped: { zap, lists: () => lists } }),
+    ...(zap === undefined
+      ? {}
+      : { grouped: { zap, lists: () => lists, accounts: options.accounts?.live } }),
   });
   const shell = createShell({
     env: { staging: false },
@@ -524,6 +528,7 @@ export async function startLive(options: LiveOptions = {}): Promise<Live> {
     active,
     catalogue,
     playback,
+    player,
     clock,
     library,
     store,

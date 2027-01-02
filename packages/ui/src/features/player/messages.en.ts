@@ -65,6 +65,9 @@ export const playerEn = {
   'player.options.tonight': 'Tonight',
   'player.options.today': 'Today',
   /** The channel list over the video (US-21; 05 §4.11.3, §4.11.4): the List button, ✕, a tap beside it. */
+  // A channel resumed from Home, whose list is found while it plays: a press before it is there, and when none comes.
+  'player.list.slow': 'Looking for the other channels…',
+  'player.list.failed': 'The other channels didn’t load. Press again to try again.',
   'player.guide.open': 'Channel list',
   'player.guide.close': 'Close the channel list',
   /** The list's title when it names no category. */

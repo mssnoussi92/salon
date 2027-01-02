@@ -838,10 +838,18 @@ export async function startApp(browser: Browser, parts: AppParts): Promise<App |
     // gets the other sources once a second is saved.
     session,
     several: () => session.saved.list.get().length >= 2,
-    // A channel chosen from grouped Live TV (US-67b): the list over the video shows its entry.
+    // A channel chosen from grouped Live TV (US-67b): the list over the video shows its entry. One resumed
+    // from Home finds its list among Live TV's.
     ...(groupedLive === undefined
       ? {}
-      : { grouped: { zap, lists: groupedLive.loaded, copies: sources.load } }),
+      : {
+          grouped: {
+            zap,
+            lists: groupedLive.loaded,
+            copies: sources.load,
+            accounts: groupedLive.live,
+          },
+        }),
   });
   // A chosen film opens its detail page (US-27), whose Play hands it to the player.
   const movieDetail = movieDetailFeature({ session, player, links, sources: () => sources.load() });
