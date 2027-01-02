@@ -29,11 +29,22 @@ export interface IndexSearch {
     request: SearchRequest,
     signal: AbortSignal,
   ): Promise<SearchResults | 'no-index' | 'unanswered'>;
+  /** Has the companion open the account's index, for the searches to come. Rejects as it does. */
+  open(id: AccountId, signal: AbortSignal): Promise<void>;
   isUnanswered(id: AccountId): boolean;
   /** Changes when `isUnanswered` or `has` may have, on the companion's side. */
   readonly silence: ReadableStore<Silence>;
   dispose(): void;
 }
+
+/** Finds nothing, and the index is open then. */
+const NO_TEXT: SearchRequest = {
+  q: '',
+  kinds: [],
+  excludeCategoryIds: {},
+  includeAdultItems: false,
+  limitPerKind: 1,
+};
 
 /** Nothing that searches is there: no answer, or Caddy's in its place. Any other is the account's. */
 const isGoneAway = ({ httpStatus }: AppError): boolean =>
@@ -105,6 +116,14 @@ export function createIndexSearch(
         }
       });
       return answer;
+    },
+
+    async open(id, signal) {
+      const ref = indexes.refOf(id);
+      if (ref === null) return;
+      await turns.run(id, signal, async () => {
+        await index.search(ref.indexId, NO_TEXT, signal);
+      });
     },
 
     isUnanswered(id) {

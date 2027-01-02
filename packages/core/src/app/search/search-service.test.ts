@@ -1,4 +1,4 @@
-// The search's service (CORE-16; DESIGN.md §2, §3, §5 to §8; US-37, US-69): S1 to S20 and S22 to S25 of
+// The search's service (CORE-16; DESIGN.md §2, §3, §5 to §8; US-37, US-69): S1 to S20 and S22 to S26 of
 // its specification. S21 is in ../companion/index-calls.test.ts. The real companion, provider and data
 // worker's search: server/companion/dev/search.test.ts.
 import { describe, expect, it } from 'vitest';
@@ -184,6 +184,76 @@ describe('the text', () => {
     await t.run(SECOND);
     expect(t.visit.view.get()).toMatchObject({ query: 'part', busy: false });
     expect(t.films()).toEqual(['Quill part 1 1']);
+  });
+});
+
+describe('the indexes, opened before the first letter', () => {
+  const ACCOUNTS = [1, 2, 3, 4, 5, 6].map((n) => ({ n }));
+  const aheadOf = (t: ReturnType<typeof setupSearch>): string[] => t.ahead.map(({ what }) => what);
+
+  it('S26 when Search opens each index is asked for nothing, once; four at a time', async () => {
+    const t = opened({ accounts: ACCOUNTS, indexed: [1, 2, 3, 5, 6] });
+    await t.run(1);
+    expect(aheadOf(t)).toEqual(['index 1', 'index 2', 'index 3', 'index 5']);
+    await t.run(ANSWERED);
+    expect(aheadOf(t)).toEqual(['index 1', 'index 2', 'index 3', 'index 5', 'index 6']);
+    expect(t.ahead[0]?.request).toMatchObject({ q: '', kinds: [], excludeCategoryIds: {} });
+    expect(t.visit.view.get()).toMatchObject({ query: '', busy: false });
+    // Not again after a choice that changes, nor after a text.
+    t.isGrouped.set(false);
+    await t.search('quill');
+    t.visit.type('');
+    t.isGrouped.set(true);
+    await t.run(ANSWERED);
+    expect(aheadOf(t)).toHaveLength(5);
+    // The next visit asks once more: an open index answers at once.
+    t.service.open();
+    await t.run(ANSWERED);
+    expect(aheadOf(t)).toHaveLength(10);
+  });
+
+  it('S26 a text doesn’t wait for them: what runs is aborted, the others aren’t asked', async () => {
+    const t = opened({ accounts: ACCOUNTS });
+    for (const { n } of ACCOUNTS) t.at(n).ms.index = SECOND;
+    t.visit.type('q');
+    await t.run(PAUSE + 1);
+    expect(t.ahead.map(({ isAborted }) => isAborted)).toEqual([true, true, true, true]);
+    expect(t.asked()).toEqual([1, 2, 3, 4].map((n) => `index ${String(n)} q`));
+    // It is no silence of the companion's.
+    expect(t.visit.line.get()).toBeNull();
+  });
+
+  it('S26 nobody is asked without a companion, nor with a text that comes back', async () => {
+    const without = opened({ isAvailable: false });
+    await without.run(ANSWERED);
+    expect(without.ahead).toEqual([]);
+    const cards = { live: [], movie: [], series: [] };
+    const back = opened({}, { query: 'quill', cards, busy: false });
+    await back.run(ANSWERED);
+    expect(back.ahead).toEqual([]);
+    expect(back.asked()).toHaveLength(3);
+  });
+
+  it('S26 a person who leaves at once: four were asked at most, and no other is', async () => {
+    const t = opened({ accounts: ACCOUNTS });
+    await t.run(1);
+    t.visit.close();
+    await t.run(10 * SECOND);
+    expect(t.ahead.map(({ isAborted }) => isAborted)).toEqual([true, true, true, true]);
+    expect(t.time.pending()).toBe(0);
+  });
+
+  it('S26 one that fails ends it, and says nothing: the next text asks and says', async () => {
+    const t = opened({ accounts: ACCOUNTS });
+    for (const { n } of ACCOUNTS) t.at(n).failures.index = refused();
+    await t.run(ANSWERED);
+    // The four, and the one that had the turn of the first to fail.
+    expect(t.ahead).toHaveLength(5);
+    expect(t.visit.line.get()).toBeNull();
+    expect(t.log.lines).toEqual([]);
+    await t.search('quill');
+    expect(t.asked()).toContain('index 1 quill');
+    expect(t.visit.line.get()).toEqual({ say: 'limited' });
   });
 });
 
