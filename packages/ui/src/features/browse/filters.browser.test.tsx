@@ -8,12 +8,20 @@ import { afterEach, beforeAll, expect, it } from 'vitest';
 import { page } from 'vitest/browser';
 import { addGlobalStyles } from '../../components/press.test-support.ts';
 import { atRest } from '../../shell/test-support.tsx';
+import { appFontCss, latinFontLoaded } from '../../styles/test-support.ts';
 import { filmsOf, MONDAY, together } from './grouped.test-support.ts';
 import { fakeOrigins, PLACES, type FakeOrigins } from './origins.test-support.ts';
 import { cardFor, titlesOf } from './salon.test-support.ts';
 import { plain, settle, startBrowse, stopBrowses, type Browse } from './test-support.tsx';
 
-beforeAll(addGlobalStyles);
+// In the app's own font: what fits is so many letters of it, and each machine falls back on another one.
+beforeAll(async () => {
+  addGlobalStyles();
+  const font = document.createElement('style');
+  font.textContent = appFontCss();
+  document.head.append(font);
+  await latinFontLoaded();
+});
 afterEach(() => {
   stopBrowses();
   document.documentElement.removeAttribute('data-ui');
