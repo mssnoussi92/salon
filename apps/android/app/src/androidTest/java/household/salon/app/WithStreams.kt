@@ -21,7 +21,7 @@ abstract class WithStreams : InTheApp() {
         val stored = name.replace(Regex("\\.ts$"), ".mpegts")
         InstrumentationRegistry.getInstrumentation().context.assets.open(stored).use { it.readBytes() }
     }
-    private var id = 10
+    protected var id = 10
 
     @get:Rule
     val test = TestName()
