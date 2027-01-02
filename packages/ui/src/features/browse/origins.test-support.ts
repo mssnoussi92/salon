@@ -15,7 +15,7 @@ import type {
   OriginRow,
   SalonRailState,
 } from '@salon/core/app';
-import { NO_FILTERS } from '@salon/core/app';
+import { NO_FILTERS, ORIGIN_GENRES, TOP_CARDS } from '@salon/core/app';
 import { salonCategoryOf, type ThemeId } from '@salon/core/domain';
 import { writable } from '@salon/core/ports';
 import { together } from './grouped.test-support.ts';
@@ -245,6 +245,8 @@ export function fakeOrigins(
       count: titles.s === 'ready' ? titles.rows.length : 0,
       isWhole: fake.isWhole && titles.s === 'ready' && titles.reading.rest === 'none',
     }),
+    genres: ORIGIN_GENRES,
+    topCards: TOP_CARDS,
   };
   const across = o.across?.across.loaded() ?? undefined;
   const fake: FakeOrigins = {

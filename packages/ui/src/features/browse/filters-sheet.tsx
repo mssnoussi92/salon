@@ -6,7 +6,6 @@
 //   the row that the remote is on would move with each OK.
 // - What it says is the service's rail of now: a language in which nothing is left is offered no more.
 import type { OriginFilters, OriginRail, OriginRailVisit } from '@salon/core/app';
-import { NO_FILTERS, ORIGIN_GENRES } from '@salon/core/app';
 import { useRef, useState } from 'preact/hooks';
 import { SideSheet, type SideSheetGroup, type SideSheetRow } from '../../components/side-sheet.tsx';
 import { useTranslator } from '../../i18n/use-translator.ts';
@@ -19,6 +18,9 @@ import type { BrowseKind } from './types.ts';
 const SHEET = 'filters';
 const TITLE = `${SHEET}-title`;
 
+/** None is on. */
+export const NO_FILTERS: OriginFilters = { genres: [], ratingMin: null, availableIn: null };
+
 const RATINGS: readonly OriginFilters['ratingMin'][] = [null, 7, 8];
 
 /** The value after this one, the first after the last. */
@@ -30,11 +32,13 @@ export interface FiltersHost {
   readonly names: OriginNames;
   readonly visit: OriginRailVisit;
   readonly rail: OriginRail;
+  /** What the service can filter by, in the order of the list. */
+  readonly genres: OriginFilters['genres'];
   readonly apply: (filters: OriginFilters) => void;
 }
 
 function FiltersSheet(props: FiltersHost & { readonly close: () => void }) {
-  const { kind, names, visit, apply, close } = props;
+  const { kind, names, visit, genres: all, apply, close } = props;
   const { t } = useTranslator();
   const words = names.say();
   const state = useStore(visit.state);
@@ -80,7 +84,7 @@ function FiltersSheet(props: FiltersHost & { readonly close: () => void }) {
           chosen: genres.length === 0,
           onPress: () => choose({ ...filters, genres: [] }),
         },
-        ...ORIGIN_GENRES.map((genre) => ({
+        ...all.map((genre) => ({
           id: `genre-${genre}`,
           label: themeName(t, kind, genre),
           chosen: genres.includes(genre),

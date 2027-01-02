@@ -3,6 +3,7 @@
 // lazy screen share them without an import cycle. FE-3's own, not CORE-01 contracts.
 import type {
   AccountsView,
+  OriginFilters,
   OriginRail,
   OriginRails,
   SalonEntry,
@@ -96,6 +97,10 @@ export interface OriginLists {
     titles: SalonTitlesState,
     rail: OriginRail,
   ) => { readonly count: number; readonly isWhole: boolean };
+  /** Those that the filters offer, in their order. */
+  readonly genres: OriginFilters['genres'];
+  /** Where the Top 500 and Best rated end. */
+  readonly topCards: number;
 }
 
 /** Salon's own categories of films and of series (US-72; ADR-0024), as the screen uses them. */

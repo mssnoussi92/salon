@@ -7,14 +7,12 @@
 // - The filters are the service's too, in memory. They don't rule Favourites: a choice made from there opens
 //   the entry behind them.
 // - The visit is the host's (./origins-stage.ts): it was open before this was loaded.
-import {
-  NO_FILTERS,
-  TOP_CARDS,
-  type GroupNote,
-  type OriginFilters,
-  type OriginRail,
-  type OriginRailVisit,
-  type SalonTitlesState,
+import type {
+  GroupNote,
+  OriginFilters,
+  OriginRail,
+  OriginRailVisit,
+  SalonTitlesState,
 } from '@salon/core/app';
 import type { AccountId } from '@salon/core/domain';
 import { writable } from '@salon/core/ports';
@@ -24,7 +22,7 @@ import { createSelectOnFocus, type RailState } from '../live/live-view.ts';
 import type { SalonRailHost, SalonRailModel } from '../live/salon-rail-model.ts';
 import { FAVOURITES_ROW, TO_PROVIDER, type SalonRailEntry } from '../live/salon-rail.ts';
 import type { BrowseModel, EntryReading } from './browse-view.ts';
-import { openFilters } from './filters-sheet.tsx';
+import { NO_FILTERS, openFilters } from './filters-sheet.tsx';
 import { createPlaces } from './origins-places.tsx';
 import { createOriginRows, FILTERS_ID, type OriginRows } from './origins-rows.ts';
 import { createOriginNames, isFiltered, type OriginNames } from './origins-words.ts';
@@ -174,7 +172,7 @@ function createOriginRail(
 
 /** An entry's reading with what the service knows of it: whether the cards are a total, and its own end. */
 function readings(
-  { cardsOf }: OriginLists,
+  { cardsOf, topCards }: OriginLists,
   visit: OriginRailVisit,
   older: () => string,
 ): (titles: SalonTitlesState) => EntryReading | null {
@@ -186,7 +184,7 @@ function readings(
       const { count, isWhole } = cardsOf(titles, now);
       const is = {
         ...titles.reading,
-        isWhole: isWhole || (now.open.row.by === 'best' && count >= TOP_CARDS),
+        isWhole: isWhole || (now.open.row.by === 'best' && count >= topCards),
         over: now.open.row.by === 'all' ? older : undefined,
       };
       last = { of: titles, in: now, is };
@@ -250,7 +248,9 @@ export function createOriginsModel(
   const apply = (filters: OriginFilters): void => void enter(() => visit.filter(filters));
   const filter = (): void => {
     const rail = railOf(visit);
-    if (rail !== null) openFilters(ctx.overlays, { kind, names, visit, rail, apply }, goToOpen);
+    if (rail === null) return;
+    const { genres } = lists;
+    openFilters(ctx.overlays, { kind, names, visit, rail, genres, apply }, goToOpen);
   };
   const model = createSalonModel(
     ctx,
