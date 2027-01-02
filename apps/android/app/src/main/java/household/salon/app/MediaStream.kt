@@ -71,22 +71,30 @@ internal class MediaStream(
     }
 
     /**
-     * A decoder can hang as it starts, when Android's own service for it falls: Media3 then waits for good
-     * and says nothing. So when there is enough of the film and its picture doesn't come, it is an error,
-     * and the page asks again.
+     * When Android's own service for decoders falls as one starts, Media3's thread waits for it for good,
+     * and nothing is said. So it is an error, and the page asks again, when that thread doesn't answer,
+     * or when there is enough of the film and no picture. A provider that takes its time is neither, and
+     * a person who has paused waits for nothing.
      */
     private val firstPicture = object : Runnable {
-        private var fedMs = 0L
+        private val itsThread = Handler(player.playbackLooper)
+        private var answers = true
+        private var silentMs = 0L
 
         override fun run() {
             if (closed || started) return
+            // What is buffered is told by that thread: one that hangs tells nothing new.
             val isFed = player.totalBufferedDuration >= FED_MS || player.playbackState == Player.STATE_ENDED
-            fedMs = if (isFed) fedMs + LOOK_EVERY_MS else 0
-            if (fedMs < NO_PICTURE_AFTER_MS) {
-                main.postDelayed(this, LOOK_EVERY_MS)
-            } else {
+            silentMs = if (player.playWhenReady && (isFed || !answers)) silentMs + LOOK_EVERY_MS else 0
+            if (silentMs >= NO_PICTURE_AFTER_MS) {
                 to.failed(Failure("timeout", code = PlaybackException.ERROR_CODE_TIMEOUT))
+                return
             }
+            if (answers) {
+                answers = false
+                itsThread.post { main.post { answers = true } }
+            }
+            main.postDelayed(this, LOOK_EVERY_MS)
         }
     }
 
