@@ -238,13 +238,56 @@ describe('by its name alone (K15)', () => {
     );
   });
 
-  it('too many for the words that have one spelling is nothing, not several', async () => {
-    const many = Array.from({ length: 61 }, (_, at) => ({
-      ...{ ...FOG, id: at + 1, original: `الضباب ${String(at + 2)}`, titles: {} },
-    }));
-    const { asked, facts } = await alone(many, 'منارة الضباب');
-    expect(facts).toBeNull();
+  const arabic = (original: string, more: Partial<Invented> = {}): Invented => ({
+    ...{ id: 7, original, language: 'ar', countries: ['EG'], date: '1961-01-01' },
+    ...more,
+  });
+
+  it('two Arabic ones that are written in two ways are two, whichever way the list has', async () => {
+    const both = [
+      arabic('أسرار الميناء'),
+      arabic('اسرار الميناء', { id: 8, countries: ['TN'], date: '2015-01-01' }),
+    ];
+    for (const title of ['أسرار الميناء', 'اسرار الميناء', 'الأسرار الميناء']) {
+      expect((await alone(both, title)).facts, title).toBe('several');
+      const one = await alone(both.slice(0, 1), title);
+      expect(one.facts, title).toMatchObject({ tmdbId: 7, countries: ['EG'] });
+      // Its name, the words that have one spelling, and the film itself for its country.
+      expect(one.asked, title).toHaveLength(3);
+    }
+    const [first, second] = [arabic('ليل فى القصر'), arabic('ليل في القصر', { id: 8 })];
+    for (const title of ['ليل فى القصر', 'ليل في القصر']) {
+      expect((await alone([first, second], title)).facts, title).toBe('several');
+    }
+    // With a year the one that is written as ours is ours, and is looked for once.
+    const { asked, facts } = await ask(both, 'اسرار الميناء', { year: 2015 }, ['ar']);
+    expect(facts).toMatchObject({ tmdbId: 8 });
     expect(asked).toHaveLength(2);
+  });
+
+  it('a name that everybody writes alike is looked for once', async () => {
+    const { asked, facts } = await alone([arabic('زعتر الجبل')], 'زعتر الجبل');
+    expect(facts).toMatchObject({ tmdbId: 7 });
+    expect(asked).toHaveLength(2);
+  });
+
+  it('when nobody can look at all that may be of that name, it is several', async () => {
+    const many = Array.from({ length: 61 }, (_, at) =>
+      arabic(`الضباب ${String(at + 2)}`, { id: at }),
+    );
+    for (const all of [many, [...many, arabic('منارة الضباب', { id: 99 })]]) {
+      const { asked, facts } = await alone(all, 'منارة الضباب');
+      expect(facts).toBe('several');
+      expect(asked).toHaveLength(2);
+    }
+    // No start of these words says enough to look for.
+    const { asked, facts } = await alone([arabic('ابن الأصول')], 'ابن الأصول');
+    expect(facts).toBe('several');
+    expect(asked).toHaveLength(1);
+    // With a year it is still the one.
+    expect(
+      (await ask([arabic('ابن الأصول')], 'ابن الأصول', { year: 1961 }, ['ar'])).facts,
+    ).toMatchObject({ tmdbId: 7 });
   });
 
   it('one in another spelling counts beside the one in ours: two are two', async () => {

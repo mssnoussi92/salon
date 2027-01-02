@@ -2,12 +2,14 @@
 // (CMP-08; US-73 AC1; docs/briefs/CMP-08.md §2, §3.1): for a stretch, and for the measure.
 //
 // The provider's number goes first. When TMDB doesn't confirm it, the title is looked for by its name.
-// An answer that was found by either settles the title; one by the name alone, only when it agrees with
-// the title's lists. That is asked here, each time, and not kept: another copy has other lists.
+// An answer that was found by either settles the title; one by the name alone, or a series that began in
+// another year, only when it agrees with the title's lists. That is asked here, each time, and not kept:
+// another copy has other lists.
 import { mayHold, originOf } from '@salon/core/domain';
+import { yearByte } from '../search-index/facts.ts';
 import type { TmdbCache } from './cache.ts';
 import type { TmdbFacts } from './look-up.ts';
-import type { TmdbQuestion } from './question.ts';
+import { isNameAlone, type TmdbQuestion } from './question.ts';
 
 /** Facts that old are asked again. */
 export const AGAIN_DAYS = 150;
@@ -46,14 +48,15 @@ export interface KnownAnswer {
 
 /**
  * What the answer says of this copy. A film found by its name alone must be one that the copy's lists
- * may hold, and of the year that they say, or the one beside.
+ * may hold, and of the year that they say, or the one beside. So must a series that began in another year
+ * than the title's: all it has is the name, and an episode in that year (look-up.ts).
  */
-export function agreed(
-  { listed }: Pick<TmdbQuestion, 'listed'>,
-  facts: TmdbFacts | null,
-): TmdbFacts | null {
+export function agreed(question: TmdbQuestion, facts: TmdbFacts | null): TmdbFacts | null {
+  const { by, year, listed } = question;
   if (facts === null || listed === undefined) return facts;
-  const isItsYear = listed.years === 0 || Math.abs(listed.years - facts.year) <= 1;
+  const isAlone = isNameAlone(question);
+  if (!isAlone && ('number' in by || facts.year === yearByte(year))) return facts;
+  const isItsYear = !isAlone || listed.years === 0 || Math.abs(listed.years - facts.year) <= 1;
   return isItsYear && mayHold(listed.said, originOf(facts.language, facts.countries))
     ? facts
     : null;

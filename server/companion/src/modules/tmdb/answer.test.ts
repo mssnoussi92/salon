@@ -119,6 +119,36 @@ describe('a film found by its name alone (K15)', () => {
   });
 });
 
+it('a series that began in another year is the title’s when its lists may hold it (K17)', () => {
+  const answerFor = (groups: Listed['said']['groups'], its: Partial<TmdbFacts>) => {
+    const listed = { said: { groups, places: [], notIn: [] }, years: 0 };
+    const lantern = { kind: 'series', name: 'Lantern', title: 'Lantern', year: 2024 } as const;
+    const questions = questionsOf({ ...lantern, tmdbId: 9 }, [], listed);
+    const cached = { ageDays: 3, facts: { ...facts(7), ...its }, isWhole: true };
+    return answerTo(questions, {
+      get: ({ by }) => ('number' in by ? nothing() : cached),
+    });
+  };
+  const english = { language: 'en', countries: ['US'] };
+  // 1990, with an episode in 2024: nothing but its name says that it is an Arabic list's.
+  expect(answerFor(['ar'], { ...english, year: 91 })).toEqual({});
+  expect(answerFor([], { ...english, year: 91 })).toEqual({});
+  expect(answerFor(['en'], { ...english, year: 91 }).facts).toMatchObject({ year: 91 });
+  expect(answerFor(['ar'], { year: 91 }).facts).toMatchObject({ year: 91, language: 'ar' });
+  // One that began in the title's year needs no list, as until now.
+  for (const groups of [['ar'], []] as const) {
+    expect(answerFor(groups, { ...english, year: 125 }).facts).toMatchObject({ year: 125 });
+  }
+  // Nor does the one that the provider's number leads to.
+  const [byItsNumber] = questionsOf(
+    { kind: 'series', name: 'Lantern', title: 'Lantern', year: 2024, tmdbId: 9 },
+    [],
+    { said: { groups: ['ar'], places: [], notIn: [] }, years: 0 },
+  ) as [TmdbQuestion];
+  const beside = { ageDays: 3, facts: { ...facts(9), ...english, year: 124 }, isWhole: true };
+  expect(answerTo([byItsNumber], { get: () => beside }).facts).toMatchObject({ tmdbId: 9 });
+});
+
 it('“nothing” by the match of before is asked once more, and is no number’s fault (K16)', () => {
   const only = answerTo([byName], { get: () => ofBefore(nothing()) });
   expect(only).toEqual({ next: { question: byName, why: 'widened' } });

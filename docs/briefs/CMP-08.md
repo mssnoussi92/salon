@@ -36,8 +36,8 @@ Arabic films are where Arabic films are looked for, whatever list a provider put
 
 *Names alone, and Arabic names (PR 8, §3.1)*
 - **K15** A title without a year, and without a number that TMDB confirms, is looked for by its name when the name has two words that tell something and its lists say where its films are from, or aren't. It is found when TMDB has one single title of that name and the lists may hold it. Its year is TMDB's.
-- **K16** An Arabic name is the same whatever its hamzas, its articles and its spaces; an exact one goes first when there is a year. Nothing found: one more search, by the words that have one spelling. What found nothing by the match of before is asked once more.
-- **K17** A season or a part is no word of a series' name; of a film's, its part is one more word. A series is also found by the year of one of its episodes.
+- **K16** An Arabic name is the same whatever its hamzas, its articles and its spaces; an exact one goes first when there is a year. One more search, by the words that have one spelling: when nothing was found, and always for a name alone. What found nothing by the match of before is asked once more.
+- **K17** A season or a part is no word of a series' name; of a film's, its part is one more word. A series is also found by the year of one of its episodes, when its lists may hold it.
 - **K18** The order: what K16 asks once more after all others, or with those of 2020 and later when it is one; then the names alone, those of Arabic lists first. One in 64 of these goes before everything else. After a number that says nothing, a name alone waits for that turn.
 - **K19** The measure counts them apart, films and series, all and those of Arabic lists: asked, sure, of another language or year than its lists say, several, none, waiting, and the two that are never asked; and how many of the sure ones are Arabic with a country.
 
@@ -108,13 +108,15 @@ A list that says a year (`FILMS 2024`) holds that one and the one beside. **What
 
 **Arabic names** are compared exactly first, as until now, then by a looser key that is the match's alone (`tmdb/title-words.ts`; ADR-0019 §7's folding, which the indexes are made by, stays): without articles (`و` and `عبد` before them too), ؤ ئ ء as و, ي and nothing, `ڤ پ چ گ` as ف ب ج ك, and no spaces. Before that, what only a list writes goes: `فيلم`, `مسلسل`, `برنامج`, `مسرحية` in front, `كامل` at the end, `الموسم الثاني`, `م2`, `S02`, `Season 2` of a series. `الجزء الثاني`, `ج2` and `2` are the same part of a film.
 
-**What is asked of TMDB:** the bare name, in the list's own letters. Nothing in its documentation says whether its search knows أ from ا (UNVERIFIED), so when nothing comes an Arabic name is looked for once more by the words that have one spelling: without a hamza or a first ا, and without a last ة ه ى ي. Without any such word, by the longest start of one. A series is searched by `year`, which also looks at its episodes, where `first_air_date_year` only knew the first one: lists have the season's year. One that began in that year goes before one that only went on.
+**What is asked of TMDB:** the bare name, in the list's own letters. Nothing in its documentation says whether its search knows أ from ا (UNVERIFIED), so an Arabic name is looked for once more by the words that have one spelling: without a hamza or a first ا, and without a last ة ه ى ي. Without any such word, by the longest start of one. With a year, only when nothing came. **A name alone always,** even when a film came: `أسرار الميناء` of 1961 and `اسرار الميناء` of 2015 are two, and the one that came would stay for 150 days. When that second search has too many pages, or no word says enough to make one, the answer is "several".
+
+A series is searched by `year`, which also looks at its episodes, where `first_air_date_year` only knew the first one: lists have the season's year. One that began in that year goes before one that only went on. That one has nothing but its name and an episode of that year, so its language must agree with the lists too, as a name alone's (asked at each reading, like that one).
 
 **What it costs.** All of it UNVERIFIED until the measure has counted:
 
 | | Titles, at most | Requests each | Hours, at 4 a second |
 |---|---|---|---|
-| Names alone | 72,370, less the short ones and those whose lists say nothing | 1 to 2 | 5 to 10 |
+| Names alone | 72,370, less the short ones and those whose lists say nothing | 2 for most of the 28,360 of Arabic lists, 1 to 2 for the others | 7 to 10 |
 | Asked once more: Arabic names and series that found nothing | about 46,000 if the whole pass had run by the old match; fewer the earlier this is released | 1 to 2 | 3 to 6 |
 
 `titles.bin` grows by 2.3 MB at most. The names alone come after everything that has a year or a number, so about a day after the release; the one in 64 that goes first takes some ten minutes, and **the measure of the next morning speaks for it alone.**

@@ -8,10 +8,10 @@
 //   is only that one. Else nothing: the title is then looked for by its name (answer.ts), as if it had
 //   no number.
 // - Without a number: one single film of the same words and the same year, in an answer of three pages
-//   at most, all of them read. A series of that name that began earlier is ours too, when it has an
-//   episode in that year and no other one began in it: lists have the year of a season.
-// - By the name alone: one single film of that name, in all of TMDB. Whether it can be a film of the
-//   title's lists, answer.ts says.
+//   at most, all of them read. A series of that name that began earlier may be ours too, when it has
+//   an episode in that year and no other one began in it: lists have the year of a season.
+// - By the name alone: one single film of that name, in all of TMDB, however an Arabic one is written.
+//   Whether these two can be of the title's lists, answer.ts says.
 //
 // "The same words" are those of title-words.ts when no title has exactly ours: Arabic names have many
 // spellings, and a list writes the season into them.
@@ -33,7 +33,7 @@ import { yearByte } from '../search-index/facts.ts';
 import type { TmdbClient, TmdbFailure } from './client.ts';
 import { genreBitsOf } from './genres.ts';
 import { isNameAlone, withoutYear, type TmdbQuestion } from './question.ts';
-import { closeKeyOf, isArabic, steadyOf } from './title-words.ts';
+import { closeKeyOf, hasOneSpelling, isArabic, steadyOf } from './title-words.ts';
 
 /**
  * As TMDB says it, and not what we make of it: a rule or a limit of ours can then change without asking
@@ -270,6 +270,8 @@ async function searchIn(
  * second film of our title. The one that is sure is alone in both.
  *
  * An Arabic name that nothing came for is looked for once more, by the words that have one spelling.
+ * A name alone always is: what came may be one of two films whose names are written in two ways, and
+ * nothing says that TMDB's search finds both by one of them (UNVERIFIED).
  */
 async function byTitle(
   client: Pick<TmdbClient, 'get'>,
@@ -298,15 +300,21 @@ async function byTitle(
     if (found.value === 'several') return sure('several');
     if (sort(found.value)) break;
   }
-  const steady = same.size + close.size === 0 && isArabic(text) ? steadyOf(text) : undefined;
-  if (steady !== undefined) {
-    const found = await searchIn(client, question, steady, languages[0] as string, signal);
-    if (!found.ok) return found;
-    // Too many for these few words says nothing of the whole name.
-    if (found.value !== 'several') sort(found.value);
+  const isAlone = isNameAlone(question);
+  const isOpen = isAlone || same.size + close.size === 0;
+  if (isOpen && isArabic(text) && !hasOneSpelling(text)) {
+    const steady = steadyOf(text);
+    const found =
+      steady === undefined
+        ? undefined
+        : await searchIn(client, question, steady, languages[0] as string, signal);
+    if (found?.ok === false) return found;
+    if (found !== undefined && found.value !== 'several') sort(found.value);
+    // There may be another one of this name, that nobody has looked at.
+    else if (isAlone) return sure('several');
   }
   // A name alone has nothing else to choose by: any two are two.
-  const isEither = isNameAlone(question) || same.size === 0;
+  const isEither = isAlone || same.size === 0;
   const [only, ...others] = (isEither ? new Map([...same, ...close]) : same).values();
   if (only === undefined) return sure(null);
   if (others.length > 0) return sure('several');

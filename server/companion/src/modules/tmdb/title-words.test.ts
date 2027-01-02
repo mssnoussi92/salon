@@ -2,7 +2,7 @@
 // title is invented.
 import { foldWords, type SmartKind } from '@salon/core/domain';
 import { describe, expect, it } from 'vitest';
-import { bareOf, closeKeyOf, saysEnough, steadyOf } from './title-words.ts';
+import { bareOf, closeKeyOf, hasOneSpelling, saysEnough, steadyOf } from './title-words.ts';
 
 const bare = (title: string, kind: SmartKind = 'series') => {
   const { words, part } = bareOf(foldWords(title), kind);
@@ -76,12 +76,18 @@ it.each([
   ['أسرار البيت القديم', 'البيت القديم'],
   ['عبدالله والذئب', 'عبدالل'],
   ['أسرار الميناء', 'المينا'],
-  // Everybody writes it so: the first search has said all there is.
-  ['بيت القصيد', undefined],
+  ['في القصر', 'القصر'],
+  // No start of them says enough.
   ['أمل', undefined],
   ['مؤامرة', undefined],
+  ['ابن الأصول', undefined],
 ])('%s is looked for once more by %s', (title, expected) => {
+  expect(hasOneSpelling(title)).toBe(false);
   expect(steadyOf(title)).toBe(expected);
+});
+
+it('a name that everybody writes alike is looked for once', () => {
+  expect(['بيت القصيد', 'زعتر الجبل'].map(hasOneSpelling)).toEqual([true, true]);
 });
 
 it.each([

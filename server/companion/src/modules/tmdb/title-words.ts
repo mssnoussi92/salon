@@ -119,16 +119,22 @@ function sureStartOf(word: string): string {
   return word.replace(/[ؤئء].*$|[هي]$/, '');
 }
 
+/** With the one hamza that `foldWords` leaves, in the place of those that it folds. */
+const spelledOf = (text: string): readonly string[] =>
+  foldWords(text.normalize('NFC').replace(/[أإآٱ]/g, 'ء'));
+const isSteady = (word: string): boolean => word.length > 1 && sureStartOf(word) === word;
+
+/** Whether everybody writes an Arabic name alike: one search of it has then said all there is. */
+export const hasOneSpelling = (text: string): boolean => spelledOf(text).every(isSteady);
+
 /**
- * For a second search, in Arabic: only the words that everybody writes alike, since nothing says that
- * TMDB's search knows `أسرار` from `اسرار`. Without any, the longest start of one: its search finds the
- * words that begin so (UNVERIFIED). Undefined: there is nothing else to look for.
+ * For a second search of an Arabic name that hasn't: only the words that everybody writes alike, since
+ * nothing says that TMDB's search knows `أسرار` from `اسرار`. Without any, the longest start of one: its
+ * search finds the words that begin so (UNVERIFIED). Undefined: no start says enough.
  */
 export function steadyOf(text: string): string | undefined {
-  // The one hamza that `foldWords` leaves, in the place of those that it folds.
-  const words = foldWords(text.normalize('NFC').replace(/[أإآٱ]/g, 'ء'));
-  const steady = words.filter((word) => word.length > 1 && sureStartOf(word) === word);
-  if (steady.length === words.length) return undefined;
+  const words = spelledOf(text);
+  const steady = words.filter(isSteady);
   if (steady.length > 0) return steady.join(' ');
   const [longest = ''] = words.map(sureStartOf).sort((a, b) => b.length - a.length);
   return longest.replace(ARTICLE, '$1').length >= 3 ? longest : undefined;

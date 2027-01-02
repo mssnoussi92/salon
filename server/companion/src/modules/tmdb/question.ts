@@ -36,8 +36,9 @@ export interface TmdbQuestion {
     /** `text`: the title without its year, codes and quality marks. `languages`: one after the other. */
     | { readonly text: string; readonly languages: readonly TmdbLanguage[] };
   /**
-   * With a name alone: what this copy's lists say, which a film of that name has to agree with
-   * (answer.ts). Never asked, and no part of what the answer is kept by: that is the same for all.
+   * With a name alone, and with a series' name: what this copy's lists say, which a film of that name
+   * has to agree with, and a series that began in another year (answer.ts). Never asked, and no part of
+   * what the answer is kept by: that is the same for all.
    */
   readonly listed?: Listed;
 }
@@ -134,7 +135,10 @@ export function questionsOf(
   const text = textOf(title, bare.words.join(' '));
   if (text.length > MOST_LETTERS) return byNumber;
   const by = { text, languages: languagesOf(text, facts.langFacts) };
-  if (year !== undefined) return [...byNumber, { ...asked, by }];
+  if (year !== undefined) {
+    const ofSeries = kind === 'series' && listed !== undefined ? { listed } : {};
+    return [...byNumber, { ...asked, by, ...ofSeries }];
+  }
   if (listed === undefined || !isSaid(listed) || !saysEnough(bare.words)) return byNumber;
   const nameOf = (title: BareTitle): string =>
     [...title.words, ...(title.part > 1 ? [String(title.part)] : [])].join(' ');
