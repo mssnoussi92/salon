@@ -57,8 +57,8 @@ createUnderlay(place: (layout: PictureLayout) => void): Underlay // { video: Vid
 **Full screen in the app.** A WebView has no Fullscreen API here. On a tablet the key stays, and the picture takes the page's whole window: the page's own state. Back puts a film's controls away, then leaves full screen, then the film. A phone has no such key: its picture grows by turning the phone, and a page can't turn it.
 
 **The system's bars: the app can do it alone, protocol 1 stays frozen.** Agreed; `AND-04`'s author writes it after #274:
-1. Hide the bars while a load is open, `rect` is `null` and the device isn't a TV. Show them in every other case. Keep them hidden for 500 ms after a release, so that a zap doesn't make them blink.
-2. A swipe from the edge brings them back for a moment (`BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE`).
+1. Hide the bars while a load is open, `rect` is `null` and the device isn't a TV. Show them in every other case. Keep them hidden for 500 ms after a release, so that a zap doesn't make them blink (and on the player's screen until it is left: [AND-04](AND-04.md) §3).
+2. A swipe from the edge brings them back for a moment (how: [AND-04](AND-04.md) §3).
 3. Send as `insets` what the bars cover **when they are there** (`getInsetsIgnoringVisibility`), with the camera's hole. Else the controls jump each time the bars come or go.
 
 What does need a new field, in protocol 2: turning the phone by a key, and subtitles in the middle of what a side sheet leaves free (05 §4.11.1).

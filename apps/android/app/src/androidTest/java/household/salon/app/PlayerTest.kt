@@ -25,6 +25,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeFalse
+import org.junit.Assume.assumeTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -84,6 +85,7 @@ class PlayerTest : InTheApp() {
         if (panel.most > 1) Thread.sleep(2000)
         assertEquals("${panel.overlaps}", 1, panel.most)
     }
+    private fun areBarsThere() = look { ViewCompat.getRootWindowInsets(it.stage)?.isVisible(WindowInsetsCompat.Type.statusBars()) } == true
     private fun isScreenKeptOn() = look { it.window.attributes.flags and FLAG_KEEP_SCREEN_ON != 0 }
 
     @Test
@@ -366,27 +368,57 @@ class PlayerTest : InTheApp() {
     @Test
     fun aPhonesBarsAreAwayWhileAFilmHasTheWindow() {
         assumeFalse(look { Facts.isTv(it) })
-        fun areThere() = look { ViewCompat.getRootWindowInsets(it.stage)?.isVisible(WindowInsetsCompat.Type.statusBars()) } == true
         fun place(rect: String) =
             say("{ type: 'player.layout', id: ${id++}, rect: $rect, fit: 'contain', subtitles: { lift: 30, size: 100 } }")
         place("null")
-        eventually("the bars") { areThere() }
+        eventually("the bars") { areBarsThere() }
         channel(1)
         playing(1)
-        eventually("the bars are away") { !areThere() }
+        eventually("the bars are away") { !areBarsThere() }
         channel(2)
         eventually("the next channel") {
-            assertFalse("they blink", areThere())
+            assertFalse("they blink", areBarsThere())
             heard().contains("player.playing 2")
         }
         place("{ x: 0, y: 200, w: 640, h: 360 }")
-        eventually("the film has a part of the page") { areThere() }
+        eventually("the film has a part of the page") { areBarsThere() }
         place("null")
-        eventually("the film has it all again") { !areThere() }
+        eventually("the film has it all again") { !areBarsThere() }
         tell("release", seq = 2)
-        eventually("the film is over") { areThere() }
+        eventually("the film is over") { areBarsThere() }
+
+        // On the player's screen another stream may be on its way: a cut's waits, a busy account.
+        js("location.hash = '#/play/live/3'; 0")
+        channel(3)
+        playing(3)
+        tell("release", seq = 3)
+        eventually("between two streams") { heard().endsWith("player.released 3") }
+        Thread.sleep(Bars.BACK_AFTER_MS * 3)
+        assertFalse("they come between two streams", areBarsThere())
+        js("location.hash = '#/live'; 0")
+        eventually("the person has left the player") { areBarsThere() }
         // What they cover was said at the hello: it is the same with and without them.
         assertFalse(heard(), heard().contains("insets"))
+    }
+
+    /** A phone without keys: the edge's swipe is Back at once, though the bars are away. */
+    @Test
+    fun oneSwipeIsBackOverAFilmAndTheBarsGoAgain() {
+        assumeFalse(look { Facts.isTv(it) })
+        // android.yml turns Android 16's gestures on.
+        assumeTrue(shell("settings get secure navigation_mode").trim() == "2")
+        val (wide, high) = look { it.window.decorView.run { width to height } }
+        load(1, "movie/vod-long.mp4")
+        playing(1)
+        eventually("the bars are away") { !areBarsThere() }
+        shell("input swipe 1 ${high / 2} ${wide / 2} ${high / 2} 200")
+        eventually("the page hears Back") { heard().split(",").contains("back") }
+        // It shows them too; the app doesn't wait its 4 s then.
+        eventually("they go with Back", 2) { !areBarsThere() }
+
+        shell("input swipe ${wide / 2} 1 ${wide / 2} ${high / 2} 200")
+        eventually("a swipe from the top shows them") { areBarsThere() }
+        eventually("they go again") { !areBarsThere() }
     }
 
     @Test
