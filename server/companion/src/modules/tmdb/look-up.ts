@@ -1,16 +1,23 @@
-// The match (CMP-06, CMP-08; US-73 AC1; docs/briefs/CMP-08.md §3): what TMDB says of a title, when it
-// is sure that both speak of the same film. That a number exists proves nothing: nearly every small one
-// does.
+// The match (CMP-06, CMP-08; US-73 AC1; docs/briefs/CMP-08.md §3, §3.1): what TMDB says of a title, when
+// it is sure that both speak of the same film. That a number exists proves nothing: nearly every small
+// one does.
 //
 // - With the provider's number: one of the titles that TMDB has for it, in any language, has the same
 //   words, and its year is the same when the provider gives one, or the one beside it: providers often
 //   have the year of another country's release. But a film that has its own year in one of its titles
 //   is only that one. Else nothing: the title is then looked for by its name (answer.ts), as if it had
 //   no number.
-// - Without a number: one single film of the same words and the same year, and the whole answer on one
-//   page. A second page may hold another one.
+// - Without a number: one single film of the same words and the same year, in an answer of three pages
+//   at most, all of them read. A series of that name that began earlier may be ours too, when it has
+//   an episode in that year and no other one began in it: lists have the year of a season.
+// - By the name alone: one single film of that name, in all of TMDB, however an Arabic one is written.
+//   Whether these two can be of the title's lists, answer.ts says.
 //
-// Any doubt is `null`: nothing sure, to be remembered as well (cache.ts). A failure is neither.
+// "The same words" are those of title-words.ts when no title has exactly ours: Arabic names have many
+// spellings, and a list writes the season into them.
+//
+// Any doubt is `null`, or `several`: nothing sure, to be remembered as well (cache.ts). A failure is
+// neither.
 //
 // The names of the fields and the parameters are those of TMDB's public documentation, read on
 // 2026-12-25 and 2027-01-01 (docs/briefs/CMP-06.md, CMP-08.md §3). A film has a `title`, a series a
@@ -25,7 +32,8 @@ import {
 import { yearByte } from '../search-index/facts.ts';
 import type { TmdbClient, TmdbFailure } from './client.ts';
 import { genreBitsOf } from './genres.ts';
-import { withoutYear, type TmdbQuestion } from './question.ts';
+import { isNameAlone, withoutYear, type TmdbQuestion } from './question.ts';
+import { closeKeyOf, hasOneSpelling, isArabic, steadyOf } from './title-words.ts';
 
 /**
  * As TMDB says it, and not what we make of it: a rule or a limit of ours can then change without asking
@@ -76,8 +84,10 @@ const NAMES = {
     title: 'name',
     originalTitle: 'original_name',
     date: 'first_air_date',
-    // Its twin; `year` looks at every episode's.
-    yearAsked: 'first_air_date_year',
+    // At every episode's: lists have the year of a season.
+    yearAsked: 'year',
+    // The twin of a film's, for when the other one finds too many.
+    firstYear: 'first_air_date_year',
   },
 } as const satisfies Record<SmartKind, unknown>;
 
@@ -93,32 +103,36 @@ function yearOf(entry: Entry, kind: SmartKind): number | undefined {
 }
 
 /**
- * Whether one of these titles, and the year, are the ones asked about. All the words of TMDB's title
- * count: only a list writes a code or a quality mark into one, so there `The Backup Plan` is never
- * `The Plan`. `yearsApart`: how far its year may be.
+ * `same`: one of these titles has our words, and its year is ours. `close`: it is ours all the same,
+ * when no other one is; an Arabic name in another spelling, or a series that began before our year.
+ * All the words of TMDB's title count: only a list writes a code or a quality mark into one, so there
+ * `The Backup Plan` is never `The Plan`. `mayBe`: whether its year may be ours, `apart` being how long
+ * before ours it is.
  *
  * In another year than ours a year among its words counts too: `Gala Night 2024` is never the one of
  * 2023. And when one of its titles says its own year, those without it say nothing: its French
- * `Gala Night` may be the show of any year.
+ * `Gala Night` may be the show of any year. A name alone is of no year, so the same goes for it.
  */
-function isSame(
+function likenessOf(
   question: TmdbQuestion,
   entry: Entry,
   titles: readonly unknown[],
-  yearsApart: 0 | 1,
-): boolean {
+  mayBe: (apart: number) => boolean,
+): 'same' | 'close' | undefined {
   const { kind, words, alsoWords, year } = question;
   const itsYear = yearOf(entry, kind);
-  const apart = year === undefined ? 0 : Math.abs(year - (itsYear ?? Infinity));
-  if (apart > yearsApart) return false;
+  const apart = year === undefined ? 0 : year - (itsYear ?? Infinity);
+  if (!mayBe(apart)) return undefined;
   const all = titles.flatMap((title) => (typeof title === 'string' ? [foldWords(title)] : []));
   const dated = all.filter((own) => own.includes(String(itsYear)));
   const inOtherYear = dated.length > 0 ? dated : all;
-  const compared =
-    apart === 0 ? all.flatMap((own) => [own, withoutYear(own, itsYear)]) : inOtherYear;
-  return compared
-    .map((own) => own.join(' '))
-    .some((own) => own !== '' && (own === words || own === alsoWords));
+  const inOurYear = all.flatMap((own) => [own, withoutYear(own, itsYear)]);
+  const isOurYear = apart === 0 && !isNameAlone(question);
+  const compared = (isOurYear ? inOurYear : inOtherYear).filter((own) => own.length > 0);
+  const ours = alsoWords === undefined ? [words] : [words, alsoWords];
+  if (compared.some((own) => ours.includes(own.join(' ')))) return apart === 0 ? 'same' : 'close';
+  const keys = ours.map((one) => closeKeyOf(one.split(' '), kind));
+  return compared.some((own) => keys.includes(closeKeyOf(own, kind))) ? 'close' : undefined;
 }
 
 const textThat = (pattern: RegExp, value: unknown): string =>
@@ -161,9 +175,11 @@ const factsIn = (entry: Entry, kind: SmartKind): TmdbFacts =>
     listOf(entry['genres']).map((genre) => entryOf(genre)['id']),
   );
 
-type Answer = Result<TmdbFacts | null, TmdbFailure>;
-const sure = (value: TmdbFacts | null): Answer => ({ ok: true, value });
-const BAD_ANSWER: Answer = { ok: false, error: { code: 'bad-answer' } };
+/** Null: nothing is sure. `several`: because TMDB has more than one that it may be. */
+export type Said = TmdbFacts | 'several' | null;
+type Answer = Result<Said, TmdbFailure>;
+const sure = (value: Said): Answer => ({ ok: true, value });
+const BAD_ANSWER = { ok: false, error: { code: 'bad-answer' } } as const;
 
 async function byNumber(
   client: Pick<TmdbClient, 'get'>,
@@ -187,7 +203,8 @@ async function byNumber(
     entry[originalTitle],
     ...translations.map((one) => entryOf(entryOf(one)['data'])[title]),
   ];
-  return sure(isSame(question, entry, titles, 1) ? factsIn(entry, kind) : null);
+  const likeness = likenessOf(question, entry, titles, (apart) => Math.abs(apart) <= 1);
+  return sure(likeness === undefined ? null : factsIn(entry, kind));
 }
 
 /** What a film's search leaves open: the region of an Arabic one, and the group of one without a language. */
@@ -206,10 +223,55 @@ async function withCountry(
   return entry['id'] === facts.tmdbId ? sure(factsIn(entry, 'movie')) : BAD_ANSWER;
 }
 
+/** More are no answer: nobody reads on for one film among sixty. */
+const MOST_PAGES = 3;
+
+/** All that TMDB has for these words; `several` for more than we read. */
+async function search(
+  client: Pick<TmdbClient, 'get'>,
+  path: string,
+  asked: Readonly<Record<string, string>>,
+  signal: AbortSignal,
+): Promise<Result<readonly Entry[] | 'several', TmdbFailure>> {
+  const found: Entry[] = [];
+  let pages = 1;
+  for (let page = 1; page <= pages; page += 1) {
+    const ofPage = page === 1 ? asked : { ...asked, page: String(page) };
+    const answer = await client.get(`search/${path}`, ofPage, signal);
+    if (!answer.ok) return answer;
+    const { results, total_pages: inAll } = entryOf(answer.value);
+    if (!Array.isArray(results) || typeof inAll !== 'number') return BAD_ANSWER;
+    if (inAll > MOST_PAGES) return { ok: true, value: 'several' };
+    pages = inAll;
+    found.push(...results.map(entryOf));
+  }
+  return { ok: true, value: found };
+}
+
+/** With the year, if there is one: what a film's search looks at, and a series' (`NAMES`). */
+async function searchIn(
+  client: Pick<TmdbClient, 'get'>,
+  { kind, year }: TmdbQuestion,
+  query: string,
+  language: string,
+  signal: AbortSignal,
+): ReturnType<typeof search> {
+  const { path, yearAsked } = NAMES[kind];
+  if (year === undefined) return search(client, path, { query, language }, signal);
+  const all = { query, [yearAsked]: String(year), language };
+  const found = await search(client, path, all, signal);
+  if (kind === 'movie' || !found.ok || found.value !== 'several') return found;
+  return search(client, path, { query, [NAMES.series.firstYear]: String(year), language }, signal);
+}
+
 /**
  * In one language, or in two when the title's isn't known (question.ts). The second is asked only
  * when the first answer has a film with other words: it may be ours under its French title, or a
  * second film of our title. The one that is sure is alone in both.
+ *
+ * An Arabic name that nothing came for is looked for once more, by the words that have one spelling.
+ * A name alone always is: what came may be one of two films whose names are written in two ways, and
+ * nothing says that TMDB's search finds both by one of them (UNVERIFIED).
  */
 async function byTitle(
   client: Pick<TmdbClient, 'get'>,
@@ -217,30 +279,50 @@ async function byTitle(
   { text, languages }: Extract<TmdbQuestion['by'], { readonly text: string }>,
   signal: AbortSignal,
 ): Promise<Answer> {
-  const { kind, year } = question;
-  const { path, title, originalTitle, yearAsked } = NAMES[kind];
-  const found = new Map<unknown, Entry>();
+  const { kind } = question;
+  const { title, originalTitle } = NAMES[kind];
+  const mayBe = (apart: number): boolean => apart === 0 || (kind === 'series' && apart > 0);
+  const same = new Map<unknown, Entry>();
+  const close = new Map<unknown, Entry>();
+  /** Whether all that came is ours. */
+  const sort = (entries: readonly Entry[]): boolean => {
+    let others = 0;
+    for (const one of entries) {
+      const likeness = likenessOf(question, one, [one[title], one[originalTitle]], mayBe);
+      if (likeness === undefined) others += 1;
+      else (likeness === 'same' ? same : close).set(one['id'] ?? one, one);
+    }
+    return others === 0;
+  };
   for (const language of languages) {
-    const asked = { query: text, [yearAsked]: String(year), language };
-    const answer = await client.get(`search/${path}`, asked, signal);
-    if (!answer.ok) return answer;
-    const { results, total_pages: pages } = entryOf(answer.value);
-    if (!Array.isArray(results) || typeof pages !== 'number') return BAD_ANSWER;
-    if (pages > 1) return sure(null);
-    const entries = results.map(entryOf);
-    const same = entries.filter((one) =>
-      isSame(question, one, [one[title], one[originalTitle]], 0),
-    );
-    for (const one of same) found.set(one['id'] ?? one, one);
-    if (same.length === entries.length) break;
+    const found = await searchIn(client, question, text, language, signal);
+    if (!found.ok) return found;
+    if (found.value === 'several') return sure('several');
+    if (sort(found.value)) break;
   }
-  const [only, ...others] = found.values();
-  if (only === undefined || others.length > 0) return sure(null);
+  const isAlone = isNameAlone(question);
+  const isOpen = isAlone || same.size + close.size === 0;
+  if (isOpen && isArabic(text) && !hasOneSpelling(text)) {
+    const steady = steadyOf(text);
+    const found =
+      steady === undefined
+        ? undefined
+        : await searchIn(client, question, steady, languages[0] as string, signal);
+    if (found?.ok === false) return found;
+    if (found !== undefined && found.value !== 'several') sort(found.value);
+    // There may be another one of this name, that nobody has looked at.
+    else if (isAlone) return sure('several');
+  }
+  // A name alone has nothing else to choose by: any two are two.
+  const isEither = isAlone || same.size === 0;
+  const [only, ...others] = (isEither ? new Map([...same, ...close]) : same).values();
+  if (only === undefined) return sure(null);
+  if (others.length > 0) return sure('several');
   const facts = factsOf(only, kind, listOf(only['genre_ids']));
   return lacksCountry(facts, kind) ? withCountry(client, facts, signal) : sure(facts);
 }
 
-/** What TMDB says of a title; null when nothing is sure. One request, three at most. Never rejects. */
+/** What TMDB says of a title. One request most often. Never rejects. */
 export function lookUp(
   client: Pick<TmdbClient, 'get'>,
   question: TmdbQuestion,

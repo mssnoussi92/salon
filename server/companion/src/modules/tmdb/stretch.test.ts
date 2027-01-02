@@ -5,7 +5,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync }
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { crc32 } from 'node:zlib';
-import type { IndexId, ItemSummary } from '@salon/core/domain';
+import { NO_ORIGIN, type IndexId, type ItemSummary } from '@salon/core/domain';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { yearByte } from '../search-index/facts.ts';
 import { FILL_AGAIN_MS } from '../search-index/fill-file.ts';
@@ -20,7 +20,13 @@ import { keyOf, openTmdbCache } from './cache.ts';
 import type { TmdbClient, TmdbFailure } from './client.ts';
 import { questionsOf, type TmdbQuestion } from './question.ts';
 import { AFTER_FAILURE_MS, runStretch, type StretchOrder } from './stretch.ts';
-import { jumpingClock, mockTmdb, withFirstRule, type Invented } from './tmdb.test-support.ts';
+import {
+  jumpingClock,
+  mockTmdb,
+  withFirstRule,
+  withoutWhy,
+  type Invented,
+} from './tmdb.test-support.ts';
 
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
@@ -161,7 +167,9 @@ describe('a stretch', () => {
       ...{ asked: 4, byNumber: 4, ownNumber: 4, byTitle: 0, matched: 4, secondLanguage: 0 },
       ...{ forCountry: 0, afterNumber: 0, foundAfterNumber: 0, failed: 0, left: 0 },
       ...{ recentAsked: 4, recentFound: 4, unconfirmedAsked: 0, unconfirmedFound: 0 },
-      ...{ othersAsked: 0, othersFound: 0, againAsked: 0, againFound: 0 },
+      ...{ othersAsked: 0, othersFound: 0, againAsked: 0, againFound: 0, several: 0 },
+      ...{ widenedAsked: 0, widenedFound: 0, sampleAsked: 0, sampleFound: 0 },
+      ...{ nameAloneAsked: 0, nameAloneFound: 0 },
     });
     expect(await withGenre()).toBe(4);
   });
@@ -314,6 +322,71 @@ describe('a stretch', () => {
     const bits = originBits({ groups: ['ar'], places: ['tunisia'] });
     expect(pairsIn(path, ORIGINS)).toEqual([bits]);
     expect(pairsIn(path, SCORES)).toEqual([685]);
+  });
+
+  it('a name alone is asked once, after all others, and counts where the lists may hold it (K15, K18)', async () => {
+    const list = (id: string, name: string) => ({ ...category('movie', id), name });
+    const categories = [list('1', 'AR | Egypt'), list('2', 'FR | Brumeval'), list('3', 'Zorblax')];
+    const alone = (id: string, name: string, list: string) =>
+      item('movie', id, name, { categoryIds: [list], addedAt: 2_000 });
+    const fog = {
+      ...invented(8),
+      original: 'Fog over Brumeval',
+      language: 'ar',
+      countries: ['EG'],
+    };
+    const gala = { ...invented(9), original: 'Gala Night' };
+    const old = { ...invented(1), date: '1998-01-01' };
+    const all = [old, fog, gala, { ...gala, id: 2_000_000_010 }];
+    const egyptian = [
+      alone('7', 'Fog over Brumeval', '1'),
+      alone('8', 'Gala Night', '1'),
+      alone('9', 'Larkhollow', '1'),
+      film(1, { year: 1998, categoryIds: ['1'] }),
+    ];
+    await putIndex(files, A, egyptian, { categories });
+    await putIndex(
+      files,
+      B,
+      [alone('7', 'Fog over Brumeval', '2'), alone('8', 'The Other Shore', '3')],
+      {
+        categories,
+      },
+    );
+    const { client, asked } = tmdb({ all });
+    const { counts } = await stretch(client);
+    expect(asked.map(({ address }) => address.split(/[?&]/).slice(0, 2).join(' '))).toEqual([
+      ...['movie/2000000001 append_to_response=translations'],
+      ...['search/movie query=Fog+over+Brumeval', 'movie/2000000008 '],
+      ...['search/movie query=Gala+Night'],
+    ]);
+    expect(counts).toMatchObject({
+      ...{ othersAsked: 1, nameAloneAsked: 2, nameAloneFound: 1, several: 1, sampleAsked: 0 },
+    });
+    const egypt = originBits({ groups: ['ar'], places: ['egypt'] });
+    const french = originBits({ groups: ['fr'], places: [] });
+    const unsaid = originBits(NO_ORIGIN);
+    // The Egyptian film of that name isn't the one of a French list, nor is anything said of one alone.
+    expect(pairsIn(indexFileOf(dir, B), ORIGINS)?.toSorted()).toEqual([unsaid, french].toSorted());
+    expect(await withGenre(B)).toBe(0);
+    // The first by TMDB, two by their list; the numbered one is English.
+    expect(pairsIn(indexFileOf(dir, A), ORIGINS)?.filter((bits) => bits === egypt)).toHaveLength(3);
+    expect((await stretch(client)).counts).toMatchObject({ asked: 0, left: 0 });
+  });
+
+  it('asks once more what found nothing when the match was stricter (K16)', async () => {
+    const arabic = { ...invented(1), original: 'أسرار الضباب', date: '1998-02-03' };
+    await putIndex(files, A, [
+      item('movie', '1', 'اسرار الضباب', { year: 1998 }),
+      item('movie', '2', 'Nobody Knows It', { year: 1998 }),
+    ]);
+    await stretch(tmdb({ all: [] }).client);
+    const again = tmdb({ all: [arabic] });
+    expect((await stretch(again.client)).counts).toMatchObject({ asked: 0 });
+    writeFileSync(cacheFile, withoutWhy(readFileSync(cacheFile)));
+    const { counts } = await stretch(again.client);
+    expect(counts).toMatchObject({ asked: 1, widenedAsked: 1, widenedFound: 1, left: 0 });
+    expect(await withGenre()).toBe(1);
   });
 
   it('asks once about a title of two accounts, and fills both', async () => {

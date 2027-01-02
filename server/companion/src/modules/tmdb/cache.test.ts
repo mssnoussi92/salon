@@ -19,9 +19,9 @@ import { GENRE_IDS } from '@salon/core/domain';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { dropOldAnswers, KEEP_DAYS, keyOf, openTmdbCache } from './cache.ts';
 import { TMDB_GENRES } from './genres.ts';
-import type { TmdbFacts } from './look-up.ts';
+import type { Said, TmdbFacts } from './look-up.ts';
 import type { TmdbQuestion } from './question.ts';
-import { withFirstRule } from './tmdb.test-support.ts';
+import { withFirstRule, withoutWhy } from './tmdb.test-support.ts';
 
 const DAY = 24 * 60 * 60_000;
 /** 2027-01-01, noon: day 20,819. */
@@ -64,7 +64,7 @@ const RECORD = 32;
 const HEADER = 16;
 
 /** A file with these answers, asked today. */
-async function saved(...answers: (readonly [TmdbQuestion, TmdbFacts | null])[]) {
+async function saved(...answers: (readonly [TmdbQuestion, Said])[]) {
   const cache = await open();
   for (const [question, facts] of answers) cache.set(question, facts);
   await cache.save();
@@ -284,10 +284,26 @@ describe('the file', () => {
         "found": "009539bdc3f324d253510580017a461c20056172544e46520194357741548900",
         "genres": "action animation comedy crime documentary drama family fantasy history horror music romance science-fiction thriller war western",
         "header": "SALTMDB2",
-        "nothing": "f0879f3ab63b3c05535100000200000000000000000000000000000000000000",
+        "nothing": "f0879f3ab63b3c05535100000201000000000000000000000000000000000000",
         "theirs": "12 action, 14 fantasy, 16 animation, 18 drama, 27 horror, 28 action, 35 comedy, 36 history, 37 western, 53 thriller, 80 crime, 99 documentary, 878 science-fiction, 9648 thriller, 10402 music, 10749 romance, 10751 family, 10752 war, 10759 action, 10762 family, 10765 fantasy+science-fiction, 10768 war, 10763 , 10764 , 10766 , 10767 , 10770 ",
       }
     `);
+  });
+
+  it('says why nothing is sure; one of the match before is asked once more, if it may find more (K16)', async () => {
+    const series = byTitle('fog', { kind: 'series' });
+    const arabic = byTitle('ضباب');
+    const all = [FOG, series, arabic, byTitle('fog', { kind: 'series', by: { number: 7 } })];
+    const answers = async (said: 'several' | null, change = (file: Buffer) => file) => {
+      writeFileSync(path, change(await saved(...all.map((one) => [one, said] as const))));
+      const cache = await open();
+      return all.map((one) => cache.get(one));
+    };
+    const plain = { ageDays: 0, facts: null, isWhole: true };
+    expect(await answers(null)).toEqual(all.map(() => plain));
+    expect(await answers('several')).toEqual(all.map(() => ({ ...plain, isSeveral: true })));
+    const before = await answers(null, withoutWhy);
+    expect(before.map((one) => one?.isWhole)).toEqual([true, false, false, true]);
   });
 
   it('is empty when it isn’t there, and the first save makes it', async () => {

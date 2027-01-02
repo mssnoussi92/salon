@@ -22,12 +22,12 @@ describe('what its lists say of a title', () => {
 
   it('is read by kind, and of all its lists', () => {
     expect(of('movie', { categoryIds: ['1', '2'] }, ['ar', 'fr'])).toEqual({
-      ...{ groups: ['ar', 'fr'], places: ['egypt'] },
+      ...{ groups: ['ar', 'fr'], places: ['egypt'], notIn: [] },
     });
     expect(of('series', { categoryIds: ['1'] }, ['other']).groups).toEqual(['turkish']);
   });
 
   it('a list that isn’t there says nothing, nor does what comes after 200 letters', () => {
-    expect(of('movie', { categoryIds: ['9', '3'] }, [])).toEqual(NO_ORIGIN);
+    expect(of('movie', { categoryIds: ['9', '3'] }, [])).toEqual({ ...NO_ORIGIN, notIn: [] });
   });
 });

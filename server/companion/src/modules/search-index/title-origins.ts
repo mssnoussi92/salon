@@ -62,7 +62,7 @@ export function listOriginsAmong(
   kind: CatalogueKind,
   item: Pick<ItemSummary, 'categoryIds'>,
   tags: readonly LangTag[],
-) => Origin {
+) => ListOrigin {
   const keyOf = (kind: CatalogueKind, id: string): string => `${kind}:${id}`;
   const names = new Map(categories.map(({ kind, id, name }) => [keyOf(kind, id), name]));
   const read = new Map<string, ListOrigin>();

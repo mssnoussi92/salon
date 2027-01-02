@@ -1,9 +1,11 @@
-// The match (CMP-06, CMP-08; US-73 AC1; docs/briefs/CMP-08.md §2, §3) against a stand-in for TMDB. Every film
+// The match (CMP-06, CMP-08; US-73 AC1; docs/briefs/CMP-08.md §2, §3, §3.1) against a stand-in for TMDB. Every film
 // and series here is invented, and so is every number.
 import type { ItemSummary, LangTag } from '@salon/core/domain';
 import { describe, expect, it } from 'vitest';
+import { yearByte } from '../search-index/facts.ts';
 import { countedRating, lookUp, MOST_VOTES, type TmdbFacts } from './look-up.ts';
 import { questionsOf } from './question.ts';
+import type { Listed } from '../search-index/fill-file.ts';
 import { clientOf, type Invented } from './tmdb.test-support.ts';
 
 const never = new AbortController().signal;
@@ -15,6 +17,7 @@ async function ask(
   title: string,
   extra: Partial<ItemSummary> = { year: 2021 },
   tags: readonly LangTag[] = [],
+  listed?: Listed,
 ) {
   const { client, asked } = clientOf(all);
   const film: ItemSummary = {
@@ -25,7 +28,7 @@ async function ask(
     categoryIds: [],
     ...extra,
   };
-  const question = questionOf(film, tags);
+  const question = questionOf(film, tags, listed);
   if (question === undefined) return { asked, facts: undefined };
   const answer = await lookUp(client, question, never);
   return { asked, facts: answer.ok ? answer.value : answer.error };
@@ -70,9 +73,7 @@ describe('without a number: one film of the same words and the same year', () =>
     // And it has the countries at once.
     const genres = (1 << 7) | (1 << 12);
     expect(facts).toEqual({ ...FOG_FACTS, genres, countries: ['TN', 'FR'] });
-    expect(asked).toEqual([
-      '/3/search/tv?query=Fog+over+Brumeval&first_air_date_year=2021&language=en-US',
-    ]);
+    expect(asked).toEqual(['/3/search/tv?query=Fog+over+Brumeval&year=2021&language=en-US']);
   });
 
   it.each([
@@ -124,7 +125,8 @@ describe('without a number: one film of the same words and the same year', () =>
 
   it('nothing for two films of one title and one year', async () => {
     const other = { ...FOG, id: 2_000_000_003, genres: [27] };
-    expect((await ask([FOG, other], 'Fog over Brumeval', { year: 2021 }, ['en'])).facts).toBeNull();
+    const { facts } = await ask([FOG, other], 'Fog over Brumeval', { year: 2021 }, ['en']);
+    expect(facts).toBe('several');
   });
 
   it('nothing for two that have no number to tell them apart', async () => {
@@ -132,24 +134,32 @@ describe('without a number: one film of the same words and the same year', () =>
     const value = { results: [one, { ...one }], total_pages: 1 };
     const client = { get: () => Promise.resolve({ ok: true, value } as const) };
     const question = questionOf({ kind: 'movie', name: 'Fog', title: 'Fog', year: 2021 }, ['en']);
-    expect(question && (await lookUp(client, question, never))).toEqual({ ok: true, value: null });
+    const answer = question && (await lookUp(client, question, never));
+    expect(answer).toEqual({ ok: true, value: 'several' });
   });
 
-  it('nothing when there is a second page: the other film may be on it', async () => {
+  it('reads three pages: the other film may be on the last one', async () => {
     const more = Array.from({ length: 19 }, (_, at) => ({
       id: at + 1,
       original: `Fog over Brumeval ${at + 2}`,
     }));
     const other = { ...FOG, id: 2_000_000_003 };
-    const { asked, facts } = await ask([FOG, ...more, other], 'Fog over Brumeval', { year: 2021 }, [
-      'en',
-    ]);
-    expect(facts).toBeNull();
-    expect(asked).toHaveLength(1);
-    // Without it the twenty are one page, and the film is sure.
-    expect((await ask([FOG, ...more], 'Fog over Brumeval', { year: 2021 }, ['en'])).facts).toEqual(
-      FOG_FACTS,
-    );
+    const of = (...all: Invented[]) => ask(all, 'Fog over Brumeval', { year: 2021 }, ['en']);
+    const two = await of(FOG, ...more, other);
+    expect(two.facts).toBe('several');
+    expect(two.asked).toHaveLength(2);
+    expect(two.asked[1]).toBe(`${String(two.asked[0])}&page=2`);
+    // Without it the film is sure, on one page or on three.
+    for (const pages of [1, 3]) {
+      const others = Array.from({ length: pages }, () => more).flat();
+      const { asked, facts } = await of(FOG, ...others);
+      expect(facts).toEqual(FOG_FACTS);
+      expect(asked).toHaveLength(pages);
+    }
+    // A fourth page is no answer, and nothing is read for it.
+    const many = await of(FOG, ...more, ...more, ...more, ...more);
+    expect(many.facts).toBe('several');
+    expect(many.asked).toHaveLength(1);
   });
 
   // A word of TMDB's own title is never a code or a mark, whatever it looks like: with the reading of
@@ -176,7 +186,7 @@ describe('without a number: one film of the same words and the same year', () =>
     }
     // Both are there: which of the two it is, nobody can say.
     const both = await ask([other, plain], 'It: Larkhollow', { year: 2021 }, ['en']);
-    expect(both.facts).toBeNull();
+    expect(both.facts).toBe('several');
   });
 
   it('a year that TMDB writes in the title itself is none of its words', async () => {
@@ -187,8 +197,206 @@ describe('without a number: one film of the same words and the same year', () =>
     expect((await ask([part], 'Larkhollow', { year: 2021 }, ['en'])).facts).toBeNull();
   });
 
-  it('isn’t asked at all without a year', async () => {
+  it('isn’t asked at all without a year, when its lists say nothing', async () => {
     expect(await ask([FOG], 'Fog over Brumeval', {})).toEqual({ asked: [], facts: undefined });
+  });
+});
+
+describe('by its name alone (K15)', () => {
+  const listed: Listed = { said: { groups: ['en'], places: [], notIn: [] }, years: 0 };
+  const alone = (all: readonly Invented[], title: string, extra: Partial<ItemSummary> = {}) =>
+    ask(all, title, extra, ['en'], listed);
+
+  it('one film of that name in all of TMDB is found, and its year is TMDB’s', async () => {
+    const other: Invented = { id: 5, original: 'Fog over Brumeval Again' };
+    const { asked, facts } = await alone([FOG, other], 'Fog over Brumeval');
+    expect(facts).toEqual(FOG_FACTS);
+    expect(asked).toEqual(['/3/search/movie?query=Fog+over+Brumeval&language=en-US']);
+  });
+
+  it('two of them are none, whatever their years', async () => {
+    const other: Invented = { ...FOG, id: 5, date: '1961-01-01' };
+    expect((await alone([FOG, other], 'Fog over Brumeval')).facts).toBe('several');
+    expect((await alone([], 'Fog over Brumeval')).facts).toBeNull();
+  });
+
+  it('one whose title has a year or a number more is another film', async () => {
+    for (const original of ['Fog over Brumeval 2021', 'Fog over Brumeval 2']) {
+      const { facts } = await alone([{ ...FOG, original, titles: {} }], 'Fog over Brumeval');
+      expect(facts, original).toBeNull();
+    }
+  });
+
+  it('a show of each year has the year in one of its titles: without it, it may be any of them', async () => {
+    const gala: Invented = {
+      ...{ ...FOG, original: 'Gala Night 2021' },
+      titles: { 'en-US': 'Gala Night' },
+    };
+    expect((await alone([gala], 'Gala Night')).facts).toBeNull();
+    expect((await alone([{ ...gala, original: 'Gala Nacht' }], 'Gala Night')).facts).toEqual(
+      FOG_FACTS,
+    );
+  });
+
+  const arabic = (original: string, more: Partial<Invented> = {}): Invented => ({
+    ...{ id: 7, original, language: 'ar', countries: ['EG'], date: '1961-01-01' },
+    ...more,
+  });
+
+  it('two Arabic ones that are written in two ways are two, whichever way the list has', async () => {
+    const both = [
+      arabic('أسرار الميناء'),
+      arabic('اسرار الميناء', { id: 8, countries: ['TN'], date: '2015-01-01' }),
+    ];
+    for (const title of ['أسرار الميناء', 'اسرار الميناء', 'الأسرار الميناء']) {
+      expect((await alone(both, title)).facts, title).toBe('several');
+      const one = await alone(both.slice(0, 1), title);
+      expect(one.facts, title).toMatchObject({ tmdbId: 7, countries: ['EG'] });
+      // Its name, the words that have one spelling, and the film itself for its country.
+      expect(one.asked, title).toHaveLength(3);
+    }
+    const [first, second] = [arabic('ليل فى القصر'), arabic('ليل في القصر', { id: 8 })];
+    for (const title of ['ليل فى القصر', 'ليل في القصر']) {
+      expect((await alone([first, second], title)).facts, title).toBe('several');
+    }
+    // With a year the one that is written as ours is ours, and is looked for once.
+    const { asked, facts } = await ask(both, 'اسرار الميناء', { year: 2015 }, ['ar']);
+    expect(facts).toMatchObject({ tmdbId: 8 });
+    expect(asked).toHaveLength(2);
+  });
+
+  it('a name that everybody writes alike is looked for once', async () => {
+    const { asked, facts } = await alone([arabic('زعتر الجبل')], 'زعتر الجبل');
+    expect(facts).toMatchObject({ tmdbId: 7 });
+    expect(asked).toHaveLength(2);
+  });
+
+  it('when nobody can look at all that may be of that name, it is several', async () => {
+    const many = Array.from({ length: 61 }, (_, at) =>
+      arabic(`الضباب ${String(at + 2)}`, { id: at }),
+    );
+    for (const all of [many, [...many, arabic('منارة الضباب', { id: 99 })]]) {
+      const { asked, facts } = await alone(all, 'منارة الضباب');
+      expect(facts).toBe('several');
+      expect(asked).toHaveLength(2);
+    }
+    // No start of these words says enough to look for.
+    const { asked, facts } = await alone([arabic('ابن الأصول')], 'ابن الأصول');
+    expect(facts).toBe('several');
+    expect(asked).toHaveLength(1);
+    // With a year it is still the one.
+    expect(
+      (await ask([arabic('ابن الأصول')], 'ابن الأصول', { year: 1961 }, ['ar'])).facts,
+    ).toMatchObject({ tmdbId: 7 });
+  });
+
+  it('one in another spelling counts beside the one in ours: two are two', async () => {
+    const ours: Invented = { ...FOG, original: 'ليل الضباب', titles: {}, language: 'fr' };
+    const other: Invented = { ...ours, id: 5, original: 'ليل الضباب كامل' };
+    expect((await alone([ours], 'ليل الضباب')).facts).toMatchObject({ tmdbId: FOG.id });
+    expect((await alone([other], 'ليل الضباب')).facts).toMatchObject({ tmdbId: 5 });
+    expect((await alone([ours, other], 'ليل الضباب')).facts).toBe('several');
+  });
+});
+
+describe('an Arabic name, however it is written (K16)', () => {
+  const film = (original: string, more: Partial<Invented> = {}): Invented => ({
+    ...{ id: 2_000_000_002, original, date: '2019-10-01', language: 'fr' },
+    ...more,
+  });
+  const found = async (original: string, title: string, more: Partial<ItemSummary> = {}) => {
+    const path = more.kind === 'series' ? ('tv' as const) : ('movie' as const);
+    return ask([film(original, { path })], title, { year: 2019, ...more }, ['ar']);
+  };
+
+  it.each([
+    ['أسرار الميناء', 'اسرار الميناء'],
+    ['عبد الله في الجبل', 'عبدالله في الجبل'],
+    ['مؤامرة الربيع', 'موامرة الربيع'],
+    ['ليلة في القلعه', 'ليله في القلعة'],
+    ['الليلة والقصيد', 'ليلة والقصيد'],
+    ['زعتر الجبل', 'فيلم زعتر الجبل كامل'],
+    ['زعتر الجبل 2', 'زعتر الجبل الجزء الثاني'],
+    ['زعتر الجبل الجزء الثاني', 'زعتر الجبل 2'],
+  ])('TMDB’s “%s” is the list’s “%s”', async (original, title) => {
+    const { facts, asked } = await found(original, title);
+    expect(facts).toMatchObject({ year: 120, tmdbId: 2_000_000_002 });
+    expect(asked.length).toBeLessThanOrEqual(2);
+  });
+
+  it.each([
+    ['زعتر الجبل', 'زعتر الجبل 2'],
+    ['زعتر الجبل الجزء الثالث', 'زعتر الجبل الجزء الثاني'],
+    ['زعتر الجبل الكبير', 'زعتر الجبل'],
+  ])('“%s” isn’t “%s”', async (original, title) => {
+    expect((await found(original, title)).facts).toBeNull();
+  });
+
+  it('the one that is written as ours goes before another that is close', async () => {
+    const ours = film('ليلة القلعة');
+    const other = film('ليلة قلعة', { id: 5 });
+    const of = (...all: Invented[]) => ask(all, 'ليلة القلعة', { year: 2019 }, ['ar']);
+    expect((await of(other, ours)).facts).toMatchObject({ tmdbId: ours.id });
+    const [third, fourth] = [film('ليله القلعه كامل'), film('ليلة القلعة كامل', { id: 6 })];
+    expect((await of(third)).facts).toMatchObject({ tmdbId: third.id });
+    expect((await of(ours, third, fourth)).facts).toMatchObject({ tmdbId: ours.id });
+  });
+
+  it('with the provider’s number, too', async () => {
+    const { facts } = await found('مؤامرة الربيع', 'موامرة ربيع', { tmdbId: 2_000_000_002 });
+    expect(facts).toMatchObject({ year: 120 });
+  });
+});
+
+describe('a series, in a list that writes the season (K17)', () => {
+  const show: Invented = {
+    ...{ ...FOG, path: 'tv', original: 'The Brumeval Files', titles: {} },
+    ...{ date: '2015-09-01', episodes: [2016, 2019] },
+  };
+  const of = (all: readonly Invented[], title: string, year: number) =>
+    ask(all, title, { kind: 'series', year }, ['en']);
+
+  it('is found by the year of one of its episodes, and keeps the year it began in', async () => {
+    const { asked, facts } = await of([show], 'The Brumeval Files', 2019);
+    expect(facts).toMatchObject({ year: yearByte(2015), tmdbId: show.id });
+    expect(asked).toHaveLength(1);
+    for (const year of [2014, 2017]) {
+      expect((await of([show], 'The Brumeval Files', year)).facts, String(year)).toBeNull();
+    }
+  });
+
+  it('one that began in that year goes before one that only went on', async () => {
+    const later = { ...show, id: 5, date: '2019-02-02', episodes: [] };
+    expect((await of([show, later], 'The Brumeval Files', 2019)).facts).toMatchObject({
+      tmdbId: 5,
+    });
+    const third = { ...show, id: 6 };
+    expect((await of([show, third], 'The Brumeval Files', 2019)).facts).toBe('several');
+  });
+
+  it('its season is no part of its name', async () => {
+    for (const title of ['The Brumeval Files S02', 'The Brumeval Files Season 2']) {
+      expect((await of([show], title, 2016)).facts, title).toMatchObject({ tmdbId: show.id });
+    }
+    const arabic = { ...show, original: 'منارة الضباب' };
+    for (const title of [
+      ...['مسلسل منارة الضباب الموسم الثاني', 'منارة الضباب ج2', 'منارة الضباب 2'],
+      ...['منارة الضباب الموسم الحادي عشر', 'منارة الضباب الجزء الأخير'],
+    ]) {
+      expect((await of([arabic], title, 2016)).facts, title).toMatchObject({ tmdbId: show.id });
+    }
+  });
+
+  it('when too many have an episode in that year, those that began in it are looked at', async () => {
+    const many = Array.from({ length: 61 }, (_, at) => ({
+      ...{ ...show, id: at + 1, original: `The Brumeval Files ${String(at + 2)}` },
+    }));
+    const later = { ...show, id: 99, date: '2019-02-02', episodes: [] };
+    const { asked, facts } = await of([...many, later], 'The Brumeval Files', 2019);
+    expect(facts).toMatchObject({ tmdbId: 99 });
+    expect(asked.map((one) => one.split('&')[1])).toEqual([
+      ...['year=2019', 'first_air_date_year=2019'],
+    ]);
   });
 });
 
@@ -215,7 +423,7 @@ describe('without a number and without a language', () => {
       titles: { 'fr-FR': 'Fog over Brumeval' },
       date: '2021-11-20',
     };
-    expect((await ask([FOG, other], 'Fog over Brumeval')).facts).toBeNull();
+    expect((await ask([FOG, other], 'Fog over Brumeval')).facts).toBe('several');
   });
 });
 
@@ -446,7 +654,7 @@ describe('an answer that isn’t what the documentation says', () => {
 describe('the votes', () => {
   const votesOf = async (votes: number, average = 7.238) => {
     const { facts } = await ask([{ ...FOG, votes, average }], 'Fog over Brumeval');
-    if (facts === null || facts === undefined || 'code' in facts) throw new Error('no facts');
+    if (typeof facts !== 'object' || facts === null || 'code' in facts) throw new Error('no facts');
     return facts;
   };
 

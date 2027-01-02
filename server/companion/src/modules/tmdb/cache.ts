@@ -15,6 +15,7 @@
 //             13 the year (1)                     28  IMDb's number (4)
 //             14 the rating (2)                   look-up.ts says what each one counts
 //
+// Of a "nothing sure", 13 is why: 1, TMDB has none; 2, it has several; 0, the release before didn't say.
 // Numbers of more than a byte have the smallest first; 0 is "not known". A record of 180 days is gone,
 // when the file is read, when it is asked for and when it is written. A file that is cut, damaged or of
 // another format is deleted and says nothing: a pass makes it again.
@@ -30,8 +31,8 @@ import { createHash } from 'node:crypto';
 import { open, readFile, rename, rm, stat, writeFile, type FileHandle } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { crc32 } from 'node:zlib';
-import type { TmdbFacts } from './look-up.ts';
-import { isOfYearBeside, type TmdbQuestion } from './question.ts';
+import type { Said, TmdbFacts } from './look-up.ts';
+import { isOfYearBeside, isWiderNow, type TmdbQuestion } from './question.ts';
 
 /** Both have the hash, the day, the genres and the state of a record at the same places. */
 interface Format {
@@ -74,15 +75,21 @@ const NOTHING = 2;
  */
 const FOUND_BESIDE = 3;
 
+/** Where a found one has its year. Any but 0 was said by the match of today. */
+const WHY_NOTHING = { none: 1, several: 2 } as const;
+
 interface CachedAnswer {
   /** Whole days since TMDB was asked. */
   readonly ageDays: number;
   /** Null: there was nothing sure. */
   readonly facts: TmdbFacts | null;
+  /** Nothing is sure because TMDB has more than one that it may be. */
+  readonly isSeveral?: true;
   /**
    * False: to be asked once more. Of the release before, what was found has no language, no country and
-   * no number, and "nothing" about a number was said by a stricter rule (look-up.ts). Or it is of a
-   * year beside, let through by a rule that was too wide (`FOUND_BESIDE`).
+   * no number, and "nothing" about a number was said by a stricter rule (look-up.ts). So was one about
+   * an Arabic name or a series, in either file (`isWiderNow`). Or it is of a year beside, let through by
+   * a rule that was too wide (`FOUND_BESIDE`).
    */
   readonly isWhole: boolean;
 }
@@ -90,7 +97,7 @@ interface CachedAnswer {
 export interface TmdbCache {
   get(question: TmdbQuestion): CachedAnswer | undefined;
   /** In memory, until `save`. */
-  set(question: TmdbQuestion, facts: TmdbFacts | null): void;
+  set(question: TmdbQuestion, said: Said): void;
   /** Writes the whole file, readable by the companion's user alone. Rejects when the disk refuses. */
   save(): Promise<void>;
 }
@@ -201,13 +208,17 @@ function createTable(format: Format, expected: number) {
 }
 
 /** A question's answer as a record of 32 bytes. */
-function recordOf(question: TmdbQuestion, facts: TmdbFacts | null, now: number): Buffer {
+function recordOf(question: TmdbQuestion, said: Said, now: number): Buffer {
   const record = Buffer.alloc(NOW.recordBytes);
   hashOf(question).copy(record);
   record.writeUInt16LE(Math.floor(now / DAY_MS), 8);
-  const found = facts !== null && isOfYearBeside(question, facts.year) ? FOUND_BESIDE : FOUND;
-  record.writeUInt8(facts === null ? NOTHING : found, 12);
-  if (facts === null) return record;
+  if (said === null || said === 'several') {
+    record.writeUInt8(NOTHING, 12);
+    record.writeUInt8(WHY_NOTHING[said ?? 'none'], 13);
+    return record;
+  }
+  const facts = said;
+  record.writeUInt8(isOfYearBeside(question, facts.year) ? FOUND_BESIDE : FOUND, 12);
   record.writeUInt16LE(facts.genres, 10);
   record.writeUInt8(facts.year, 13);
   record.writeUInt16LE(facts.rating, 14);
@@ -279,7 +290,12 @@ export async function openTmdbCache(path: string, now: () => number): Promise<Tm
       const known = answerIn(table.get(hash));
       if (known !== undefined) {
         const { record, ageDays, isFound } = known;
-        if (!isFound) return { ageDays, facts: null, isWhole: true };
+        if (!isFound) {
+          const why = record.readUInt8(13);
+          const isWhole = why !== 0 || !isWiderNow(question);
+          const isSeveral = why === WHY_NOTHING.several && ({ isSeveral: true } as const);
+          return { ageDays, facts: null, isWhole, ...isSeveral };
+        }
         const facts = factsOf(record);
         const isWhole = stateOf(record) === FOUND_BESIDE || !isOfYearBeside(question, facts.year);
         return { ageDays, facts, isWhole };
@@ -287,12 +303,12 @@ export async function openTmdbCache(path: string, now: () => number): Promise<Tm
       const old = answerIn(before.table.get(hash));
       if (old === undefined) return undefined;
       const { record, ageDays, isFound } = old;
-      const isWhole = !isFound && !('number' in question.by);
+      const isWhole = !isFound && !('number' in question.by) && !isWiderNow(question);
       return { ageDays, facts: isFound ? factsOfBefore(record) : null, isWhole };
     },
 
-    set(question, facts) {
-      table.put(recordOf(question, facts, now()));
+    set(question, said) {
+      table.put(recordOf(question, said, now()));
     },
 
     async save() {
