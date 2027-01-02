@@ -565,6 +565,8 @@ The family is still decided by the UI mode and the size, not by the device: the 
 | Home, evening grid and the rows after it; Live TV; Settings | 376 | 1404, 48, 420 × 330 (a channel's logo; none in Settings) |
 | Movies, Series (the grid); Search | 270 | none |
 | Film page; the end of a film (§4.11.2) | 768 | 960, 48, 864 × 722 |
+| Film page, on a row under the keys (the actors, the same category) | 376 | The actors: 1230, 48, 594 × 330. The same category: none |
+| An actor (§4.9.1): two rows · one kind alone | 470 · 606 | 1330, 48, 340 × 424 · 1230, 48, 440 × 560 |
 | Series page | 660 | 1012, 48, 812 × 614 |
 | Welcome, Receive from my phone | 768 | 960, 48, 864 × 722 (receive: 660 wide, the QR code in it) |
 | Playback failure; a page that can't show, with the lamp low (§4.14) | 658 | 1206, 48, 618 × 612 |
@@ -792,7 +794,7 @@ Wireframes show layout, order and focus, not final visuals. TV frames represent 
 | S18 | Diagnostics | `#/diagnostics` | US-52 | v0.1 (device report: v0.2) | §4.13 | §4.13 |
 | S19 | About | `#/about` | US-54 | v0.1 | §4.12 | §4.12 |
 | S20 | What does your family watch? (first run) and Content languages (Settings) | `#/languages`, `#/settings/languages` | US-63, US-48, US-49 AC4, US-68 | v0.1 (new, OD-01) | §4.17 | §4.17 |
-| S21 | An actor | `#/person/:id` (the film database's number, ADR-0024 §9.2) | US-75 | v0.2 | §4.9.1 | §4.9.1 |
+| S21 | An actor | `#/person/:id` (an ID of the home server's, ADR-0024 §9.2) | US-75 | v0.2 | §4.9.1 | §4.9.1 |
 | ~~L1~~ | Dropped with the `DIST-07` launcher (2026-12-25): the Android app opens without the server | — | US-18 AC5 | — | — | — |
 | — | Language chips and track notices | on cards, detail pages, the player | US-29, US-44 | v0.1 | §4.18 | §4.18 |
 | — | Error, empty and loading states | in place | US-51, US-55 | v0.1 | §4.14, §4.15 | §4.14, §4.15 |
@@ -1743,24 +1745,25 @@ Pictures: [TV, a film](design/tv-film-actors.webp) · [TV, a series](design/tv-s
 | | Where it stands | A person |
 |---|---|---|
 | **TV, a film** | Under the keys, **before "In the same category"**. Down from the keys: the table rises to 376, as today for the category. The table holds one row under the keys at a time: a second Down puts the category in the same place. What lies under is said at the end of the line above: "Cast ⌄" on the thread's line, "In the same category ⌄" on the row's heading | Arch 150 × 188, 240 from one to the next, so seven and the start of an eighth; name 26 / 35 in 600, role 24 / 32, one line each, 216 wide |
-| **TV, a series** | Under the seasons. **The table stays at 660:** the episodes and the seasons leave, the row takes their place (heading at 676, photos at 742). "Cast ⌄" stands at the end of the seasons' line | The same |
-| **Phone** | A film: under the plot; the page scrolls and the slot stays. A series: **the seasons and the episodes keep their place.** "Cast" is the last chip of the seasons' line and puts the people where the episodes are, three in a line; a season's chip brings the episodes back (so a lone season is a key then) | Arch 96 × 120, 126 apart; name 15 / 20 and role 14 / 19, two lines each, since nothing else says them whole |
+| **TV, a series** | Under the seasons. **The table stays at 660:** the episodes and the seasons leave, the row takes their place (heading at 676, photos at 742). "Cast ⌄" stands at the end of the seasons' line, which then ends 264 before the margin and scrolls there as it does today. The notice "Subtitles may not show on this device" has that place first: "Cast ⌄" isn't said then, and Down goes to the actors all the same | The same |
+| **Phone** | A film: under the plot; the page scrolls and the slot stays. A series: **the seasons and the episodes keep their place.** "Cast" is the last chip of the seasons' line and puts the people where the episodes are, three in a line; a season's chip brings the episodes back (so a lone season is a key then). **Past six seasons** there are two keys, "Season 2 ▾" and "Cast": while the people are shown, the first one brings the episodes back, and opens its sheet only when they are there | Arch 96 × 120, 126 apart; name 15 / 20 and role 14 / 19, two lines each, since nothing else says them whole |
 | **Fold open** | Page two: a film, under the plot; a series, by the same chip | As the phone |
-| **Laptop** | A film: between the keys and the category. A series: by the same key after the seasons | Arch 120 × 150 |
+| **Laptop** | A film: the last row, **under** "In the same category", so that it can come late without moving it. A series: by the same key after the seasons | Arch 120 × 150 |
 
 - **The wall** keeps the film's or the series' title; its line says the one the remote is on, whole: "Théo Marchelin plays Le capitaine Brenn". The window keeps its picture.
-- **Names are in the writing the film database gives,** never changed: an Arabic name stands beside a Latin one in the same row, each in its own direction, at the start of its box (§6.2). The app's language changes nothing in names or roles. Two things are worded by Salon: a role that is the person ("Self", "Himself", "Herself") is **in person**, and "(voice)" is translated; "(uncredited)" goes.
+- **Names are in the writing the film database gives,** never changed: an Arabic name stands beside a Latin one in the same row, each in its own direction, at the start of its box (§7.8). The app's language changes nothing in names or roles. Two things are worded by Salon: a role that is the person ("Self", "Himself", "Herself") is **in person**, and "(voice)" is translated; "(uncredited)" goes. Someone with several roles in a series has the one of the most episodes.
 - **No photo:** the plate of a channel without a logo (§2.11), in the arch, with two initials; Arabic ones stand apart, so that they don't join. The same while a photo comes, without the letters. Photos come for the people in sight and the next four, none while a key is held.
 - **OK, a tap, a click:** the actor's page. A long OK does nothing more.
-- **It comes late and moves nothing.** The page opens as today; the row is asked for when the page has stood for half a second. On the TV it lies out of sight until Down; a focus that has gone to the category already stays there, and the row is above it. On touch the row is the last thing of a film's page, under the plot and the small keys that stand on it, and on the laptop the row comes only while its place is out of sight, else at the next opening.
+- **It comes late and moves nothing.** The page opens as today; the row is asked for when the page has stood for half a second. On the TV it lies out of sight until Down; a focus that has gone to the category already stays there, and the row is above it. On touch and on the laptop it is the last thing of a film's page; on a series' page it is one chip more at the end of the line.
+- **It is still there on the way back.** The people and the photos of the 30 titles and actors seen last stay in the app's memory, as the focus does (§5.5), until the app is closed; a page that has them draws them at once, and Back finds the person. Never in a store (ADR-0024 §9.2).
 - **About this film** (§4.8) keeps the provider's Director and Cast as they are: for a film without a row, they are all there is.
 
 **The actor's page.**
 - **TV.** One level down: the clock, no sections. The photo in the window, 340 × 424, its end at 1670; the name in `type-wall-1`, two lines at most; one line for the card the remote is on: its title, its year, and its account when two cards have one title. The table (470): two rows as in Search (§4.10), **Films** and **Series** with their number at the start, cards of 162 × 243 from 330, at 506 and 784. **One kind alone:** one row of 206 × 309 at 716, the table at 606, the window 440 × 560.
 - **Phone.** The arch (128 × 160) and the name beside it; the grid of Movies, three cards wide, with the year; the slot has **Films 14 · Series 3**, and isn't there for one kind alone. **Fold open:** page one the photo in the window (402 × 503) and the name, page two the grid. **Laptop:** the TV's wall, then the two kinds as grids; the page scrolls.
-- **What is in it:** the films and series of every account in the view (J12), one card a title (US-71), without what the household hides, **newest first by year,** those without a year last. The film one came from is there too. OK opens the page of the film or the series.
+- **What is in it:** the films and series of every account in the view (OD-15, US-69), one card a title, with a single account too, as in the Top 500 (US-71 AC12), without what the household hides, **newest first by year,** those without a year last. The film one came from is there too. OK opens the page of the film or the series.
 - **The focus arrives** on the first card of the kind one came from. **Back** goes one page back: to the card on the actor's page, to the person in the row, to the poster the film was opened from.
-- **A long list** is one row (TV) or one grid, drawn and asked for a part at a time as the Top 500 is (§4.7.1). Its number is there when every account has been read to the end, and is the number of cards, never a sum.
+- **A long list** is one row (TV) or one grid, drawn and asked for a part at a time as the Top 500 is (§4.7.1). Its number is there when every account has answered and been read to the end, and is the number of cards, never a sum.
 
 **What is missing**
 
@@ -1770,8 +1773,10 @@ Pictures: [TV, a film](design/tv-film-actors.webp) · [TV, a series](design/tv-s
 | It has the film without actors | The same |
 | The home server is off, hasn't sorted this account yet, or has no key; the film database doesn't answer | The same. The row is there at the next opening |
 | One account of several doesn't answer on an actor's page | The others' films after 1.5 s; its own come after them, at the end of the row, and move nothing |
-| No account answers | The name and the photo stay; on the table §4.14's panel, "Your home server doesn't answer", with **Try again** |
-| Someone opens the address of an actor whose films nobody here has | "None of your accounts has a film or a series with ‹name›." and **Back** |
+| The film database stops answering between the row and OK | The name and the photo of the row stay; on the table §4.14's panel: "Couldn’t load the films with ‹name›. The film database doesn’t answer.", with **Try again** |
+| The home server stops answering | The same panel: "… Your home server doesn’t answer." |
+| An account has no index, or its index hasn't met the film database yet | The others' films, and **still sorting** in place of the number. Nobody has anything yet: "Nothing with ‹name› for now. Your home server is still sorting." |
+| Every account has answered, and nobody here has anything (an address opened by hand) | "None of your accounts has a film or a series with ‹name›." and **Back** |
 
 One account or twenty: the same page. Each index is asked once for films and once for series.
 
@@ -1792,6 +1797,9 @@ One account or twenty: the same page. Each index is asked once for films and onc
 | ‹name› plays ‹role› · ‹name›, in person | ‹name› joue ‹role› · ‹name›, en personne |
 | (voice) | (voix) |
 | Films · Series | Films · Séries |
+| Couldn’t load the films with ‹name›. The film database doesn’t answer. · … Your home server doesn’t answer. | Impossible de charger les films avec ‹name›. La base de films ne répond pas. · … Le serveur de la maison ne répond pas. |
+| still sorting | tri en cours |
+| Nothing with ‹name› for now. Your home server is still sorting. | Rien avec ‹name› pour l’instant. Le serveur de la maison trie encore. |
 | None of your accounts has a film or a series with ‹name›. | Aucun de vos comptes n’a de film ni de série avec ‹name›. |
 
 **Left out, and why.** Biographies, awards, and films that nobody here has: not asked for, and a remote can do nothing with them. "23 others that your accounts don't have" would often be wrong: a film that is here and that the film database didn't recognise would count among them. Directors' pages, an actor's name in the search, similar films: later (07 §6.2).
@@ -3598,6 +3606,7 @@ The sides are physical, as the seek bar's: time runs left to right in both writi
 | 13 | Leave from Home (the Android app) | Back | 1 | 3 | J5 |
 | 14 | Another section from deep inside a grid | Back, side, Down | 3 | 5 | J4 |
 | 15 | Films by language and year (§4.7.1, `UI-22`), from the first poster: the year before · the best of the next language · a Turkish title of 2024 · an Egyptian one of the 1990s | Left, Down, Right · Left, Left, Down, Right, Up, Right · the table of §4.7.1 | 3 · 6 · 10 · 15 | — | J3 |
+| 16 | The actors (§4.9.1, `UI-23`), from a film's first key: an actor's newest film, its page · "In the same category" | Down, `n`, OK, OK · Down, Down | 3 + n · 2 | — · 1 | OD-33 |
 
 **On an upright phone** (J15): the next channel is 1 tap on the rocker, or a swipe, and the last one 1 tap; another channel of the list is 2 taps, **List** then its row; another episode 2 taps, **Episodes** then its row (a third for another season). **On the unfolded Fold** (J17) it is 1 tap, on its row (2 when the list was dimmed). **On both,** Settings is 2 taps from a section (J16), a chosen account 2, a card's sheet 1.
 
