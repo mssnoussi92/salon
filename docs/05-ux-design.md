@@ -17,6 +17,7 @@
 - The product is called **Salon** (OD-04). The wordmark in the frames is the plain word "Salon".
 - **What changed on 2027-01-02 (`AND-03e`):** in the Android app a phone and a tablet receive accounts too, **Receive from another device** (§4.1, §4.2, §4.3, §4.4): the same S04 in a touch layout, with the words of this device (§4.3.1). S05 keeps its name, **Send to TV**, and says "the other device" of the one that receives (§4.3.2).
 - **What changed on 2027-01-02 (`AND-05b`; [ADR-0021](adr/0021-android-app.md) §4):** in the Android app, the subtitles' look and the size of their letters (§4.11.1), and the words of a film or a channel whose sound this device can't play (§4.18).
+- **What changed on 2027-01-02 (`UI-23`; US-75, OD-33):** the actors on a film's and a series' page, and an actor's page with what the household's accounts have: §4.9.1, and its rows in §4, §4.8, §4.9 and §5.4.
 - **What changed on 2027-01-01 (`UI-22`; US-74, OD-34):** films and series by the language they were made in and by year, with one sheet of filters, designed for the TV first: §4.7.1, and its rows in §2.10, §4.15.2, §5.4 and §5.9.
 - **What changed on 2027-01-01 (`AND-03`; [ADR-0021](adr/0021-android-app.md) §3.4):** in the Android app, **Home server**, where its address is typed (§4.12.5), and the ways to it: Receive from my phone (§4.1, §4.3), Search (§4.10). There too, Back on Home leaves without a question, as J5 said (§5.2 row 10), and no sentence names a browser (§7.6).
 - **What changed on 2027-01-01 (`US-34b`, the owner's remark on the real app):** the seasons and the episodes while one plays, by a key in sight, **Episodes** (§4.11.1, §4.11.4, path 6b of §5.9); **See the series** on a begun episode's card (§4.5); OK held on a card of Continue, on the TV (§6.3).
@@ -752,7 +753,7 @@ Wireframes show layout, order and focus, not final visuals. TV frames represent 
 | On the phone and the tablet, a header with the time left, the account's chip and ⚙ | The title's line with its accounts button (§4.4) |
 | `(●)` a chosen option | The tick (§2.3) |
 
-**Pictures.** [`design/`](design/README.md) holds one picture per drawn screen, in Velours: 35 of the TV, 20 of the phone, 4 of the Fold and 2 of the laptop. Their titles, channels and logos are invented. **Where a picture and this document differ, this document wins;** the README lists the known differences. Not drawn, because words and v2's frames are enough: the login form, the check card, the accounts manager, Diagnostics, About, the small dialogs, toasts, empty states, the end of a film on touch. They are made of §2.16's pieces only.
+**Pictures.** [`design/`](design/README.md) holds one picture per drawn screen, in Velours: 38 of the TV, 22 of the phone, 4 of the Fold and 2 of the laptop. Their titles, channels and logos are invented. **Where a picture and this document differ, this document wins;** the README lists the known differences. Not drawn, because words and v2's frames are enough: the login form, the check card, the accounts manager, Diagnostics, About, the small dialogs, toasts, empty states, the end of a film on touch. They are made of §2.16's pieces only.
 
 | Symbol | Meaning |
 |---|---|
@@ -791,6 +792,7 @@ Wireframes show layout, order and focus, not final visuals. TV frames represent 
 | S18 | Diagnostics | `#/diagnostics` | US-52 | v0.1 (device report: v0.2) | §4.13 | §4.13 |
 | S19 | About | `#/about` | US-54 | v0.1 | §4.12 | §4.12 |
 | S20 | What does your family watch? (first run) and Content languages (Settings) | `#/languages`, `#/settings/languages` | US-63, US-48, US-49 AC4, US-68 | v0.1 (new, OD-01) | §4.17 | §4.17 |
+| S21 | An actor | `#/person/:id` (the film database's number, ADR-0024 §9.2) | US-75 | v0.2 | §4.9.1 | §4.9.1 |
 | ~~L1~~ | Dropped with the `DIST-07` launcher (2026-12-25): the Android app opens without the server | — | US-18 AC5 | — | — | — |
 | — | Language chips and track notices | on cards, detail pages, the player | US-29, US-44 | v0.1 | §4.18 | §4.18 |
 | — | Error, empty and loading states | in place | US-51, US-55 | v0.1 | §4.14, §4.15 | §4.14, §4.15 |
@@ -1617,7 +1619,7 @@ Pictures: [the years, two filters on](design/tv-films-years.webp) · [the langua
 
 **The look** (OD-22)
 - **TV.** One level down: no sections, only the clock. The wall: the title (`type-wall-1`, two lines), one line of facts ("2019, 1 h 48, drama, rated 7.4", then the account when there are two or more), the language chips and the badge, **the plot's line**: the plot cut after three lines (28 / 38, 720 TV px wide); the backdrop in the big window. The table (768): the thread with "52 min left, ends at 22:06" when it has been begun, then one row of keys 104 high.
-  - **OK** on the first key plays. **Left, Right** walk the keys. **Down** goes to "In the same category", a row of posters for which the table rises to 376. **Up** goes to the plot's line, which fills with linen; **OK** there opens **About this film** (below). **Back** returns to the poster.
+  - **OK** on the first key plays. **Left, Right** walk the keys. **Down** goes to "In the same category", a row of posters for which the table rises to 376 (to the actors first, when there are any: §4.9.1). **Up** goes to the plot's line, which fills with linen; **OK** there opens **About this film** (below). **Back** returns to the poster.
   - The keys, in order: **Resume** (or Play, or Open in ‹player›) · **Favourite** · **From the start** (only when begun) · **More** (first in it, with two or more accounts: **Sources**, a heading over one row per account, §4.11.7; then About this film). The table of situations below decides which.
 - **Fold open.** Page one: the window (402 × 600) with the title under it. Page two: the facts, the chips, the plot's three lines (a tap opens About this film), the small keys. The slot: the main key.
 - **Phone.** The window (372 × 450), ‹ Back and ⋯ in circles over its corners; the title, the facts, the chips, the plot's three lines (a tap opens About this film); the table without tabs: the main key with "ends at 22:06" at its end and the thread along its foot, then **From the start**, **Favourite** and **Sources** as icons over their words.
@@ -1689,7 +1691,7 @@ On the TV it is a side sheet; its text is one block that has the focus, Up and D
 
 **The look** (OD-22)
 - **TV.** The wall, from the top: the series' title (on one line in `type-wall-1` or `-2`; `type-display` when it needs two); **the language chips on a line of their own**; year, genre, rating (its star not lit) and, with two or more accounts, the account; one line about the episode the remote is on ("Episode 4, The Fourth Episode, ends at 21:32"); **the plot's line**, two lines of the series' plot, which open **About this series** (§4.8); two keys (**Favourite**, **More**). The backdrop in the window. The table (660): **the episodes as one row of cards** 400 × 225 with "E4" on them, their thread or their check; under it the seasons in one line, the open one with its dot.
-  - On arrival the focus is on **the next episode to watch** (J8): OK plays it, as v2's main button did (US-34 AC1), so that button is gone on the TV. **Left, Right** walk the episodes, **Down** goes to the seasons (which select on focus), **Up** to Favourite, **Up** again to the plot's line. More holds what v2's ⋯ held, **About this episode** (its plot) and **About this series**.
+  - On arrival the focus is on **the next episode to watch** (J8): OK plays it, as v2's main button did (US-34 AC1), so that button is gone on the TV. **Left, Right** walk the episodes, **Down** goes to the seasons (which select on focus), and from them to the actors (§4.9.1), **Up** to Favourite, **Up** again to the plot's line. More holds what v2's ⋯ held, **About this episode** (its plot) and **About this series**.
   - A long season is virtualised in the row as it was in the list (US-33 AC4).
 - **Fold open.** Page one: the window (402 × 600), the title, its line, the plot's two lines (a tap opens About this series). Page two: the seasons as chips, the episodes as rows. The slot, as on the phone.
 - **Phone.** The window (372 × 300); the title; its line; the plot's two lines (a tap opens About this series); the season chips; the episodes as rows (card, title, length, two lines of plot). The slot: **Resume S2 E4** with "ends at 21:32" on a second line inside the key, and **Favourite**.
@@ -1728,6 +1730,71 @@ On the TV it is a side sheet; its text is one block that has the focus, Up and D
 - **As built on touch and the laptop** (`UI-16` b): rows are 112 apart with a picture of 172 × 97; a season of up to 40 episodes lies in the page, a longer one scrolls in a box of its own and then hands the gesture over. A lone season is its name, not a key; how many episodes it has is said to a screen reader only. On the Fold page one stays in sight while the episodes go by. On the laptop the wall has the second line of the TV's for the main key's episode; the page arrives on that key, which plays it (J8), **Down** goes to the episode itself, **Up** from there to the seasons. The page opens at its top: only a key, or Back, scrolls it to a row. If there is nothing to play, the panel under the wall has the focus.
 - **With `US-71`** (OD-24, §4.7): the page shows the seasons of the copy it opened, one account's, never two lists mixed; **Sources** in More has the other accounts'; an episode played from one of them makes it the one the series goes on from. So does the same account's other version of the series, when an episode of the first one doesn't start (§4.11.7). When the account that the series plays from (not always the one in use) has no next episode, the end screen offers the next one from an account that has it, with its name: "Next: S2 E5, on “‹nickname›”", in French "Suivant : S2 É5, sur « ‹nickname› »". It waits for OK; autoplay stays for the episodes of the account that plays.
 
+
+#### 4.9.1 The actors (S21, `UI-23`)
+(new 2027-01-02, US-75; the third feature of OD-33. The facts, where they come from and what a device may have of them: [ADR-0024](adr/0024-salon-categories.md) §9.2.)
+
+**Purpose:** see who plays in a film or a series, and open what the household's accounts have with one of them.
+
+Pictures: [TV, a film](design/tv-film-actors.webp) · [TV, a series](design/tv-series-actors.webp) · [TV, an actor](design/tv-actor.webp) · [phone, a film](design/phone-film-actors.webp) · [phone, an actor](design/phone-actor.webp). Flat shapes stand for the photos.
+
+**The row, "Cast".** Twenty people at most, in the film database's order, which is that of the credits. Each is a photo in a small arch, the name, and the role under it.
+
+| | Where it stands | A person |
+|---|---|---|
+| **TV, a film** | Under the keys, **before "In the same category"**. Down from the keys: the table rises to 376, as today for the category. The table holds one row under the keys at a time: a second Down puts the category in the same place. What lies under is said at the end of the line above: "Cast ⌄" on the thread's line, "In the same category ⌄" on the row's heading | Arch 150 × 188, 240 from one to the next, so seven and the start of an eighth; name 26 / 35 in 600, role 24 / 32, one line each, 216 wide |
+| **TV, a series** | Under the seasons. **The table stays at 660:** the episodes and the seasons leave, the row takes their place (heading at 676, photos at 742). "Cast ⌄" stands at the end of the seasons' line | The same |
+| **Phone** | A film: under the plot; the page scrolls and the slot stays. A series: **the seasons and the episodes keep their place.** "Cast" is the last chip of the seasons' line and puts the people where the episodes are, three in a line; a season's chip brings the episodes back (so a lone season is a key then) | Arch 96 × 120, 126 apart; name 15 / 20 and role 14 / 19, two lines each, since nothing else says them whole |
+| **Fold open** | Page two: a film, under the plot; a series, by the same chip | As the phone |
+| **Laptop** | A film: between the keys and the category. A series: by the same key after the seasons | Arch 120 × 150 |
+
+- **The wall** keeps the film's or the series' title; its line says the one the remote is on, whole: "Théo Marchelin plays Le capitaine Brenn". The window keeps its picture.
+- **Names are in the writing the film database gives,** never changed: an Arabic name stands beside a Latin one in the same row, each in its own direction, at the start of its box (§6.2). The app's language changes nothing in names or roles. Two things are worded by Salon: a role that is the person ("Self", "Himself", "Herself") is **in person**, and "(voice)" is translated; "(uncredited)" goes.
+- **No photo:** the plate of a channel without a logo (§2.11), in the arch, with two initials; Arabic ones stand apart, so that they don't join. The same while a photo comes, without the letters. Photos come for the people in sight and the next four, none while a key is held.
+- **OK, a tap, a click:** the actor's page. A long OK does nothing more.
+- **It comes late and moves nothing.** The page opens as today; the row is asked for when the page has stood for half a second. On the TV it lies out of sight until Down; a focus that has gone to the category already stays there, and the row is above it. On touch the row is the last thing of a film's page, under the plot and the small keys that stand on it, and on the laptop the row comes only while its place is out of sight, else at the next opening.
+- **About this film** (§4.8) keeps the provider's Director and Cast as they are: for a film without a row, they are all there is.
+
+**The actor's page.**
+- **TV.** One level down: the clock, no sections. The photo in the window, 340 × 424, its end at 1670; the name in `type-wall-1`, two lines at most; one line for the card the remote is on: its title, its year, and its account when two cards have one title. The table (470): two rows as in Search (§4.10), **Films** and **Series** with their number at the start, cards of 162 × 243 from 330, at 506 and 784. **One kind alone:** one row of 206 × 309 at 716, the table at 606, the window 440 × 560.
+- **Phone.** The arch (128 × 160) and the name beside it; the grid of Movies, three cards wide, with the year; the slot has **Films 14 · Series 3**, and isn't there for one kind alone. **Fold open:** page one the photo in the window (402 × 503) and the name, page two the grid. **Laptop:** the TV's wall, then the two kinds as grids; the page scrolls.
+- **What is in it:** the films and series of every account in the view (J12), one card a title (US-71), without what the household hides, **newest first by year,** those without a year last. The film one came from is there too. OK opens the page of the film or the series.
+- **The focus arrives** on the first card of the kind one came from. **Back** goes one page back: to the card on the actor's page, to the person in the row, to the poster the film was opened from.
+- **A long list** is one row (TV) or one grid, drawn and asked for a part at a time as the Top 500 is (§4.7.1). Its number is there when every account has been read to the end, and is the number of cards, never a sum.
+
+**What is missing**
+
+| | What one sees |
+|---|---|
+| The film database doesn't know the film, or nobody is sure which one it is (today about one film in four, one in two of those with an Arabic name) | No row, no word, and the line under the keys names the category as today |
+| It has the film without actors | The same |
+| The home server is off, hasn't sorted this account yet, or has no key; the film database doesn't answer | The same. The row is there at the next opening |
+| One account of several doesn't answer on an actor's page | The others' films after 1.5 s; its own come after them, at the end of the row, and move nothing |
+| No account answers | The name and the photo stay; on the table §4.14's panel, "Your home server doesn't answer", with **Try again** |
+| Someone opens the address of an actor whose films nobody here has | "None of your accounts has a film or a series with ‹name›." and **Back** |
+
+One account or twenty: the same page. Each index is asked once for films and once for series.
+
+**What it takes with the remote** (TV)
+
+| From | To | Keys |
+|---|---|---|
+| A film's first key | The first actor · the third | Down · Down, Right, Right |
+| A film's first key | The category (it was one key) | Down, Down |
+| An actor | Their newest film · its page | OK · OK, OK |
+| An actor's films | Their series | Down |
+| An episode | The first actor | Down, Down (one Down when the series has one season) |
+| A film opened from an actor | The actor in the first film's row | Back, Back |
+
+| English | Français |
+|---|---|
+| Cast | Distribution |
+| ‹name› plays ‹role› · ‹name›, in person | ‹name› joue ‹role› · ‹name›, en personne |
+| (voice) | (voix) |
+| Films · Series | Films · Séries |
+| None of your accounts has a film or a series with ‹name›. | Aucun de vos comptes n’a de film ni de série avec ‹name›. |
+
+**Left out, and why.** Biographies, awards, and films that nobody here has: not asked for, and a remote can do nothing with them. "23 others that your accounts don't have" would often be wrong: a film that is here and that the film database didn't recognise would count among them. Directors' pages, an actor's name in the search, similar films: later (07 §6.2).
 
 ### 4.10 Search (S14), v0.2
 **Release: v0.2** (`SRCH-01`, `SRCH-02`, `SRCH-10`, using the companion's index). **v0.1 has no Search tab, no Search tile and no `#/search` route**; people find things through the category lists, Favourites and Continue watching.
@@ -3398,8 +3465,9 @@ The header is shared by all top-level screens: **Up from the tabs** goes straigh
 | Live TV | categories (or, in their place, the languages) · channels | Remembered channel, else the first channel of the selected category | Left from the channels → the categories, on the selected one · Left from the categories, with Salon's own → the languages, Back → the category again (§4.6) · Right or OK from there → the channels (remembered one of that category, else first) · Right on a channel → its side sheet (favourite first, Down → its sources, over the evening) · Up from the first row → tabs | §5.2 rows 7, 9 |
 | Movies / Series | categories · grid | The remembered poster; first visit: the first poster of the first category | Right or OK from the categories → grid (remembered item, else first) · toward inline-start from column 1 → the categories, on the selected one · Up from grid row 1 → tabs; on the laptop → From, Sort and ⋯ on the wall, then the tabs | §5.2 rows 7, 9 |
 | Movies / Series by language and by year (§4.7.1, TV) | years (or, in their place, the languages) · grid | As above; the first visit ever: the first poster of All years, in the household's first language | Left from the years → the languages, on the open one · there Right or OK → the years, on the same year; OK on the open language → its countries · OK on **Filters** → the sheet, on the genre in use; closing it → the open entry · Up from grid row 1 → tabs | §5.2 rows 7, 9; from the languages: the years |
-| Movie details | ‹ Back (pointer) · the plot's line · keys · In the same category | The first action (Play, Resume or Open in VLC) | Down → In the same category (when there) · Up → the plot's line (OK: About this film), then ‹ Back | Previous screen; focus on the poster it came from |
-| Series details | The plot's line · Favourite, More · episodes · seasons | **The next episode to watch** | Down from the episodes → seasons (selected) · Up from the seasons → episodes · Up from the episodes → Favourite → the plot's line (OK: About this series) | Previous screen |
+| Movie details | ‹ Back (pointer) · the plot's line · keys · the actors · In the same category | The first action (Play, Resume or Open in VLC) | Down → the actors, then In the same category (each when there; they take one place, §4.9.1) · Up → the plot's line (OK: About this film), then ‹ Back | Previous screen; focus on the poster it came from |
+| Series details | The plot's line · Favourite, More · episodes · seasons · the actors | **The next episode to watch** | Down from the episodes → seasons (selected) → the actors (§4.9.1) · Up from the seasons → episodes · Up from the episodes → Favourite → the plot's line (OK: About this series) | Previous screen |
+| An actor (§4.9.1) | Films · Series | The first card of the kind one came from | Down, Up between the two rows, each on its remembered card | The page it was opened from; focus on the person |
 | Search (v0.2) | field · filter (the laptop's, on the table) · result rails | The field (TV: keyboard closed) | Down from the field → the filter, else the first non-empty rail · Up from the first rail → the filter, else the field · Up from the field → tabs | The TV: a row → field. The laptop: a rail → its first card → field; a filter → All. Field → Home |
 | Settings | sections · pane | The list of sections, on the one open last (the first time: Accounts) | Right or OK → pane · toward inline-start from the pane → sections | Pane → sections; sections → Home |
 | Audio and subtitles | one list (3 sound rows, the switch, 3 subtitle rows) · row buttons | The first sound row | Up/Down through the list · Right → Move up → Move down · Left back to the row (§4.12.2) | Previous screen |
