@@ -867,9 +867,11 @@ export function createPlayerModel(
       return {
         position: head ?? position.current,
         duration: live ? 0 : (position.duration ?? 0),
-        // Read from the one <video> as the position moves (at most 4 times a second): the
-        // controller's position has no buffered range (a contract field to add later, see the PR).
-        buffered: live ? 0 : bufferedEnd(ctx.video.element?.buffered, position.current),
+        // Read from the one <video>, or from the app's picture, as the position moves (at most 4 times a
+        // second): the controller's position has no buffered range (a contract field to add later, see the PR).
+        buffered: live
+          ? 0
+          : bufferedEnd((ctx.video.element ?? ctx.video.under)?.buffered, position.current),
         seeking: head !== null,
       };
     },

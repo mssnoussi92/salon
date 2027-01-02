@@ -136,7 +136,9 @@ export function createTracksModel(deps: {
         : keepText
           ? prev.textId
           : (text.find((t) => t.isDefault === true)?.id ?? null);
+      // What else the engine says with its lists goes on: `soundLost` (types.ts).
       store.set({
+        ...tracks,
         audio,
         text,
         audioId: keepAudio

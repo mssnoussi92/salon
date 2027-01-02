@@ -92,7 +92,7 @@ describe("the picture's place", () => {
     expect(page.layout()).toEqual({
       rect: { x: 0, y: 200, w: 1080, h: 607 },
       fit: 'contain',
-      subtitles: { lift: 49, size: 100 },
+      subtitles: { lift: 49, size: 130 },
     });
     expect(app.refused).toEqual([]);
   });
@@ -148,6 +148,49 @@ describe("the picture's place", () => {
     frame();
     expect(page.layout().subtitles.lift).toBe(low);
     expect(app.refused).toEqual([]);
+  });
+});
+
+describe('the subtitles’ letters (AND-05b)', () => {
+  /** What the app makes of it, in CSS px: its usual letters are 5.33 % of the picture's height. */
+  const letters = (height: number): number => {
+    stage.box = { top: 0, left: 0, width: 400, height };
+    show(true);
+    frame();
+    return (0.0533 * height * page.layout().subtitles.size) / 100;
+  };
+
+  it('are never smaller than the page’s own text, and the app’s usual size where that is enough', () => {
+    // A phone upright: 12.3 px as they come.
+    expect(letters(231.43)).toBeCloseTo(16, 0);
+    expect(page.layout().subtitles.size).toBe(130);
+    // A Fold opened upright, and a phone on its side.
+    for (const height of [371, 411]) {
+      letters(height);
+      expect(page.layout().subtitles.size).toBe(100);
+    }
+    // No taller than the contract lets them be.
+    letters(40);
+    expect(page.layout().subtitles.size).toBe(300);
+    expect(app.refused).toEqual([]);
+  });
+});
+
+describe('what the app holds of the film (AND-05b)', () => {
+  const ranges = (): number[][] => {
+    const held = page.video.under?.buffered;
+    return Array.from({ length: held?.length ?? 0 }, (_, i) => [
+      held?.start(i) ?? -1,
+      held?.end(i) ?? -1,
+    ]);
+  };
+
+  it('is one range, as a video says its own, and none when the app doesn’t say', () => {
+    expect(ranges()).toEqual([]);
+    page.hold({ fromSec: 590, toSec: 660 });
+    expect(ranges()).toEqual([[590, 660]]);
+    page.hold(undefined);
+    expect(ranges()).toEqual([]);
   });
 });
 

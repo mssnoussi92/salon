@@ -11,8 +11,8 @@
 //
 // The tables by profile ID have no row for the two, and their answer for an unknown one is the right
 // start: the app draws the subtitles that are inside an MKV (`subtitleGapsFor`: no gap, UNVERIFIED);
-// it offers no subtitle file until AND-05b says who draws it (`subtitleFilesFor`: no); and it says
-// itself that a film has its sound alone (`player.error`, so `tellsPictureSize`: no).
+// it offers no subtitle file until the app can draw it, with protocol 2 (AND-05b; `subtitleFilesFor`:
+// no); and it says itself that a film has its sound alone (`player.error`, so `tellsPictureSize`: no).
 import {
   MB,
   START_DATA_RUNTIME,

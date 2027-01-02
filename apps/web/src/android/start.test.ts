@@ -194,6 +194,18 @@ it('says where the picture is before any film, and keeps clear of what the app s
   expect(margin('top')).toBe('');
 });
 
+it('draws on the seek bar what the app holds of the film', async () => {
+  const { native } = await start();
+  const under = app?.shell.context.video.under;
+  expect(under?.buffered.length).toBe(0);
+  await app?.playback.play(film('1'));
+  const buffered = { fromSec: 0, toSec: 75 };
+  native.say({ type: 'player.time', seq: 1, sec: 10, durationSec: 5400, buffered });
+  await vi.waitFor(() => expect(under?.buffered.length).toBe(1));
+  expect(under?.buffered.end(0)).toBe(75);
+  await app?.stop();
+});
+
 it('waits for a far seek as for any other wait', async () => {
   vi.useFakeTimers();
   try {

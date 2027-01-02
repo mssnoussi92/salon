@@ -581,6 +581,29 @@ describe('the TV: one line of keys at the table’s foot, in French', () => {
   }
 });
 
+describe('the sound’s name on its key (AND-05b)', () => {
+  it.each([...TV, ['desktop', 1366, 768] as const])(
+    '%s %i×%i: an Arabic one stands as far from the word as a French one',
+    async (mode, width, height) => {
+      const { p } = await open('film', mode, [width, height]);
+      await play(p);
+      const gap = async (trackLang: 'fr' | 'ar'): Promise<number> => {
+        const track = { id: 'a0', kind: 'audio', lang: trackLang, trackLang } as const;
+        const other = { id: 'a1', kind: 'audio', lang: 'en', trackLang: 'en' } as const;
+        p.act(() => p.playback.tracks.set({ ...TRACKS, audio: [track, other], audioId: 'a0' }));
+        await atRest();
+        const name = trackLang === 'fr' ? 'Français' : 'العربية';
+        const value = [...p.host.querySelectorAll('bdi')].find((bdi) => bdi.textContent === name);
+        const word = value?.closest('button')?.querySelector(':scope > span');
+        return box(value as Element).left - box(word as Element).right;
+      };
+      const french = await gap('fr');
+      expect(french).toBeGreaterThan(3);
+      expect(await gap('ar')).toBeCloseTo(french, 0);
+    },
+  );
+});
+
 describe('the upright Fold with an episode (J17)', () => {
   it('the first touch on a dimmed page lights it and plays nothing; the next one plays', async () => {
     const { p } = await open('episode', 'touch', [884, 1104], 'en-GB');

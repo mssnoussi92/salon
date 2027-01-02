@@ -15,6 +15,7 @@ import { languagesEn } from '../features/languages/messages.en.ts';
 import { liveEn } from '../features/live/messages.en.ts';
 import { movieEn } from '../features/movie-detail/messages.en.ts';
 import { onboardingEn } from '../features/onboarding/messages.en.ts';
+import { playerAppEn } from '../features/player/app-messages.en.ts';
 import { playerEn } from '../features/player/messages.en.ts';
 import { searchEn } from '../features/search/messages.en.ts';
 import { showEn } from '../features/series-detail/messages.en.ts';
@@ -49,7 +50,10 @@ export const en = combine(
   handoffSendEn,
   searchEn,
   // The Android app alone: folded away on the web (assets.d.ts).
-  ...((import.meta.env.SALON_ANDROID ? [homeServerEn] : []) as [typeof homeServerEn]),
+  ...((import.meta.env.SALON_ANDROID ? [homeServerEn, playerAppEn] : []) as [
+    typeof homeServerEn,
+    typeof playerAppEn,
+  ]),
 );
 
 /** Every message: a string, or a function of its parameters that returns one. */

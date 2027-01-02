@@ -15,6 +15,7 @@
 - **TV px** means CSS pixels on the 1920×1080 TV design canvas (§3.2). Phone, Fold and desktop values are plain CSS px, which equal points on the iPhone.
 - Placeholders only: `http://provider.example:8080`, `USER`, `PASS`. Names such as "Trial Monday", "Channel A", "FR | News" and "The Long Film Title" are invented examples.
 - The product is called **Salon** (OD-04). The wordmark in the frames is the plain word "Salon".
+- **What changed on 2027-01-02 (`AND-05b`; [ADR-0021](adr/0021-android-app.md) §4):** in the Android app, the subtitles' look and the size of their letters (§4.11.1), and the words of a film or a channel whose sound this device can't play (§4.18).
 - **What changed on 2027-01-01 (`UI-22`; US-74, OD-34):** films and series by the language they were made in and by year, with one sheet of filters, designed for the TV first: §4.7.1, and its rows in §2.10, §4.15.2, §5.4 and §5.9.
 - **What changed on 2027-01-01 (`AND-03`; [ADR-0021](adr/0021-android-app.md) §3.4):** in the Android app, **Home server**, where its address is typed (§4.12.5), and the ways to it: Receive from my phone (§4.1, §4.3), Search (§4.10). There too, Back on Home leaves without a question, as J5 said (§5.2 row 10), and no sentence names a browser (§7.6).
 - **What changed on 2027-01-01 (`US-34b`, the owner's remark on the real app):** the seasons and the episodes while one plays, by a key in sight, **Episodes** (§4.11.1, §4.11.4, path 6b of §5.9); **See the series** on a begun episode's card (§4.5); OK held on a card of Continue, on the TV (§6.3).
@@ -1814,7 +1815,7 @@ One player is reused for every play (US-42 AC6). Overlays live inside the safe a
   | Subtitles too early: +0.5 s. Too late: −0.5 s. | Sous-titres en avance : +0,5 s. En retard : −0,5 s. |
   | Part of Salon didn’t load. Check this device’s connection to the home server, then choose the file again. (a message for 8 s, when what reads the file didn’t load; the film plays on, `CHORE-SIZE-17`) | Une partie de Salon ne s’est pas chargée. Vérifiez la connexion de cet appareil au serveur de la maison, puis choisissez de nouveau le fichier. |
 
-- **Subtitles the app draws** stand 34 TV px above whatever covers the foot of the picture, and centre in the width a side sheet leaves.
+- **Subtitles the app draws** stand 34 TV px above whatever covers the foot of the picture, and centre in the width a side sheet leaves (that second part: with the Android app's protocol 2, `AND-05b`). Everywhere they are light words (`color-text-primary`) on a band of `color-veil-mid`, without an edge. In the Android app their letters are 5.33 % of the picture's height (58 TV px), and never under 16 px: an upright phone's picture is small.
 
 ```text
 ┌─ TV · Player: film or episode (controls shown, focus on the seek bar) ───────────────────────────┐
@@ -3184,6 +3185,11 @@ Arabic text in these frames may shift the right border in some viewers; the layo
 - In the **Audio** and **Subtitles** menus, the automatic choice carries "(automatic)" until the user picks something; a pick is remembered for that item and wins next time (US-44 AC7).
 - Tracks are listed by language name: Français, العربية and English in their own language; other languages by name from a small built-in list in the interface language (`Intl.DisplayNames` needs Chromium 81, above the TV floor), otherwise "Track 3". **Subtitles** starts with **Off**.
 - When the engine exposes no tracks, both menus are hidden, never shown empty (US-44 AC3).
+- **A sound that this device can't play** *(2027-01-02, `AND-05b`; the Android app, the only player that can tell)*. Another sound of the film is taken when there is one. When there is none the picture plays in silence, and one line says so at the top end, where the automatic choice is said: for 8 s from the picture, then each time the controls show. It never takes the focus.
+
+  | English | Français |
+  |---|---|
+  | No sound: this device can’t play this film’s sound. (this episode’s, this channel’s) | Pas de son : cet appareil ne peut pas lire celui de ce film. (de cet épisode, de cette chaîne) |
 
 ```text
 ┌─ TV · Player: Subtitles menu (opened from the button row) ───────────────────────────────────────┐

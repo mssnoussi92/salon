@@ -199,13 +199,17 @@ export const createShell: typeof Web.createShell = (options) => {
   const underlay = createUnderlay(
     (layout) => void bridge.tell({ type: 'player.layout', ...layout }),
   );
-  const deaf = bridge.on('insets', (edges) => underlay.cover(edges));
+  const deaf = [
+    bridge.on('insets', (edges) => underlay.cover(edges)),
+    // Before the engine hears it: the seek bar is drawn again at the engine's word of the time.
+    bridge.on('player.time', ({ buffered }) => underlay.hold(buffered)),
+  ];
   const shell = createPageShell({ ...options, video: underlay.video });
   return {
     ...shell,
     unmount() {
       shell.unmount();
-      deaf();
+      for (const stop of deaf) stop();
       underlay.dispose();
     },
   };

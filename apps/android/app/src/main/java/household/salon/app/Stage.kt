@@ -9,6 +9,7 @@ import android.view.View
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
 import android.widget.FrameLayout
 import androidx.media3.common.text.Cue
+import androidx.media3.ui.CaptionStyleCompat
 import androidx.media3.ui.SubtitleView
 import kotlin.math.roundToInt
 
@@ -49,6 +50,18 @@ internal class Stage(context: Context) : FrameLayout(context) {
         cover.setBackgroundColor(Color.BLACK)
         // A file's own sizes would win over the person's choice.
         subtitles.setApplyEmbeddedFontSizes(false)
+        // As on the web (player.module.css, `::cue`): light words on a band of the night, no edge. The
+        // letters are the device's: Android reads no woff2, which is what the page's are.
+        subtitles.setStyle(
+            CaptionStyleCompat(
+                context.getColor(R.color.words),
+                context.getColor(R.color.band),
+                Color.TRANSPARENT,
+                CaptionStyleCompat.EDGE_TYPE_NONE,
+                Color.TRANSPARENT,
+                null,
+            ),
+        )
         addView(surface, LayoutParams(MATCH_PARENT, MATCH_PARENT, Gravity.CENTER))
         addView(cover, LayoutParams(MATCH_PARENT, MATCH_PARENT))
         addView(subtitles, LayoutParams(MATCH_PARENT, MATCH_PARENT))
