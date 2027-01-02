@@ -10,6 +10,7 @@ import type {
   FilmYear,
   OriginGroup,
   SmartKind,
+  SmartWhere,
   ThemeId,
 } from '../../../domain/index.ts';
 import type { ReadableStore } from '../../../ports/index.ts';
@@ -133,5 +134,10 @@ export interface OriginRails {
   /** For the cards: what the shelves have said of two accounts, and of one's index. */
   haveSameLists(a: AccountId, b: AccountId): boolean;
   isSorted(id: AccountId): boolean;
+  /**
+   * Whether the account's index has a title in the entry, with the filters that are in `where`. Undefined:
+   * it hasn't said so for them, or what it said may be so no more.
+   */
+  hasTitles(id: AccountId, entry: string, where: SmartWhere): boolean | undefined;
   dispose(): void;
 }

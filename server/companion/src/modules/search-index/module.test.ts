@@ -1085,15 +1085,15 @@ describe('GET /index/:indexId/categories/:kind/:categoryId/items', () => {
     }
   });
 
-  it('P7 600 pages a minute from one device, and its searches are counted apart', async () => {
+  it('P7 1,800 pages a minute from one device, and its searches are counted apart', async () => {
     const { url } = await panelOf(FILMS);
     const test = await companion();
     const { indexId } = await built(test, url);
-    expect(PAGES_PER_MINUTE).toBe(600);
+    expect(PAGES_PER_MINUTE).toBe(1_800);
     const page = () => pageOf(test, `${indexId}/categories/movie/1`);
-    expect(limitOf(await page())).toEqual([PAGES_PER_MINUTE, 599]);
+    expect(limitOf(await page())).toEqual([PAGES_PER_MINUTE, 1_799]);
     expect((await search(test, indexId)).statusCode).toBe(200);
-    expect(limitOf(await page())).toEqual([PAGES_PER_MINUTE, 598]);
+    expect(limitOf(await page())).toEqual([PAGES_PER_MINUTE, 1_798]);
   });
 
   it('P8 a page is a use, and the log holds neither a title nor the category', async () => {

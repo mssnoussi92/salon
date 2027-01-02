@@ -341,15 +341,15 @@ describe('P5 what it refuses', () => {
     expect([answer.statusCode, answer.json()]).toEqual([413, { error: 'body-too-large' }]);
   });
 
-  it('600 pages a minute for one device, and its searches are counted apart', async () => {
-    expect(TITLES_PER_MINUTE).toBe(600);
+  it('1,800 pages a minute for one device, and its searches are counted apart', async () => {
+    expect(TITLES_PER_MINUTE).toBe(1_800);
     await put([item('movie', '1', 'Phare Un')]);
     await start();
-    expect(limitOf(await ask100(filmsWhere()))).toEqual([TITLES_PER_MINUTE, 599]);
+    expect(limitOf(await ask100(filmsWhere()))).toEqual([TITLES_PER_MINUTE, 1_799]);
     expect(await searchedWith([], false)).toEqual(['1']);
-    expect(limitOf(await ask100(filmsWhere()))).toEqual([TITLES_PER_MINUTE, 598]);
+    expect(limitOf(await ask100(filmsWhere()))).toEqual([TITLES_PER_MINUTE, 1_798]);
     const other = await post(`${A}/titles`, filmsWhere(), TAILNET_CLIENT);
-    expect(limitOf(other)).toEqual([TITLES_PER_MINUTE, 599]);
+    expect(limitOf(other)).toEqual([TITLES_PER_MINUTE, 1_799]);
   });
 });
 

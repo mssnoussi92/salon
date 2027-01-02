@@ -51,6 +51,8 @@ export interface ShelfQuestions {
   hasIndex(id: AccountId): boolean;
   /** What it said to this question, while that still holds. */
   known(id: AccountId, where: RailWhere): Held | undefined;
+  /** The same for who won't ask that index: not for long while the film database is going through it. */
+  sure(id: AccountId, where: RailWhere): Held | undefined;
   /**
    * What its answers depend on: another text when it has to be asked again. Undefined: it can't be asked,
    * without an index or while its library's choices aren't known.
@@ -69,10 +71,13 @@ export interface ShelfQuestions {
 interface Kept {
   readonly basis: string;
   readonly held: Held;
+  readonly at: number;
 }
 
 /** Questions whose answers are kept: those of a few filters that were tried. */
 const QUESTIONS_KEPT = 8;
+/** What an index that isn't sorted yet has nothing of may be there some minutes later. */
+const SURE_FOR_MS = 10 * 60_000;
 
 /** Nothing of ours is there: no answer, or the web server's in its place. */
 const isNobody = (status: number | undefined): boolean =>
@@ -139,6 +144,11 @@ export function createShelfQuestions(kind: SmartKind, deps: ShelfQuestionsDeps):
     return [...from, shownBy(id, choices).text].join(' ');
   }
 
+  function keptOf(id: AccountId, where: RailWhere): Kept | undefined {
+    const kept = answers.get(JSON.stringify(where))?.get(id);
+    return kept?.basis === basis(id) ? kept : undefined;
+  }
+
   function keep(id: AccountId, where: RailWhere, kept: Kept): void {
     const key = JSON.stringify(where);
     const to = answers.get(key) ?? new Map<AccountId, Kept>();
@@ -171,9 +181,11 @@ export function createShelfQuestions(kind: SmartKind, deps: ShelfQuestionsDeps):
     hasIndex: (id) => refOf(id) !== null,
     basisOf: basis,
 
-    known(id, where) {
-      const kept = answers.get(JSON.stringify(where))?.get(id);
-      return kept !== undefined && kept.basis === basis(id) ? kept.held : undefined;
+    known: (id, where) => keptOf(id, where)?.held,
+    sure(id, where) {
+      const { held, at } = keptOf(id, where) ?? {};
+      const isSure = held?.isSorted === true || clock.monotonic() - (at ?? 0) < SURE_FOR_MS;
+      return isSure ? held : undefined;
     },
 
     askedFor(id, ids) {
@@ -216,7 +228,7 @@ export function createShelfQuestions(kind: SmartKind, deps: ShelfQuestionsDeps):
         if (said.isSorted) sorted.add(id);
         else sorted.delete(id);
         const held = heldByIndex(said);
-        keep(id, where, { basis: from, held });
+        keep(id, where, { basis: from, held, at: clock.monotonic() });
         return held;
       } catch (caught) {
         if (signal.aborted) return 'away';

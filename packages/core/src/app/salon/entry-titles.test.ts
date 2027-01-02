@@ -655,6 +655,32 @@ describe('the companion is absent, slow, or answers less', () => {
     }
   });
 
+  it('a home server that has been asked too often: the lists are there, and it is asked again', async () => {
+    const { t, open, answer, askedIndexes } = await setupIndexed({
+      1: { 'FR | ACTION': films(100, 3), 'FR | COMEDY': films(300, 2) },
+      2: { 'FR | ACTION': films(200, 3), 'FR | COMEDY': films(400, 2) },
+    });
+    answer.perMinute = 0;
+    const { visit } = await open(ACTION);
+    await passing(t, 3_000);
+    expect(readyIn(visit).rows).toHaveLength(6);
+    expect(askedIndexes()).toEqual(['1 0', '2 0']);
+    visit.close();
+
+    // One has answered: the other's titles are on their way, and its lists wait for them.
+    answer.perMinute = 1;
+    await passing(t, 60_000);
+    const next = await open('movie/fr/comedy');
+    await passing(t, 3_000);
+    expect(readyIn(next.visit).reading.rest).toBe('coming');
+    expect(cardsNow(t, next.visit)).toEqual(['1:300', '1:301']);
+    answer.perMinute = Infinity;
+    await passing(t, 60_000);
+    expect(askedIndexes()).toEqual(['1 0', '2 0', '2 0']);
+    expect(cardsNow(t, next.visit)).toEqual(['1:300', '1:301', '2:400', '2:401']);
+    expect(readyIn(next.visit).reading.rest).toBe('none');
+  });
+
   it('a file of the first format answers 404: its lists, and it isn’t asked again', async () => {
     const { t, open, answer, askedIndexes } = await setupIndexed({
       1: { 'FR | ACTION': films(100, 2), 'FR | COMEDY': films(200, 2) },

@@ -378,6 +378,19 @@ describe('few questions', () => {
     }
   });
 
+  it('a home server that has been asked too often is asked nothing more in that visit', async () => {
+    const panel = (n: number): Panel => ({
+      'FR | ACTION': [{ id: String(n), name: `Example ${String(n)} (2025)` }],
+    });
+    const { visit, answer, askedIndexes } = await setup({ 1: panel(1), 2: panel(2), 3: panel(3) });
+    answer.perMinute = 2;
+    await visit(50_000);
+    expect(askedIndexes()).toHaveLength(3);
+    answer.perMinute = Infinity;
+    await visit();
+    expect(askedIndexes().length).toBeGreaterThan(3);
+  });
+
   it('left, the rail asks nothing more', async () => {
     const { t, visit, askedIndexes } = await setup({ 1: { 'FR | ACTION': ['Larkhollow (2025)'] } });
     await visit(500);

@@ -334,14 +334,14 @@ The other rows are as before, and so is the file's format. On CI's machine (`QA-
 
 - **The first page of an index that isn't in memory opens it too,** as a search does: the reload measured above comes on top.
 - **A category the index doesn't have** gives 200 with `total` 0, not 404: a 404 says that there is no index.
-- **600 pages a minute from one device.** The longest list that a device takes is 189 pages.
+- **1,800 pages a minute from one device.** The longest list that a device takes is 189 pages, so nine of them.
 - **A page is a use,** as a search is: the file stays another 30 days.
 - UNVERIFIED: how real whole lists lie. docs/09 has their sizes, not their order.
 
 **A smart category, page by page** (`titles.ts`, `US-64`). A device sends a filter, and what the household hides, to each of its accounts' indexes, and gets the titles that meet it, the newest first, 100 at most ([`core/app/smart/DESIGN.md`](../../../../../packages/core/src/app/smart/DESIGN.md) §5 has the reasons).
 
 - **What a household sees is the search's rule, by the same function** (`shownPlaces`, `core/search`): one category that isn't hidden is enough, adult titles only when asked for. Test P3 asks a search, the lists and this route the same thing.
-- **The limits are the search's:** a body of 64 KB, 50 KB for an answer, 600 requests a minute from one device, counted apart. A page that is full loses its last titles, which the next one starts with; a title that has no room alone goes alone, so that a page always leads to the next.
+- **The limits are the search's:** a body of 64 KB, 50 KB for an answer. 1,800 requests a minute from one device, three times the search's and counted apart (below, at the twenty accounts). A page that is full loses its last titles, which the next one starts with; a title that has no room alone goes alone, so that a page always leads to the next.
 - **400 for a condition that this build doesn't know,** with its name: the schema is strict, as the filter is.
 - **An index of format 1** is opened, says that it has no facts, and gives 404. It isn't `broken`: it stays, and it isn't a use.
 - **Nothing is kept from one page to the next,** and the last page takes as long as the first.
@@ -411,7 +411,7 @@ The other rows are as before, and so is the file's format. On CI's machine (`QA-
 - **A file that no stretch has been through** has neither of the two lists. The first rail works the origins out from the names of the lists, once for all the titles that are in the same lists, as a stretch would write them, and keeps them with the index. It says `isSorted: false`, and nothing has a score.
 - **The best first without sorting:** the titles are counted by score, which says where the first of each score goes. Of those with the same score, the newest first. The order and the scores are of the whole entry, a page is a cut of it, and nothing is kept between two pages.
 - **Both answers say which writing of the file they are from,** `builtAt` and `filledAt`: a stretch can move a title between two pages.
-- **The limits are the titles':** the body of 64 KB, 600 requests a minute, counted apart; 404 for format 1. A rail is far under 50 KB: 12 shelves of 130 years each have room (S7).
+- **The limits are the titles':** the body of 64 KB, 1,800 requests a minute, counted apart; 404 for format 1. A rail is far under 50 KB: 12 shelves of 130 years each have room (S7).
 - **The log** has a request's line and no number of titles (S10).
 
 *Measured,* `pnpm companion:memory` on the build container (2027-01-02), one run of each catalogue: three rails (the films; the films rated 7 and more that are action or comedy; the series) in five accounts, a third of the categories hidden. These files are as a build leaves them, so the first rail of each opened index also works the origins out from the lists' names. "48 MB" is a run of the day before, the last one with that budget; the route has changed in details since.
@@ -436,6 +436,8 @@ The other rows are as before, and so is the file's format. On CI's machine (`QA-
 
 - *The open indexes answer first,* whatever the order of the questions: with 7 kept of 20, still 13 files opened for each question of a household. Not done.
 - *An index opens for its titles alone.* The small part of an index is 1.5 to 1.6 MB of 3.4 (`QA-04`) or 7.3 (account-5), and opens in 9 to 12 ms in place of 25 to 30, as *measured* in one process, in turn. So all twenty stay, and a search in them all takes the words away from each other, never an index (R15).
+
+**1,800 pages of titles a minute from one device, and 1,800 rails.** It was 600, two a second in five accounts. In the rail by language and by year the focus rests on a row and its cards come: 40 rows in a minute are 880 pages with 22 accounts, and twice that with a second page of each. By the table below 22 first pages take 0.13 to 0.2 s, so a device that used all of it would take a quarter of the process's time at most. A loop is still stopped. The device asks less than that: an index that has nothing in a row isn't asked about it, and a 429 makes it wait for `Retry-After` ([ADR-0024](../../../../../docs/adr/0024-salon-categories.md) §6, §6.1). UNVERIFIED on CT 110.
 
 *Measured,* `pnpm companion:memory`, 2027-01-02: 22 accounts of the same size, a third of the categories hidden. "Before" is `main` of the same day. On the build container one run before and two after, the first of these on a busy machine; on CI's machine three runs before and one after.
 
