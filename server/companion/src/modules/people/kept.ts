@@ -5,7 +5,10 @@ import type { Clock } from '@salon/core/ports';
 export interface Kept<T> {
   /** undefined: nothing, or nothing any more. Asking is a use. */
   get(name: string): T | undefined;
-  /** `bytes`: what it takes, more or less. One that is over the whole size alone isn't kept. */
+  /**
+   * `bytes`: what it takes, more or less. One that is over the whole size alone isn't kept. All that is
+   * too old goes: nobody may ask for it again, and it would stay.
+   */
   put(name: string, value: T, bytes: number, ms: number): void;
   /** All that is there and not too old. Looking through them is no use of them. */
   values(): Iterable<T>;
@@ -45,12 +48,14 @@ export function createKept<T>(budgetBytes: number, clock: Pick<Clock, 'monotonic
     },
     put(name, value, bytes, ms) {
       drop(name);
+      const now = clock.monotonic();
+      for (const [old, { until }] of entries) if (now >= until) drop(old);
       if (bytes > budgetBytes) return;
       for (const oldest of entries.keys()) {
         if (held + bytes <= budgetBytes) break;
         drop(oldest);
       }
-      entries.set(name, { value, bytes, until: clock.monotonic() + ms });
+      entries.set(name, { value, bytes, until: now + ms });
       held += bytes;
     },
     *values() {

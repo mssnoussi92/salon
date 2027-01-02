@@ -130,6 +130,17 @@ it('one whose address is forgotten: the person is asked for once more, without t
   expect(images.asked).toHaveLength(2);
 });
 
+it('each night, when a stretch has emptied the memory: a device still has the row, and gets its photos', async () => {
+  const { server, people, clock, castOf } = await start();
+  const [person] = (await castOf(1)) as [PersonId];
+  await people.photoOf(person, 'row');
+  people.makeRoom();
+  expect(people.bytes()).toBe(0);
+  clock.pass(GAP_MS);
+  expect(await people.photoOf(person, 'row')).toMatchObject({ ok: true, value: PHOTO });
+  expect(server.asked.slice(1)).toEqual(['GET /3/person/11?language=en-US']);
+});
+
 it('the 10 s are for both of its requests', async () => {
   let answer = (): void => undefined;
   let isSlow = false;

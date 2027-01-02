@@ -26,6 +26,8 @@ const castOf = (film: number) =>
 /** By the numbers that film-pass.ts gives its films, so that each account has some of them. */
 const PLAYED_IN = Array.from({ length: 300 }, (_, at) => ({
   ...{ id: 1 + (((70_001 + at * 211) * 7_919) % 1_400_000), genre_ids: [18] },
+  // As much text as a film has in a list, more or less (UNVERIFIED): 180 KB a person.
+  overview: TEXT.slice(at, at + 500),
   media_type: at % 7 === 0 ? 'tv' : 'movie',
 }));
 

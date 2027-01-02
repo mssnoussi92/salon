@@ -14,7 +14,14 @@ import {
   type Invented,
   type InventedPerson,
 } from '../tmdb/tmdb.test-support.ts';
-import { createPeople, KEEPS_BYTES, KEEPS_IN_BUILD_MS, KEEPS_MS, QUESTION_MS } from './people.ts';
+import {
+  createPeople,
+  KEEPS_BYTES,
+  KEEPS_IN_BUILD_MS,
+  KEEPS_MS,
+  QUESTION_MS,
+  TRIES_AGAIN_MS,
+} from './people.ts';
 
 vi.setConfig({ testTimeout: 60_000 });
 const SOON = { timeout: 10_000 };
@@ -77,7 +84,9 @@ async function start({ answer, state = 'present', hasNotice = true }: Setting = 
     refused: () => {
       key.now = 'refused';
     },
-    accepted: () => undefined,
+    accepted: () => {
+      key.now = 'present';
+    },
   };
   const lines: unknown[] = [];
   const logged = (message: string, fields?: object) => void lines.push({ message, ...fields });
@@ -382,6 +391,41 @@ describe('when it isn’t asked', () => {
     expect(await people.castOf('movie', 1)).toEqual(silent());
     expect(people.bytes()).toBe(0);
     expect(server.asked).toHaveLength(2);
+  });
+
+  it('an hour later one question tries it again, for the whole house', async () => {
+    let isRefused = true;
+    const say = mockTmdb(TITLES, PEOPLE);
+    const { people, server, clock, next } = await start({
+      answer: (req, res) => {
+        if (isRefused) res.writeHead(403).end();
+        else res.end(JSON.stringify(say(req.url ?? '').body));
+      },
+    });
+    await people.castOf('movie', 1);
+    clock.pass(TRIES_AGAIN_MS - 1);
+    expect([people.isOn(), await people.castOf('movie', 1)]).toEqual([false, silent()]);
+    expect(server.asked).toHaveLength(1);
+    clock.pass(1);
+    expect(people.isOn()).toBe(true);
+    // Two pages at once: one of them asks, and it is still a no. So another hour.
+    const both = await Promise.all([people.castOf('movie', 1), people.castOf('movie', 2)]);
+    expect(both).toEqual([silent(), silent()]);
+    expect([people.isOn(), server.asked.length]).toEqual([false, 2]);
+    clock.pass(TRIES_AGAIN_MS);
+    isRefused = false;
+    expect(await people.castOf('movie', 1)).toMatchObject({ ok: true });
+    next();
+    expect(await people.castOf('movie', 2)).toMatchObject({ ok: true });
+    expect([people.isOn(), server.asked.length]).toEqual([true, 4]);
+  });
+
+  it('a key that a pass found refused is tried too, an hour after it is noticed', async () => {
+    const { people, key, clock, server } = await start({ state: 'refused' });
+    expect(people.isOn()).toBe(false);
+    clock.pass(TRIES_AGAIN_MS);
+    expect(await people.castOf('movie', 1)).toMatchObject({ ok: true });
+    expect([key.now, server.asked.length]).toEqual(['present', 1]);
   });
 
   it.each([{ state: 'missing' }, { state: 'refused' }, { hasNotice: false }] as const)(

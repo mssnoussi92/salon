@@ -11,7 +11,9 @@
 //   asked, and a photo not at all: the process has little room then (search-index/DESIGN.md §12). So does
 //   each stretch of the passes, when it starts and at each index file that it writes again. A failure is
 //   never kept, nor taken for "none".
-// - Without the owner's key, or without the notice in About, nothing is asked and nothing stays.
+// - Without the owner's key, or without the notice in About, nothing is asked and nothing stays. A key
+//   that TMDB refuses is tried again after an hour, by one question for the whole house: one odd answer
+//   doesn't take the actors away until the passes have asked something.
 //
 // The log has numbers and codes, never whom or what somebody looked at.
 import { Agent } from 'node:https';
@@ -26,6 +28,8 @@ import { createPersonIds } from './person-id.ts';
 import { createPhotoClient, type PhotoClientDeps } from './photo-client.ts';
 
 const DAY_MS = 24 * 60 * 60_000;
+/** A key that was refused: how long until a page tries it again. */
+export const TRIES_AGAIN_MS = 60 * 60_000;
 /** TMDB allows six months. Nobody needs a page's actors to be older than a week. */
 export const KEEPS_MS = 7 * DAY_MS;
 export const KEEPS_IN_BUILD_MS = 60_000;
@@ -60,7 +64,7 @@ export interface Nobody {
 }
 
 export interface People {
-  /** There is a key that TMDB hasn't refused, and About names TMDB. */
+  /** There is a key that TMDB hasn't refused in the last hour, and About names TMDB. */
   isOn(): boolean;
   /** `film`: the film database's number of the title. */
   castOf(kind: SmartKind, film: number): Promise<Result<readonly CastMember[], Silence>>;
@@ -124,6 +128,8 @@ export function createPeople(deps: PeopleDeps): People {
   const closing = new AbortController();
   let client: { readonly token: string; readonly of: TmdbClient } | undefined;
   let isBuilding = false;
+  /** On the clock that never goes back: when a refused key is tried again. Undefined: it isn't refused. */
+  let triesAt: number | undefined;
   // As an answer comes, and not as it was asked for: a build may have started meanwhile.
   const facts: Source<NonNullable<Known>> = {
     ...{ kept: createKept<Known>(KEEPS_BYTES, clock), asked: new Map(), weightOf },
@@ -151,7 +157,16 @@ export function createPeople(deps: PeopleDeps): People {
     if (held >= WORTH_BYTES) giveMemoryBack();
   };
 
-  const isOn = (): boolean => hasNotice && key?.state() === 'present' && !closing.signal.aborted;
+  /** `once`: one question may try a key that was refused an hour ago, by a page or by a pass. */
+  function mayAsk(): 'yes' | 'once' | 'no' {
+    const state = hasNotice && !closing.signal.aborted ? key?.state() : undefined;
+    if (state !== 'refused') {
+      triesAt = undefined;
+      return state === 'present' ? 'yes' : 'no';
+    }
+    triesAt ??= clock.monotonic() + TRIES_AGAIN_MS;
+    return clock.monotonic() < triesAt ? 'no' : 'once';
+  }
 
   function clientFor(token: string): TmdbClient {
     if (client?.token === token) return client.of;
@@ -164,7 +179,10 @@ export function createPeople(deps: PeopleDeps): People {
 
   /** Why there is no answer: what the log and the device are told of it. */
   function problemOf(what: string, failure: TmdbFailure, source: { notBefore: number }): Silence {
-    if (failure.code === 'refused') key?.refused();
+    if (failure.code === 'refused') {
+      key?.refused();
+      triesAt = clock.monotonic() + TRIES_AGAIN_MS;
+    }
     log.warn('film database page question failed', { what, code: failure.code });
     if (failure.code !== 'limited') return { code: 'silent' };
     source.notBefore = Math.max(source.notBefore, clock.monotonic() + failure.waitMs);
@@ -222,12 +240,13 @@ export function createPeople(deps: PeopleDeps): People {
     until: number,
     read: (token: string, signal: AbortSignal) => Promise<Read<K>>,
   ): Promise<Result<K | null, Silence>> {
-    const token = isOn() ? key?.read() : undefined;
-    if (token === undefined) {
-      // Taken away, or refused: what came by it goes too.
-      clear();
-      return SILENT;
-    }
+    const may = mayAsk();
+    // Taken away, or refused: what came by it goes too.
+    if (may !== 'yes') clear();
+    // Whoever asks meanwhile doesn't try it beside this one.
+    if (may === 'once') triesAt = clock.monotonic() + TRIES_AGAIN_MS;
+    const token = may === 'no' ? undefined : key?.read();
+    if (token === undefined) return SILENT;
     const had = source.kept.get(name);
     if (had !== undefined) return { ok: true, value: had };
     const wait = source.notBefore - clock.monotonic();
@@ -296,7 +315,7 @@ export function createPeople(deps: PeopleDeps): People {
   }
 
   return {
-    isOn,
+    isOn: () => mayAsk() !== 'no',
     async castOf(kind, film) {
       const players = await fact(kind, film, async (from, signal) => {
         if (kind === 'movie') return playersIn(from, `movie/${film}/credits`, signal);
@@ -327,7 +346,7 @@ export function createPeople(deps: PeopleDeps): People {
       if (number === undefined) return nobody('not-ours');
       const until = clock.monotonic() + QUESTION_MS;
       // A device may have the row for longer than we have its cast: a restart, a build, seven days.
-      const had = isOn() ? keptFaceOf(number) : undefined;
+      const had = mayAsk() === 'yes' ? keptFaceOf(number) : undefined;
       const face: Result<Face | null, Silence> =
         had === undefined
           ? await fact(
