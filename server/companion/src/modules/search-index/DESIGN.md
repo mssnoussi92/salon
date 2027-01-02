@@ -266,9 +266,8 @@ Eight characters of the ID, enough to follow one index and not enough to ask for
 
 - **An index is open for its titles alone, or for a search too** (`CMP-08` PR 9; `openTitles`, `openIndexFile`). The pages and the rail need its places, its positions and its facts; only a search needs its words, which are most of it and most of the work of opening it. So a page opens the small part, and a search the whole. Over the budget, **the words of the one unused for longest go first,** and it answers pages and rails as before; when no index has words left, the one unused for longest goes.
 - **The titles' blocks stay on the disk,** for both. One read takes those asked for and the ones between: 0.2 to 2 ms more than from memory, where unzipping them takes 4 to 9 (*measured*, 1 to 150 titles). When another file stands there by then, from a build or a stretch, the request starts again with that one (`replaced`; R16): what is in memory isn't of it.
-
-- **50 MB, as we count it:** the lists of numbers as they are, the words three times their text. That is the titles of 30 accounts of the largest size (1.6 MB each), or 7 of them with their words (7.3 MB each), or 15 of `QA-04`'s (3.4 MB). With the blocks in memory it was 5 and 8 (9.6 and 5.9 MB), and 4 large ones within the 48 MB of before `CMP-08` (AM-80; below). The household's five accounts have about 168,000 titles together, which is two large ones.
-- **The process grows by more than that,** and ADR-0011's 100 MB are for all of it. *Measured* with as many indexes as it keeps, after 300 searches in all of them: 67 to 80 MB above idle.
+- **50 MB, as we count it:** the lists of numbers as they are, the words three times their text. That is the titles of about 30 accounts of the largest size (1.6 MB each), or 7 of them with their words (7.3 MB each), or 15 of `QA-04`'s (3.4 MB). With the blocks in memory it was 5 and 8 (9.6 and 5.9 MB), and 4 large ones within the 48 MB of before `CMP-08` (AM-80; below). The household's five accounts have about 168,000 titles together, which is two large ones.
+- **The process grows by more than that,** and ADR-0011's 100 MB are for all of it. *Measured* with as many indexes as it keeps, after 300 searches in all of them: 67 to 80 MB above idle, and 81 to 87 since an index can be without its words (22 of them kept).
 - **Three things keep it there.** *Unzipped blocks* are given back at once (`ArrayBuffer.transfer`): Node would let 60 MB of them gather first. *A collection after each opening:* without it, five openings and their searches took the process 50 MB higher on the laptop. *V8's young generation stays at 8 MB* (`main.ts`): a search makes much that lives for a moment, and V8 lets that space grow to 50 MB and keeps it while searches come. Without the last one the same benchmark stood at 118 to 133 MB. All three are Node's own ways, but the last two are flags of V8 (`--expose-gc`, `--semi-space-growth-factor`): a Node update that changes them shows in the benchmark. The collector is taken once in each thread, as it starts (`collect-garbage.ts`): the flag is the whole process's, and a build's worker needs it at the same moment as a search (review of #108; R11).
 - **One request at a time.** Five files opened together would need their room at the same moment.
 - **On staging, a build needs that room** (`MemoryMax` 384 MB): the indexes go before it starts, and while it runs one stays at most, so a search in another account opens its file again. Production keeps them all.
@@ -402,9 +401,8 @@ The other rows are as before, and so is the file's format. On CI's machine (`QA-
 | Above idle, 12 and 22 accounts | 67 to 74 MB | 69 to 73 MB | 76 to 86 MB | 75 to 86 MB |
 
 - **It isn't new, and it isn't the questions:** the smart categories had it before, and what a page works out is a few milliseconds of it. The memory holds, which is why the time doesn't.
-- **It is the worst case:** 22 accounts that all have 81,000 titles. The five measured have 33,600 each on average (docs/09 §2.7), so more of them stay.
+- **It is the worst case:** 22 accounts that all have 81,000 titles. The five measured have 33,600 each on average (docs/09 §2.7).
 - **Since `CMP-08` PR 9 the titles of all of them stay open** (below).
-- **For PR 6 meanwhile:** one index for accounts that have the same lists (ADR-0024 §6) asks fewer; and the first answer is there long before the last.
 - UNVERIFIED: all of it on CT 110, and with a real catalogue.
 
 **The rail of films, or the one of series, in one answer** (`shelves.ts`, `CMP-08` PR 5; ADR-0024 §6.1). How many titles are in each group, region and year, in one pass over the kind's rows. The route for titles opens what the rail counts: `origins`, `regions` and `undated` beside the filter, and `order: 'top'`.
@@ -430,8 +428,37 @@ The other rows are as before, and so is the file's format. On CI's machine (`QA-
 | The file, in MB | | 4.0 | 4.8 | 4.8 |
 
 - **Why 50 MB and not 48:** with four large indexes kept, five accounts asked in turn open a file at every request: the rails and the pages are above their limit, and the searches near theirs. With five kept they are within, on a busier machine (an index opened in 162 ms, and in 97 the day before), and the memory above idle is the same.
-- **12 and 22 accounts asked at once** are not within the limit, as above, and for the same reason. The last rail is there after 0.8 and 1.2 s with `QA-04` (P50), and after 4.0 and 7.4 s when every account is the largest one; an entry's page after 0.7 and 1.4, 2.5 and 6.4 s.
+- **12 and 22 accounts asked at once** were not within the limit, as above, and for the same reason: the last rail was there after 0.8 and 1.2 s with `QA-04` (P50), and after 4.0 and 7.4 s when every account was the largest one. Since PR 9 they are, below.
 - **Beside a stretch** (`pnpm companion:films`, 133,647 invented titles in five accounts, a person asking all the time): 215 MB at the peak and 234 in the build that follows, of 300; rails 5 ms at P95, 225 at the longest, most of them from files that the stretch had sorted; searches 17 ms, pages 7. The same alone: 103 MB, and 31, 73 and 20 ms at P95, over far fewer requests.
+- UNVERIFIED: all of it on CT 110, and with a real catalogue.
+
+**About twenty accounts asked at once** (`CMP-08` PR 9; AM-82). Of two ways, this one:
+
+- *The open indexes answer first,* whatever the order of the questions: with 7 kept of 20, still 13 files opened for each question of a household. Not done.
+- *An index opens for its titles alone.* The small part of an index is 1.5 to 1.6 MB of 3.4 (`QA-04`) or 7.3 (account-5), and opens in 9 to 12 ms in place of 25 to 30, as *measured* in one process, in turn. So all twenty stay, and a search in them all takes the words away from each other, never an index (R15).
+
+*Measured,* `pnpm companion:memory`, 2027-01-02: 22 accounts of the same size, a third of the categories hidden. "Before" is `main` of the same day. On the build container one run before and two after, the first of these on a busy machine; on CI's machine three runs before and one after.
+
+| 22 accounts asked at once, the last answer | `QA-04`, before | After: busy, then not | Account-5, before | After: busy, then not | CI (`QA-04`), before | After |
+|---|---|---|---|---|---|---|
+| A rail, P50 | 1.7 s | 71, 27 ms | 3.1 s | 34, 31 ms | 0.57 to 0.71 s | 25 ms |
+| A rail, the longest of 8 | 2.6 s | 124, 99 ms | 3.6 s | 109, 75 ms | 0.66 to 0.82 s | 69 ms |
+| An entry's first page, P50 | 1.3 s | 195, 174 ms | 2.4 s | 149, 127 ms | 0.66 to 0.84 s | 130 ms |
+| A rail right after a search in all of them | | 146, 193 ms | | 185, 76 ms | | 68 ms |
+| The first rails after a start, every file opened | | 2.8, 0.6 s | | 1.3, 0.6 s | | 0.45 s |
+| The same, of files that no stretch has been through | | 2.9, 1.0 s | | 2.7, 1.4 s | | 0.5 s |
+
+| | Limit | `QA-04`, before | After | Account-5, before | After |
+|---|---|---|---|---|---|
+| Resident indexes, above idle | 100 MB | 76 | 81, 83 | 90 | 86, 85 |
+| Build peak, five accounts asked all of it meanwhile | 300 MB | 242 | 259, 260 | 239 | 255, 244 |
+| A search, P95 | 200 ms | 26 | 44, 11 | 21 | 50, 74 |
+| A page of titles, P95 | 100 ms | 40 | 27, 28 | 52 | 28, 28 |
+
+- **The target was the last of twenty rails under 1 s.** From the second question on it holds by far, on a busy machine too. The first one after a start opens twenty files, one after another: 0.5 to 0.6 s, and more when the machine is busy or when a build has just made them all. From one question to the next nothing is opened, except what a build or a stretch has written since.
+- **What the indexes held goes back to the system before a build** (`giveMemoryBack`, where a plain collection was): with more of them in memory the benchmark's build otherwise peaked at 282 and 283 MB (`QA-04`, two runs on the build container), of 300.
+- **Beside a stretch** (`pnpm companion:films`, as above, one run on the build container): 211 MB at the peak and 243 in the build that follows, of 300 (215 and 234 before); at P95 rails 5 ms, 69 at the longest (225 before), searches 18, pages 9. Alone: 104 MB, and 5, 21 and 5 ms.
+- **A file's rail from its lists' names** is worked out once for as long as its index is open, and a search that adds the words keeps it (R17).
 - UNVERIFIED: all of it on CT 110, and with a real catalogue.
 
 ## 13. The implementation of the builds
