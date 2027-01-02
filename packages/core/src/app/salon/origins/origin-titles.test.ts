@@ -101,7 +101,7 @@ describe('the cards', () => {
       await passing(t, 500);
       expect(cardsNow(t, last)).toEqual(of);
     }
-    expect(questions.map(({ request }) => request.where.yearFrom)).toEqual([
+    expect(questions.map(({ request }) => request.where?.yearFrom)).toEqual([
       ...[undefined, 2025, 2026, 2025],
     ]);
   });
