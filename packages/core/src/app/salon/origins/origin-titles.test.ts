@@ -82,6 +82,30 @@ describe('the cards', () => {
     expect(number()).toEqual({ count: 300, isWhole: true });
   });
 
+  it('of the next row are its own: each row is a question, going back to one too', async () => {
+    const { t, openEntry, cards, questions } = await setupOrigins({
+      1: { 'AR | FILMS': [filmOf(1, 2026, 'egypt'), filmOf(2, 2025, 'egypt')] },
+    });
+    const { rail, visit } = await openEntry('movie/from/ar/all');
+    expect(cardsNow(t, visit).sort()).toEqual(['1:1', '1:2']);
+    let last = visit;
+    for (const [row, of] of [
+      ['movie/from/ar/2025', ['1:2']],
+      ['movie/from/ar/2026', ['1:1']],
+      ['movie/from/ar/2025', ['1:2']],
+    ] as const) {
+      last.close();
+      rail.hold(row);
+      last = cards.open(railIn(rail).open.opens);
+      expect(last.state.get().s).toBe('loading');
+      await passing(t, 500);
+      expect(cardsNow(t, last)).toEqual(of);
+    }
+    expect(questions.map(({ request }) => request.where.yearFrom)).toEqual([
+      ...[undefined, 2025, 2026, 2025],
+    ]);
+  });
+
   it('a filter makes another entry, and the one before is let go', async () => {
     const { t, openEntry, cards } = await setupOrigins({
       1: {
