@@ -45,7 +45,7 @@ export function useSalonLines(
   const large = names(notes.flatMap((note) => (isLarge(note.error.code) ? note.accountId : [])));
   const late = names(waiting.filter((id) => !notes.some((note) => note.accountId === id)));
   const lines: string[] = [];
-  if (reading?.rest === 'over') lines.push(t(over, format.number(rows)));
+  if (reading?.rest === 'over') lines.push(reading.over?.() ?? t(over, format.number(rows)));
   else if (reading !== null && reading.rest !== 'none' && reading.read > 0) {
     // Titles that the home server gives come without a list read: there is no number to say.
     lines.push(t('live.salon.read', format.number(reading.read), format.number(reading.lists)));

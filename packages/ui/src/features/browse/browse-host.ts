@@ -5,6 +5,9 @@
 // removed, can leave one alone; the chooser itself opens the section again (ADR-0020 §9.8).
 // - Salon's own open first, unless the household chose otherwise. The providers' list is one step away and
 //   has a way back; which one was chosen holds for the session, and each keeps its place.
+// - In the place of Salon's own, on the TV, the rail by the language they were made in and by year, when the
+//   home server has sorted them (./origins-stage.ts; UI-22), with one saved account too: without it, one
+//   account's screen is the provider's, as before.
 // - Under All accounts with two or more saved accounts and one alone taking part, `from` names the account
 //   whose films or series these are, as Live TV's.
 import type { SalonRow } from '@salon/core/app';
@@ -21,7 +24,7 @@ import type { BrowseSection, BrowseShared, SalonTitleLists } from './types.ts';
 /** Salon's own categories of a section: the lists, the models over them, and the list chosen. */
 export interface BrowseSalon {
   readonly lists: SalonTitleLists;
-  readonly models: typeof import('./salon-model.ts');
+  readonly models: typeof import('./own-list.ts');
   /** In this session, Salon's or the providers'; null: as the household starts. */
   chosen: SalonView | null;
   /** The genres that the home server has counted under a year, by its ID. */
@@ -37,7 +40,8 @@ export interface BrowseHost extends ScreenModel {
 const NO_NAME: ReadableStore<string | null> = writable(null);
 const NOBODY: ReadableStore<readonly unknown[]> = writable([]);
 
-type ListName = 'salon' | 'together' | 'one';
+/** `origins`: by language and by year; `opening`: nobody knows yet whether it is that one. */
+type ListName = 'origins' | 'opening' | 'salon' | 'together' | 'one';
 
 /** The first row of the providers' list. */
 const WAY_BACK: LiveEntry & Required<Pick<LiveEntry, 'salon'>> = {
@@ -63,6 +67,8 @@ export function createBrowseHost(
 ): BrowseHost {
   const { kind } = section;
   const lists = grouped === null ? null : (ctx.services.across?.loaded() ?? null);
+  /** What Salon's own rails are drawn over, with one account too. */
+  const household = lists ?? salon?.lists.across ?? null;
   const saved = ctx.accounts;
   const together = saved?.together;
   const takingPart = shared.takingPart ?? NOBODY;
@@ -73,12 +79,26 @@ export function createBrowseHost(
   /** Where each list was left while this screen was open. */
   const left = new Map<ListName, BrowseShared['visits']['movie']>();
 
-  const listNow = (): ListName =>
-    salon !== null && lists !== null && (salon.chosen ?? salon.lists.view()) === 'salon'
-      ? 'salon'
-      : grouped !== null && lists !== null && together?.get() === true
-        ? 'together'
-        : 'one';
+  /** What Back gave while nobody knew yet which list it is. */
+  let returned: unknown;
+  /** The route's own, for the first list that is drawn. */
+  let first = params;
+  const origins =
+    salon?.lists.origins === undefined || household === null
+      ? null
+      : salon.models.createOriginsStage(ctx, shared, section, salon.lists.origins, () => refresh());
+
+  const isSalons = (): boolean =>
+    salon !== null && (salon.chosen ?? salon.lists.view()) === 'salon';
+
+  const listNow = (): ListName => {
+    if (isSalons()) {
+      const now = origins?.now() ?? 'today';
+      if (now !== 'today') return now;
+      if (lists !== null) return 'salon';
+    } else origins?.leave();
+    return grouped !== null && lists !== null && together?.get() === true ? 'together' : 'one';
+  };
 
   function choose(view: SalonView): void {
     if (salon === null) return;
@@ -91,24 +111,28 @@ export function createBrowseHost(
   function make(from: RouteParams): BrowseModel {
     now = listNow();
     const screen = `${now} ${String(round)}`;
+    const foot = origins?.foot();
     const more = (model: BrowseModel, name: OtherList['name'], open: () => void): BrowseModel =>
       salon?.models.withOther(model, { name, open, again }, ctx.clock) ?? model;
-    if (now === 'salon' && salon !== null && lists !== null) {
+    const isOrigins = now === 'origins' || now === 'opening';
+    if ((isOrigins || now === 'salon') && salon !== null && household !== null) {
       const toProvider = (): void => choose('provider');
-      const own = salon.models.createSalonModel(
-        ctx,
-        shared,
-        section,
-        { lists, salon: salon.lists, genres: salon.genres, toProvider },
-        from,
-      );
-      return { ...more(own, (t) => t('live.salon.to.provider'), toProvider), screen };
+      const deps = { lists: household, salon: salon.lists, genres: salon.genres, toProvider };
+      const own =
+        origins !== null && isOrigins
+          ? origins.make(deps, from)
+          : salon.models.createSalonModel(ctx, shared, section, deps, from);
+      const both = more(own, (t) => t('live.salon.to.provider'), toProvider);
+      return { ...both, ...(foot && { foot }), screen };
     }
     const model =
       now === 'together' && grouped !== null && lists !== null
         ? grouped(ctx, shared, section, lists, from)
         : createBrowseModel(ctx, shared, section, ownParams(shared, from));
-    if (salon === null || lists === null) return { ...model, screen };
+    // With one account and no rail of Salon's own, the provider's is the only one.
+    if (salon === null || household === null || (lists === null && isSalons())) {
+      return { ...model, ...(foot && { foot }), screen };
+    }
     const back = (): void => choose('salon');
     // It can't tell an empty provider from a hidden list; Salon's, left for it, has.
     const rail = derived([model.rail], ([state]) =>
@@ -124,23 +148,32 @@ export function createBrowseHost(
   /** The same list from the start: a rail that stays silent. */
   function again(): void {
     browse.get().dispose();
+    origins?.leave();
     round += 1;
     browse.set(make({}));
   }
 
   /** Another list, when what decides it has changed. */
   function refresh(): void {
-    if (lists === null || listNow() === now) return;
+    const next = household === null ? now : listNow();
+    if (next === now) return;
     browse.get().dispose();
-    left.set(now, shared.visits[kind]);
-    delete shared.visits[kind];
-    const visit = left.get(listNow());
+    const wasOpening = now === 'opening';
+    if (!wasOpening) {
+      left.set(now, shared.visits[kind]);
+      delete shared.visits[kind];
+      // The address named an entry's member: another list says its own.
+      ctx.navigation.locate(null);
+      first = {};
+    }
+    const visit = left.get(next);
     if (visit !== undefined) shared.visits[kind] = visit;
-    // The address named an entry's member: another list says its own.
-    ctx.navigation.locate(null);
-    browse.set(make({}));
+    const model = make(first);
+    if (wasOpening && returned !== undefined) model.restore?.(returned);
+    returned = undefined;
+    browse.set(model);
   }
-  const stop = together?.subscribe(refresh);
+  const stops = [together?.subscribe(refresh), origins && ctx.ui.mode.subscribe(refresh)];
 
   return {
     browse,
@@ -158,11 +191,20 @@ export function createBrowseHost(
             },
           ),
     // An entry of the other kind of screen is not found, so it opens on its first.
-    snapshot: () => browse.get().snapshot?.(),
-    restore: (place) => browse.get().restore?.(place),
+    snapshot: () => (now === 'opening' ? returned : browse.get().snapshot?.()),
+    restore(place) {
+      // In another language than the one that opened: nothing of it was drawn yet.
+      if (origins?.goTo(place) === true) {
+        browse.get().dispose();
+        browse.set(make(first));
+      }
+      if (now === 'opening') returned = place;
+      else browse.get().restore?.(place);
+    },
     dispose() {
-      stop?.();
+      for (const stop of stops) stop?.();
       browse.get().dispose();
+      origins?.dispose();
     },
   };
 }

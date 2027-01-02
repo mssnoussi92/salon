@@ -3,6 +3,7 @@
 import type { ReadingState } from '@salon/core/app';
 import { writable, type ReadableStore } from '@salon/core/ports';
 import { useLayoutEffect, useMemo, useState } from 'preact/hooks';
+import type { Translator } from '../../i18n/types.ts';
 import { useTranslator } from '../../i18n/use-translator.ts';
 import { isFavourites } from './lists.ts';
 import type { LiveEntry, LiveTv } from './live-view.ts';
@@ -64,6 +65,12 @@ function useCountOf(entry: LiveEntry, store = NO_COUNT): number | undefined {
   return count;
 }
 
+const headOf = (
+  head: NonNullable<NonNullable<LiveEntry['salon']>['head']> | null,
+  t: Translator['t'],
+): string =>
+  head === null ? '' : typeof head === 'function' ? head(t) : t(`live.salon.group.${head}`);
+
 /** `isAlone`: among a filter's matches, where no language stands over the row. */
 export function useRowWords(
   entry: LiveEntry,
@@ -78,9 +85,7 @@ export function useRowWords(
   const whole = salon === undefined && count === undefined ? undefined : wholeOf(entry);
   return {
     name: isAlone ? nameOf(entry) : (salon?.short?.(t) ?? nameOf(entry)),
-    ...(isAlone || salon?.head === undefined
-      ? {}
-      : { head: salon.head === null ? '' : t(`live.salon.group.${salon.head}`) }),
+    ...(isAlone || salon?.head === undefined ? {} : { head: headOf(salon.head, t) }),
     ...(count === undefined ? {} : { count: format.number(count) }),
     ...(whole === undefined
       ? {}

@@ -56,7 +56,7 @@ export interface LiveEntry {
     /** Its name in a list that says each language once, over the first row of it ("Sport"). */
     readonly short?: (t: Translator['t']) => string;
     /** The first row of a language, whose name stands over it; null: of none, so a line alone. */
-    readonly head?: SalonLanguage | null;
+    readonly head?: SalonLanguage | ((t: Translator['t']) => string) | null;
   };
 }
 
@@ -100,8 +100,13 @@ export interface AcrossAccounts<R> {
   more?(row: R, signal: AbortSignal): ReadableStore<Elsewhere> | null;
   /** Salon's own categories alone (US-72): an entry can gather over a hundred lists. */
   readonly salon?: {
-    /** How much of the open entry is read; null: it isn't a reading (Favourites), or nothing is here. */
-    readonly reading: ReadableStore<ReadingState | null>;
+    /**
+     * How much of the open entry is read; null: it isn't a reading (Favourites), or nothing is here.
+     * `over`: its own words when the device holds no more.
+     */
+    readonly reading: ReadableStore<
+      (ReadingState & { readonly over?: (() => string) | undefined }) | null
+    >;
     /** The accounts whose lists aren't all on the rail. */
     readonly waiting: ReadableStore<readonly AccountId[]>;
   };

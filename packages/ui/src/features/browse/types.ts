@@ -3,11 +3,14 @@
 // lazy screen share them without an import cycle. FE-3's own, not CORE-01 contracts.
 import type {
   AccountsView,
+  OriginRail,
+  OriginRails,
   SalonEntry,
   SalonEntryTitles,
   SalonPlace,
   SalonRail,
   SalonRails,
+  SalonTitlesState,
 } from '@salon/core/app';
 import type {
   AccountId,
@@ -20,7 +23,7 @@ import type {
   SourcePrefs,
 } from '@salon/core/domain';
 import type { Clock, PlayContext, ReadableStore } from '@salon/core/ports';
-import type { Navigation, TopSection } from '../../shell/types.ts';
+import type { Navigation, TogetherLists, TopSection } from '../../shell/types.ts';
 import type { PlayerLauncher } from '../player/types.ts';
 
 /** The catalogue kinds S11 browses: films (US-26) and series (US-32). */
@@ -85,8 +88,25 @@ export interface SourcePrefsStore {
   ): unknown;
 }
 
+/** The rail by the language they were made in and by year (UI-22; 05 §4.7.1), by the home server's indexes. */
+export interface OriginLists {
+  readonly rails: Readonly<Record<BrowseKind, Pick<OriginRails, 'open'>>>;
+  /** Whether the cards of the entry that is open are all there will be: `count` is then a total. */
+  readonly cardsOf: (
+    titles: SalonTitlesState,
+    rail: OriginRail,
+  ) => { readonly count: number; readonly isWhole: boolean };
+}
+
 /** Salon's own categories of films and of series (US-72; ADR-0024), as the screen uses them. */
 export interface SalonTitleLists {
+  /** Absent: no home server that answers them; the rail is then `rails`. */
+  readonly origins?: OriginLists;
+  /**
+   * The library, the stars and the copies, with one saved account too, whose `AppServices.across` is null.
+   * Absent: the accounts' together.
+   */
+  readonly across?: TogetherLists;
   readonly rails: Readonly<Record<BrowseKind, Pick<SalonRails, 'open' | 'categories'>>>;
   /** The cards of an entry, or of a row under it: one entry on the device, of either kind. */
   readonly titles: Pick<SalonEntryTitles, 'open'>;
@@ -133,8 +153,9 @@ export interface BrowseDeps {
    */
   readonly view?: AccountsView['view'];
   /**
-   * Salon's own categories (US-72), a lazy chunk of the root's with two or more saved accounts. Null: one
-   * saved account, or the chunk didn't load; the providers' lists alone are then there.
+   * Salon's own categories (US-72), a lazy chunk of the root's with two or more saved accounts, or with one
+   * and a home server that sorts films by language and by year (UI-22). Null: neither, or the chunk didn't
+   * load; the providers' lists alone are then there.
    */
   readonly salon?: () => Promise<SalonTitleLists | null>;
 }
@@ -162,14 +183,16 @@ export type Place = readonly [list: string, item: string];
  * (ADR-0020 §9.8).
  */
 interface Visit {
-  /** The account; `all`: the accounts together; `salon`: Salon's own categories. */
-  readonly accountId: AccountId | 'all' | 'salon';
+  /** The account; `all`: the accounts together; `salon`: Salon's own categories, `origins`: by language. */
+  readonly accountId: AccountId | 'all' | 'salon' | 'origins';
   /** The rail entry's ID: the category's, or the key of the entry across the accounts. */
   readonly categoryId: string;
   /** The poster the focus was last on in the list shown, if it was in the grid. */
   readonly place: Place | null;
   /** Under All accounts, the account whose own grid the entry shows, one that isn't with the others. */
   readonly source?: { readonly accountId: AccountId; readonly categoryId: string } | undefined;
+  /** In the rail by language, the entry that was open there, under Favourites too. */
+  readonly origin?: string | undefined;
 }
 
 /** Shared by the screens of one feature instance. */

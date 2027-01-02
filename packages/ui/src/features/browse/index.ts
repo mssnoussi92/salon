@@ -48,11 +48,17 @@ export function browseFeature(section: BrowseSection, deps: BrowseDeps): Feature
     if (lists !== null && models !== null)
       salon = { lists, models, chosen: null, genres: new Map() };
   };
+  /** With one account, the TV's rail by language and by year (UI-22), once the home server has it. */
+  const isLacking = (ctx: AppContext): boolean =>
+    salon === null && deps.salon !== undefined && ctx.ui.mode.get() === 'tv';
   const screen = acrossAccounts(async (ctx) => {
     const look = viewOf(ctx.ui.mode.get());
     // Asked again beside `acrossAccounts`: the answer is the same one.
     const lists = await ctx.services.across?.load();
-    await Promise.all([look.load(), ...(lists == null ? [] : [several.load(), loadSalon()])]);
+    await Promise.all([
+      look.load(),
+      ...(lists == null ? (isLacking(ctx) ? [loadSalon()] : []) : [several.load(), loadSalon()]),
+    ]);
     const parts = look.views.get();
     if (parts === null) throw new Error('Movies and Series have no look');
     return parts.browseScreen(shared, section, viewOf, several, () => salon);
@@ -72,6 +78,7 @@ export function browseFeature(section: BrowseSection, deps: BrowseDeps): Feature
     // The screen was loaded with one account, and another came since: their model is still to load.
     stale: (ctx: AppContext) =>
       screen.stale(ctx) ||
+      isLacking(ctx) ||
       ((ctx.services.across?.loaded() ?? null) !== null && several.views.get() === null),
   } as const;
   return {

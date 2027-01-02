@@ -215,7 +215,10 @@ export function SortSelect({ model }: { readonly model: BrowseModel }) {
 /** Nothing more comes to the grid: not while an entry of Salon's own is still read (US-72). */
 export function isWhole({ across }: BrowseModel): boolean {
   const reading = across?.salon?.reading.get() ?? null;
-  return reading === null || (reading.rest === 'none' && reading.read === reading.lists);
+  return (
+    reading === null ||
+    (reading.isWhole ?? (reading.rest === 'none' && reading.read === reading.lists))
+  );
 }
 
 /** "1,240 films"; "1,240 films and more" while an entry of Salon's own isn't whole (US-72). */
@@ -594,7 +597,10 @@ export function GridFoot({ model }: { readonly model: BrowseModel }) {
   const { t } = useTranslator();
   const list = useStore(model.list);
   const lines = useGridLines(model);
-  if (lines !== null) return <SalonFoot lines={list.s === 'ready' ? lines : []} />;
+  const last = model.foot === undefined ? [] : [model.foot()];
+  if (lines !== null || last.length > 0) {
+    return <SalonFoot lines={[...(list.s === 'ready' ? (lines ?? []) : []), ...last]} />;
+  }
   return (
     <Foot
       across={model.across}
