@@ -129,6 +129,13 @@ describe('a row (05 §4.3.1 "A result", "Under …")', () => {
     expect(offerText({ ...offer, why: 'disabled' }, t)).toContain('(disabled)');
     expect(offerText({ ...offer, why: 'refused' }, t)).toContain('(login refused)');
     expect(offerText({ ...offer, why: 'expiring' }, t)).toContain('(expires in 4');
+    expect(offerText({ ...offer, nickname: 'Papa', why: 'lost' }, t)).toBe(
+      'Replace “\u2068Papa\u2069” (login lost) with this account',
+    );
+    const fr = (await createI18n({ deviceLanguage: 'fr-FR' })).translator.get();
+    expect(offerText({ ...offer, nickname: 'Papa', why: 'lost' }, fr)).toContain(
+      '(identifiants perdus)',
+    );
   });
 });
 

@@ -1,10 +1,12 @@
-// The titles of one index that a smart category (US-64; core/app/smart/DESIGN.md §5) or one of Salon's
-// own categories (US-72; ADR-0024 §6) asks for, pure: one pass over a kind's rows, numbers only. Nothing
-// is sorted: the matcher's rows stand newest first already, and that is the one order there is.
+// The titles of one index that a smart category (US-64; core/app/smart/DESIGN.md §5), one of Salon's own
+// categories (US-72; ADR-0024 §6) or an entry of the rail of films and series (US-74; §6.1) asks for,
+// pure: one pass over a kind's rows, numbers only. The matcher's rows stand newest first already; the
+// best ones first are put in their places by counting, and nothing else is ever sorted.
 import { GENRE_IDS, LANG_TAGS, type GenreId, type SmartWhere } from '@salon/core/domain';
 import type { TitlesRequest } from '@salon/core/ports';
 import { shownPlaces, type PackedRows } from '@salon/core/search';
 import { bitsOf, yearByte, type TitleFacts } from './facts.ts';
+import { originFilter, type RailFacts } from './title-origins.ts';
 
 export interface PickedTitles {
   /** Of the page, as `OpenIndex.itemsAt` takes them. */
@@ -13,6 +15,15 @@ export interface PickedTitles {
   readonly total: number;
   /** For `countGenres`: how many of them all have each genre. */
   readonly genres?: Readonly<Partial<Record<GenreId, number>>>;
+  /** For `order: 'top'`: of each of `positions`. */
+  readonly scores?: readonly number[];
+}
+
+/** What is known of the titles, in the order of the matcher's rows. */
+export interface KnownFacts {
+  readonly facts: TitleFacts;
+  /** Made when it is asked for: a smart category has no use for it. */
+  readonly rail: () => RailFacts;
 }
 
 /**
@@ -31,8 +42,24 @@ const DOOR = {
   open: 2,
 } as const;
 
+/** undefined: a file of format 1. */
+export function knownOf({
+  facts,
+  rail,
+}: {
+  readonly facts: TitleFacts | undefined;
+  readonly rail: () => RailFacts | undefined;
+}): KnownFacts | undefined {
+  return facts && { facts, rail: rail as () => RailFacts };
+}
+
+type Shown = Pick<TitlesRequest, 'kind' | 'excludeCategoryIds' | 'includeAdultItems'>;
+
 /** One of `DOOR` for each place. What the household sees is the search's own rule (`shownPlaces`). */
-function doorsOf(places: PackedRows['places'], request: TitlesRequest): Uint8Array {
+export function doorsOf(
+  places: PackedRows['places'],
+  request: Shown & Pick<TitlesRequest, 'alsoIn' | 'alsoMarkedAdult'>,
+): Uint8Array {
   const { kind, alsoIn = [], alsoMarkedAdult = false } = request;
   const { excludeCategoryIds, includeAdultItems } = request;
   const doors = shownPlaces(places, {
@@ -52,23 +79,28 @@ function doorsOf(places: PackedRows['places'], request: TitlesRequest): Uint8Arr
 }
 
 /** A condition that isn't there lets every title through, one with no rating or no year too. */
-function filterOf(
-  facts: TitleFacts,
+export function filterOf(
+  { facts, rail }: KnownFacts,
   where: SmartWhere | null,
-  isUnsaid: boolean,
+  isUnsaid = false,
 ): (row: number) => boolean {
   if (where === null) return () => false;
-  const { ratingMin, yearFrom, yearTo } = where;
+  const { ratingMin, yearFrom, yearTo, undated = false } = where;
   const rating = (ratingMin ?? 0) * 10;
   const from = yearFrom === undefined ? 0 : yearByte(yearFrom);
   const to = yearTo === undefined ? 255 : yearByte(yearTo);
   const needsYear = yearFrom !== undefined || yearTo !== undefined;
   const languages = where.languages === undefined ? null : bitsOf(LANG_TAGS, where.languages);
   const genres = where.genres === undefined ? null : bitsOf(GENRE_IDS, where.genres);
+  const isByOrigin = where.origins !== undefined || where.regions !== undefined;
+  const origins = isByOrigin ? rail().origins : null;
+  const isMadeThere = originFilter(where.origins, where.regions);
   return (row) => {
     if ((facts.ratings[row] as number) < rating) return false;
     const year = facts.years[row] as number;
     if (year < from || year > to || (needsYear && year === 0)) return false;
+    if (undated && year !== 0) return false;
+    if (origins !== null && !isMadeThere(origins[row] as number)) return false;
     const said = facts.languages[row] as number;
     if ((isUnsaid && said !== 0) || (languages !== null && (said & languages) === 0)) return false;
     return genres === null || ((facts.genres[row] as number) & genres) !== 0;
@@ -93,6 +125,32 @@ function genreCounter(facts: TitleFacts) {
   };
 }
 
+/**
+ * The same rows with the largest score first, and the newest first of those that have the same one. By
+ * counting: how many have each score says where the first of them goes.
+ */
+function bestFirst(rows: readonly number[], scores: Uint16Array): Uint32Array {
+  const scoreOf = (row: number): number => scores[row] as number;
+  let most = 0;
+  for (const row of rows) most = Math.max(most, scoreOf(row));
+  /** At each score, the place of its next row. */
+  const next = new Uint32Array(most + 1);
+  for (const row of rows) (next[scoreOf(row)] as number) += 1;
+  let place = 0;
+  for (let score = most; score >= 0; score -= 1) {
+    const count = next[score] as number;
+    next[score] = place;
+    place += count;
+  }
+  const best = new Uint32Array(rows.length);
+  for (const row of rows) {
+    const score = scoreOf(row);
+    best[next[score] as number] = row;
+    (next[score] as number) += 1;
+  }
+  return best;
+}
+
 export function pickTitles(
   {
     ranges,
@@ -100,22 +158,34 @@ export function pickTitles(
     placeOf,
     positions,
   }: Pick<PackedRows, 'ranges' | 'places' | 'placeOf' | 'positions'>,
-  facts: TitleFacts,
+  known: KnownFacts,
   request: TitlesRequest,
 ): PickedTitles {
-  const { kind, where, unsaid = false, countGenres = false, offset, limit } = request;
+  const { kind, where, unsaid = false, countGenres = false, order, offset, limit } = request;
   const doors = doorsOf(places, request);
-  const meetsFilter = filterOf(facts, where, unsaid);
-  const genres = countGenres ? genreCounter(facts) : undefined;
+  const meetsFilter = filterOf(known, where, unsaid);
+  const genres = countGenres ? genreCounter(known.facts) : undefined;
+  const scores = order === 'top' ? known.rail().scores : null;
   const page: number[] = [];
+  /** Of `top` alone: the others are in their places as they come. */
+  const scored: number[] = [];
   let total = 0;
   const [first, end] = ranges[kind];
   for (let row = first; row < end; row += 1) {
     const door = doors[placeOf[row] as number];
     if (door === DOOR.closed || (door === DOOR.filter && !meetsFilter(row))) continue;
-    if (total >= offset && page.length < limit) page.push(positions[row] as number);
+    if (scores === null) {
+      if (total >= offset && page.length < limit) page.push(row);
+    } else if (scores[row] === 0) continue;
+    else scored.push(row);
     total += 1;
     genres?.add(row);
   }
-  return { positions: page, total, ...(genres && { genres: genres.counts() }) };
+  if (scores !== null) page.push(...bestFirst(scored, scores).subarray(offset, offset + limit));
+  return {
+    positions: page.map((row) => positions[row] as number),
+    total,
+    ...(genres && { genres: genres.counts() }),
+    ...(scores && { scores: page.map((row) => scores[row] as number) }),
+  };
 }

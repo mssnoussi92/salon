@@ -57,7 +57,6 @@ import {
   LIST,
   listIdOf,
   seasonIdOf,
-  tabReveal,
   useAbout,
   useEpisodeLine,
   useMoreRows,
@@ -65,6 +64,7 @@ import {
   useSeasonFollow,
   useSeasonName,
 } from './series-parts.tsx';
+import { tabReveal } from './tab-reveal.ts';
 
 interface SeriesProps {
   readonly model: SeriesDetailModel;

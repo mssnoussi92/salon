@@ -31,8 +31,8 @@ export interface ReplaceOffer {
   readonly id: AccountId;
   /** The saved account's, as every screen shows it. */
   readonly nickname: string;
-  /** `expiring`: under 6 h left (US-09 AC4). */
-  readonly why: OutReason | 'expiring';
+  /** `expiring`: under 6 h left (US-09 AC4). `lost`: its login is, so it may be this very account. */
+  readonly why: OutReason | 'expiring' | 'lost';
   /** For "expires in ‹4 h›". */
   readonly countdown: Countdown;
   readonly ticked: boolean;

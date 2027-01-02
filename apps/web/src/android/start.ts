@@ -7,8 +7,13 @@
 import { createPlaybackController } from '@salon/core/app';
 import type { SalonNativePort, UiMode } from '@salon/core/ports';
 import type { DataWorkerPort } from '@salon/core/worker';
-import { MEDIA3_TIMINGS, createNativeBridge, listenForAborts } from '@salon/platform-android';
-import { createWebClock } from '@salon/platform-web';
+import {
+  MEDIA3_TIMINGS,
+  createKeptStorage,
+  createNativeBridge,
+  listenForAborts,
+} from '@salon/platform-android';
+import { createIdbStorage, createWebClock } from '@salon/platform-web';
 import { startApp, type App, type AppParts, type Browser } from '../app.ts';
 import { enterApp, homeServer } from './platform.ts';
 import { showStartFailure } from './start-failure.ts';
@@ -40,6 +45,9 @@ export async function startAndroid(page: AndroidPage): Promise<App | undefined> 
       return undefined;
     }
     enterApp({ bridge, facts, clock, storage: () => browser.window.localStorage });
+    // The library with its copy in the app, and the logins an older build left in it moved (AND-03b).
+    const idb = page.storage ?? createIdbStorage({ clock });
+    const storage = createKeptStorage({ storage: idb, bridge, clock, buildId });
     const app = await startApp(browser, {
       worker: () => {
         const worker = page.worker();
@@ -49,9 +57,12 @@ export async function startAndroid(page: AndroidPage): Promise<App | undefined> 
       createPlaybackController: (deps) =>
         createPlaybackController({ ...deps, timings: MEDIA3_TIMINGS }),
       homeServer: homeServer(() => browser.location.reload()),
-      ...(page.storage === undefined ? {} : { storage: page.storage }),
+      storage,
     });
-    if (app !== undefined) bridge.logTo(app.log);
+    if (app !== undefined) {
+      bridge.logTo(app.log);
+      storage.logTo(app.log);
+    }
     return app;
   } catch {
     // The error isn't shown or kept: nobody knows what is in it.

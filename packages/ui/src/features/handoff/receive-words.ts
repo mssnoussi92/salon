@@ -72,6 +72,9 @@ export function rowExpiry(row: ReceivedAccount, words: Words): string | StatusBa
   return expiryWords({ status, countdown }, words) ?? null;
 }
 
+/** Words that start a line, inside a sentence. */
+const inside = (words: string): string => `${words.charAt(0).toLowerCase()}${words.slice(1)}`;
+
 /** What the wall says of the focused row: "Trial Tuesday, active, ends in 23 h 41 min". */
 export function rowSays(row: ReceivedAccount, words: Words): string {
   const { t } = words;
@@ -79,7 +82,7 @@ export function rowSays(row: ReceivedAccount, words: Words): string {
   const { status, countdown } = row;
   const line =
     status === null || countdown === null ? state : wallLine({ status, countdown }, state, words);
-  return `${isolate(row.nickname)}, ${line.charAt(0).toLowerCase()}${line.slice(1)}`;
+  return `${isolate(row.nickname)}, ${inside(line)}`;
 }
 
 /** Why a row can't be kept, per result (05 §4.3.1 "Can't be kept"). */
@@ -125,6 +128,10 @@ export function offerText(offer: ReplaceOffer, words: Words): string {
       break;
     case 'refused':
       why = t('handoff.receive.offer.refused');
+      break;
+    case 'lost':
+      // As its row in Accounts says it.
+      why = inside(t('accounts.status.lost'));
       break;
     default:
       why = t('handoff.receive.offer.expired');

@@ -3,6 +3,7 @@
 // SourceKey (scheme, host, port); the user name is compared exactly, after trimming. An identity
 // holds a user name: it stays in the call that compares it, and is never shown or logged.
 import type { AccountId, SourceKey, SourceSecrets, SourceType } from '../../domain/index.ts';
+import { holdsSecrets } from '../accounts/rules.ts';
 import { ACCOUNT_SOURCES, sourceOf } from '../accounts/sources.ts';
 import type { AccountDraft, AccountService } from '../accounts/types.ts';
 import type { HandoffServiceDeps } from './types.ts';
@@ -39,21 +40,30 @@ export function identityOf(server: SourceKey, username: string | undefined): str
   return user === '' ? null : `${server} ${user}`;
 }
 
-/**
- * The saved accounts on `servers`, by identity: the first in Accounts' order for each. One whose
- * secrets are gone, or can't be read, matches nothing.
- */
+/** The saved accounts on some servers. */
+export interface SavedThere {
+  /** By identity: the first in Accounts' order for each. */
+  readonly known: ReadonlyMap<string, AccountId>;
+  /**
+   * Their secrets are gone, or can't be read now (AND-03b). Nobody can tell whose they were, and the
+   * login may be fine at the next start: they match nothing, and only a person may replace one.
+   */
+  readonly lost: ReadonlySet<AccountId>;
+}
+
 export async function savedOn(
   servers: ReadonlySet<SourceKey>,
   deps: Pick<HandoffServiceDeps, 'session' | 'account' | 'secrets'>,
-): Promise<ReadonlyMap<string, AccountId>> {
-  const found = new Map<string, AccountId>();
+): Promise<SavedThere> {
+  const known = new Map<string, AccountId>();
+  const lost = new Set<AccountId>();
   for (const { id } of deps.session.accounts.get()) {
     const server = deps.account(id)?.sourceKey;
     if (server === undefined || !servers.has(server)) continue;
     const stored = await deps.secrets.get(id).catch(() => undefined);
+    if (!holdsSecrets(stored)) lost.add(id);
     const identity = identityOf(server, stored?.username);
-    if (identity !== null && !found.has(identity)) found.set(identity, id);
+    if (identity !== null && !known.has(identity)) known.set(identity, id);
   }
-  return found;
+  return { known, lost };
 }

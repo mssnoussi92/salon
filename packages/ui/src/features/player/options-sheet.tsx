@@ -8,14 +8,12 @@
 // another channel or film while it is open: it is then that one's.
 import { chosenOf } from '@salon/core/app';
 import { splitItemKey } from '@salon/core/domain';
-import { writable, type Unsubscribe } from '@salon/core/ports';
+import { writable } from '@salon/core/ports';
 import { useEffect, useMemo } from 'preact/hooks';
 import { Plate } from '../../components/plate.tsx';
 import { SideSheet, type SideSheetGroup, type SideSheetRow } from '../../components/side-sheet.tsx';
 import { isolate } from '../../i18n/bidi.ts';
 import { useTranslator } from '../../i18n/use-translator.ts';
-import { useApp } from '../../shell/context.ts';
-import { useFocusEngine } from '../../shell/focus/index.ts';
 import type { AppContext } from '../../shell/types.ts';
 import { useStore } from '../../shell/use-store.ts';
 import { Evening, TV_LINES } from '../live/channel-sheet.tsx';
@@ -26,6 +24,7 @@ import { readCategories } from '../movie-detail/categories.ts';
 import { createFavourite, type FavouriteToggle } from '../movie-detail/favourite.ts';
 import { openExternal } from './external.ts';
 import { useFilmsBeside } from './film-steps.tsx';
+import { useIdleClose } from './idle-close.ts';
 import styles from './options-sheet.module.css';
 import type { MoreMenu, MoreOptions } from './more.ts';
 import type { PlayerModel } from './player-model.ts';
@@ -35,8 +34,6 @@ import { openSourcesSheet } from './sources-sheet.tsx';
 
 const SHEET_ID = 'player-options';
 const TITLE_ID = `${SHEET_ID}-title`;
-/** As the channel list (US-21 AC4). */
-const IDLE_MS = 10_000;
 /**
  * The TV's sheet in design px (05 §2.16, §2.17): the height under its title, a row with the space after it, the
  * space and the heading over a group, the space over one without, the evening's first line and the others.
@@ -56,28 +53,6 @@ function linesUnder(groups: readonly SideSheetGroup[]): number {
 
 const NEVER = writable(false);
 const NO_NAME = writable<string | null>(null);
-
-/** Closes the sheet 10 s after the last press, finger or move of the mouse. */
-function useIdleClose(close: () => void): void {
-  const { clock } = useApp();
-  const { engine } = useFocusEngine();
-  useEffect(() => {
-    let stop: Unsubscribe | undefined;
-    const again = (): void => {
-      stop?.();
-      stop = clock.after(IDLE_MS, close);
-    };
-    const events = ['pointerdown', 'pointermove', 'wheel', 'keydown'] as const;
-    for (const name of events) window.addEventListener(name, again, true);
-    const unfocus = engine.focused.subscribe(again);
-    again();
-    return () => {
-      for (const name of events) window.removeEventListener(name, again, true);
-      unfocus();
-      stop?.();
-    };
-  }, [clock, engine, close]);
-}
 
 /** The film's favourite, or its series' for an episode, once its details are read (05 §4.11.1). */
 function useFavourite(app: AppContext, model: PlayerModel): FavouriteToggle | null {

@@ -5,11 +5,12 @@
 // query nor a filter nor a title is logged.
 import { rm } from 'node:fs/promises';
 import { CATALOGUE_KINDS, parseIndexId, type Result } from '@salon/core/domain';
-import type { LogFields, SearchRequest, TitlesRequest } from '@salon/core/ports';
+import type { LogFields, SearchRequest, ShelvesRequest, TitlesRequest } from '@salon/core/ports';
 import {
   CategoryPageQuerySchema,
   IndexBuildRequestSchema,
   SearchRequestSchema,
+  ShelvesRequestSchema,
   TitlesRequestSchema,
 } from '@salon/core/schemas';
 import { splitXtreamAccount } from '@salon/core/sources/xtream';
@@ -25,7 +26,8 @@ import { pageIn } from './pages.ts';
 import { createResidents } from './residents.ts';
 import { createStartBuild } from './run-build.ts';
 import { searchIn } from './search.ts';
-import { notAnsweredIn, titlesIn } from './titles.ts';
+import { shelvesIn } from './shelves.ts';
+import { titlesIn } from './titles.ts';
 import { createServerDays } from './server-days.ts';
 import type { BuildRequest, FileProblem } from './types.ts';
 
@@ -66,7 +68,7 @@ interface OfCategory {
 
 export const index: CompanionModule = {
   name: 'index',
-  features: ['searchIndex', 'titles', 'salonTitles'],
+  features: ['searchIndex', 'titles', 'salonTitles', 'titleOrigins'],
   routes(app, { config, build, now, counts, tmdbKey }) {
     const { dir, budgetBytes, hmacKey } = config.index;
     const logOf = (module: string) => {
@@ -196,11 +198,17 @@ export const index: CompanionModule = {
         config: { rateLimit: { max: TITLES_PER_MINUTE, timeWindow: 60_000 } },
         schema: { body: TitlesRequestSchema },
       },
-      ({ params, body }) => {
-        const fields = notAnsweredIn(body);
-        if (fields.length > 0) throw new ApiError(400, 'invalid-body', fields);
-        return answerFrom(params, (index) => titlesIn(index, body));
+      ({ params, body }) => answerFrom(params, (index) => titlesIn(index, body)),
+    );
+
+    app.post<OfIndex & { Body: ShelvesRequest }>(
+      '/:indexId/shelves',
+      {
+        bodyLimit: SEARCH_BODY_LIMIT,
+        config: { rateLimit: { max: TITLES_PER_MINUTE, timeWindow: 60_000 } },
+        schema: { body: ShelvesRequestSchema },
       },
+      ({ params, body }) => answerFrom(params, (index) => shelvesIn(index, body)),
     );
 
     app.get<OfCategory>(

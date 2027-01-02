@@ -140,12 +140,13 @@ export const LIST_MARKERS = {
   sub: [
     ...['Subtitle', 'Subtitles', 'Subtitled', 'Subtitling', 'Subbed', 'Sub', 'Subs', 'Multisubs'],
     ...['Sous-titre', 'Sous-titres', 'Sous-titrée', 'Sous-titrées', 'Sous-titrage', 'STFR'],
-    ...['مترجم', 'مترجمين', 'ترجمة'],
+    ...['Soustitre', 'Soustitres', 'Soustitrée', 'Soustitrées', 'Soustitrage'],
+    ...['VOSTAR', 'VOSTA', 'VOSTEN', 'مترجم', 'مترجمين', 'ترجمة', 'ترجمات'],
   ],
   'dub-ar': [
-    ...['Dub', 'Dubs', 'Dubbed', 'Dubbing', 'Dublaj'],
+    ...['Dub', 'Dubs', 'Dubbed', 'Dubbing'],
     ...['Doublé', 'Doublés', 'Doublée', 'Doublées', 'Doublage', 'Doublages'],
-    ...['مدبلج', 'مدبلجين', 'دبلجة'],
+    ...['مدبلج', 'مدبلجين', 'دبلجة', 'دوبلاج'],
   ],
   other: [
     ...['Not subtitled', 'No subtitles', 'Without subtitles', 'Non sous-titré', 'Non sous-titrés'],
@@ -156,6 +157,28 @@ export const LIST_MARKERS = {
     ...['Dessin animé', 'Dessins animés', 'Film animé', 'Films animés'],
   ],
 } as const;
+
+/**
+ * "Dubbed" in the other languages. Each is written for those who hear that language, so it says where the
+ * titles weren't made, as `FR | Doublé` does: `TR | Dublaj` isn't Turkish. Only words that mean nothing
+ * else. Two are in two languages: `Dublaj` is Romanian too (`RO | Dublaj` stays "other"), and `Dubbing`,
+ * which Polish has, is above with the English ones (`AR | Italian Dubbing` is Italian).
+ */
+export const DUBBED_INTO = {
+  turkish: ['Dublaj', 'Dublajlı', 'Dublajli'],
+  spanish: ['Doblado', 'Doblada', 'Doblados', 'Dobladas', 'Doblaje'],
+  other: [
+    ...['Synchronisiert', 'Synchronisierte', 'Synchronfassung', 'Nagesynchroniseerd'],
+    ...['Doppiato', 'Doppiata', 'Doppiati', 'Doppiate', 'Doppiaggio'],
+    ...['Dublado', 'Dublada', 'Dublados', 'Dubladas', 'Dublagem', 'Dobragem'],
+    ...['Dublat', 'Dublată', 'Dublate', 'Dubluar', 'Dubluara', 'Dubbingowane', 'Dubbingowany'],
+    ...['Dabing', 'Dabované', 'Dabovaný', 'Szinkronos', 'Szinkronizált'],
+    ...['Sinhronizovano', 'Sinhronizovani', 'Sinkronizirano', 'Sinkronizirani', 'Sinhronizirano'],
+    ...['Dubbad', 'Dubbade', 'Dubbat', 'Dubbet', 'Дубляж', 'Дублированный', 'Дублированные'],
+    ...['Μεταγλωττισμένα', 'Μεταγλωττισμενα', 'Μεταγλωττισμένες', 'Μεταγλωττισμενες'],
+    ...['دوبله', 'מדובב', 'מדובבים'],
+  ],
+} as const satisfies Readonly<Partial<Record<OriginGroup, readonly string[]>>>;
 
 const formsOf = ({ fr = '', en = '', ar = '', asIs = '', phrases = [] }: People) =>
   [

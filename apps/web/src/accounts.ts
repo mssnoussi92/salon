@@ -2,7 +2,7 @@
 // the root runs between the data worker and the shell, in two steps around the PlaybackController
 // (CORE-11a §11.6):
 // 1. `openAccountStorage`: `salon-library`, the eviction canary's check (before any account is
-//    read), the web SecretStore and the LibraryRepository (the track policy's memory, PLY-01f).
+//    read), the platform's SecretStore and the LibraryRepository (the track policy's memory, PLY-01f).
 //    Undefined when the library doesn't open (IndexedDB missing or refused, or a store of this
 //    build missing in it): the root then keeps the account for the page only.
 // 2. `startAccounts`: CORE-11a's services over the library and the controller (the canary told of
@@ -15,7 +15,6 @@ import {
   createAccountServices,
   createInstallCanary,
   createLibraryRepository,
-  createLibrarySecretStore,
   openLibraryDb,
   type AccountServices,
   type AccountServicesDeps,
@@ -27,6 +26,7 @@ import {
 import { toAppError, type OperationId } from '@salon/core/domain';
 import type { Clock, Db, Logger, SecretStore, StorageFactory } from '@salon/core/ports';
 import type { WelcomeProblem } from '@salon/ui';
+import { createLibrarySecretStore } from './platform/index.ts';
 
 /** What a failure's code is, for a log line: never its details (03 §6.6). */
 const codeOf = (caught: unknown, op: OperationId) => ({ code: toAppError(caught, op).code });
@@ -44,7 +44,7 @@ export interface AccountStorageDeps {
 
 export interface AccountStorage {
   readonly db: Db;
-  /** CORE-08's web SecretStore: PLT's `createWebPlatform()` line, until that function exists. */
+  /** CORE-08's web SecretStore, or the Android app's (./platform, AND-03b). */
   readonly secrets: SecretStore;
   readonly canary: InstallCanary;
   /** The canary's verdict; undefined when it couldn't read the library. */
@@ -128,6 +128,17 @@ export interface StartedAccounts {
 const dataLost = (check: InstallCheck | undefined): boolean =>
   check?.state === 'lost' && check.reason !== 'marker-missing';
 
+/**
+ * No saved account has its login any more: the browser deleted them, and the next account saved takes the
+ * place of what is left (session.ts). One that can't be read now still counts: in the Android app each has
+ * a key of its own (AND-03b), and the loss of one must never take the others away.
+ */
+async function everyLoginGone({ secrets }: AccountStorage, services: AccountServices) {
+  const logins = services.session.accounts.get().map(({ id }) => secrets.get(id));
+  const read = await Promise.all(logins.map((login) => login.catch(() => null)));
+  return read.every((login) => login === undefined);
+}
+
 export async function startAccounts(
   stored: AccountStorage,
   deps: StartAccountsDeps,
@@ -159,7 +170,8 @@ export async function startAccounts(
   } catch (caught) {
     const { code } = codeOf(caught, 'start');
     log.warn('start: the saved account did not open', { code });
-    problem = code === 'STORAGE_LOST' ? 'storage-lost' : 'not-opened';
+    const lost = code === 'STORAGE_LOST' && (await everyLoginGone(stored, services));
+    problem = lost ? 'storage-lost' : 'not-opened';
   }
   // Once per start, behind the first screen (CORE-08).
   stored.library.pruneTombstones().catch((caught: unknown) => {

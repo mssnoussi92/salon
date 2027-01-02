@@ -1,8 +1,8 @@
 // The BackupService's shapes (US-41; 03 §5.4): what the screen of Export and Import library gets.
 // Answers are numbers, ids and codes, never a text: the words are the screen's. L3's own.
 import type { Account, AccountId, AppError } from '../../domain/index.ts';
-import type { Clock, Db, Logger, SecretStore } from '../../ports/index.ts';
-import type { AccountService, SessionService } from '../accounts/types.ts';
+import type { Clock, Db, Logger, ReadableStore, SecretStore } from '../../ports/index.ts';
+import type { AccountService } from '../accounts/types.ts';
 import type { LibraryStore } from './library-repository.ts';
 
 /** The file the person chose: a `File`, or anything that says its size before it is read. */
@@ -106,7 +106,13 @@ export interface BackupServiceDeps {
   readonly flush: () => Promise<void>;
   readonly settings: readonly PortableSetting[];
   readonly accounts: Pick<AccountService, 'draft' | 'join'>;
-  readonly session: Pick<SessionService, 'accounts'>;
+  /** The saved accounts (`SessionService.accounts`), of which only this is read. */
+  readonly session: {
+    readonly accounts: Pick<
+      ReadableStore<readonly { readonly id: AccountId; readonly order: number }[]>,
+      'get'
+    >;
+  };
   readonly account: (id: AccountId) => Account | undefined;
   readonly secrets: SecretStore;
   /** This page's build, for a person who opens the file; null on the dev server. */

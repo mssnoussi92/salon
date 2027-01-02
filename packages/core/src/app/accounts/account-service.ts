@@ -168,7 +168,8 @@ export function createAccountService(deps: AccountServicesDeps, core: SessionCor
     if (wasActive) await playback.stop('account-switch');
     let old: SourceSecrets | undefined;
     try {
-      old = await deps.secrets.get(id);
+      // A login that can't be read (a lost Keystore key, AND-03b) is what a replace is there for.
+      old = await deps.secrets.get(id).catch(() => undefined);
       await deps.secrets.set(id, draft.secrets);
     } catch (caught) {
       throw failAs(caught, op);

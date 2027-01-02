@@ -8,6 +8,7 @@ import type { HandoffService, HandoffServiceDeps } from './types.ts';
 
 export { HANDOFF_MAX_ACCOUNTS } from '../../schemas/index.ts';
 export { createHandoffCalls, type HandoffCalls, type HandoffCallsDeps } from './calls.ts';
+export { identityOf } from './same-account.ts';
 export type {
   HandoffReceiver,
   HandoffService,

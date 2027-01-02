@@ -245,13 +245,13 @@ describe('an index file', () => {
     expect(index.bytes - bytes).toBe(3 * longer);
   });
 
-  it('N5 the facts count in what an index takes in memory: 5 bytes a title', async () => {
+  it('N5 the facts count in what an index takes in memory: 9 bytes a title, 4 of them the rail’s', async () => {
     const path = await write(titles(1_201));
     const { bytes, header } = await opened(path);
     asFormat1(path);
     const old = await opened(path);
     const shorter = JSON.stringify(header).length - JSON.stringify(old.header).length;
-    expect(bytes - old.bytes).toBe(5 * 1_201 + 3 * shorter);
+    expect(bytes - old.bytes).toBe(9 * 1_201 + 3 * shorter);
   });
 
   it('F2 an engine opened from a file finds what one made from the same rows finds', async () => {

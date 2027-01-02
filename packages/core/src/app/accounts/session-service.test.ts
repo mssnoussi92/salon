@@ -127,11 +127,36 @@ describe('SessionService.start (03 §4.1)', () => {
     await expect(t.session.start()).rejects.toMatchObject({ error: { op: 'start' } });
   });
 
-  it('rejects STORAGE_LOST when the active account’s secrets are gone, and still lists it', async () => {
+  it('opens the next account that has its secrets when the active one’s are gone, which says so (AND-03b)', async () => {
     const first = await setupAccounts();
-    const { b } = await twoAccounts(first);
+    const { a, b } = await twoAccounts(first);
     first.session.dispose();
+    const login = await first.secretStore.get(b);
     await first.secretStore.delete(b);
+    const t = await setupAccounts(first);
+    await expect(t.session.start()).resolves.toMatchObject({ id: a, isActive: true });
+    await flush();
+    // Nothing was sent for the other one.
+    expect(t.events).toEqual([`open:${a}`, `check:${a}`]);
+    expect(viewOf(t, a).checkError).toBeNull();
+    expect(viewOf(t, b)).toMatchObject({
+      isActive: false,
+      checkError: { code: 'STORAGE_LOST', op: 'check-account' },
+    });
+    t.session.dispose();
+
+    // It is still the one wanted, for when its login is back or typed again.
+    await first.secretStore.set(b, login ?? {});
+    const later = await setupAccounts(first);
+    await expect(later.session.start()).resolves.toMatchObject({ id: b });
+    later.session.dispose();
+  });
+
+  it('rejects STORAGE_LOST when no account has its secrets, and still lists them', async () => {
+    const first = await setupAccounts();
+    await twoAccounts(first);
+    first.session.dispose();
+    await first.secretStore.clear();
     const t = await setupAccounts(first);
     await expect(t.session.start()).rejects.toMatchObject({
       error: { code: 'STORAGE_LOST', op: 'start' },
