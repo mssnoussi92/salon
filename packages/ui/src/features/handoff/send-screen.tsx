@@ -195,7 +195,11 @@ function AccountTick(props: {
           {chip && <StatusBadge {...words.status} />}
           {atEnd !== undefined &&
             (typeof atEnd === 'string' ? (
-              <span class={cx(styles.expiry, UTILITY_CLASSES.tabularNums)}>{atEnd}</span>
+              <span
+                class={cx(styles.expiry, UTILITY_CLASSES.secondary, UTILITY_CLASSES.tabularNums)}
+              >
+                {atEnd}
+              </span>
             ) : (
               <StatusBadge {...atEnd} />
             ))}
@@ -208,13 +212,22 @@ function AccountTick(props: {
         class={cx(styles.nickname, UTILITY_CLASSES.truncate)}
       />
       {out === null ? (
-        <span class={cx(styles.second, UTILITY_CLASSES.truncate)} dir="ltr">
+        <span
+          class={cx(styles.second, UTILITY_CLASSES.secondary, UTILITY_CLASSES.truncate)}
+          dir="ltr"
+        >
           {account.maskedHost}
         </span>
       ) : (
-        <span class={styles.second}>{t('handoff.send.out', out)}</span>
+        <span class={cx(styles.second, UTILITY_CLASSES.secondary)}>
+          {t('handoff.send.out', out)}
+        </span>
       )}
-      {dateLine && <span class={cx(styles.second, UTILITY_CLASSES.tabularNums)}>{expiry}</span>}
+      {dateLine && (
+        <span class={cx(styles.second, UTILITY_CLASSES.secondary, UTILITY_CLASSES.tabularNums)}>
+          {expiry}
+        </span>
+      )}
     </TickRow>
   );
 }

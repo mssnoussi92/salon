@@ -104,14 +104,6 @@
   color: var(--color-text-secondary);
 }
 
-/* Text the box didn't recognise (US-03 AC4): the notice, then the formats it reads, their bullets
-   under the notice's words. */
-.unknown {
-  color: var(--color-text-secondary);
-  font-size: var(--type-secondary-size);
-  line-height: var(--type-secondary-line);
-}
-
 /* Try again under the note of a text that couldn't be read (CHORE-SIZE-17). */
 .again {
   margin-block-start: var(--space-2);
@@ -173,13 +165,6 @@
 :root[data-ui='tv'] .submit {
   inline-size: auto;
   min-inline-size: 24rem;
-}
-
-/* Touch: why the slot's key does nothing yet. */
-.why {
-  color: var(--color-text-secondary);
-  font-size: var(--type-secondary-size);
-  line-height: var(--type-secondary-line);
 }
 
 /* The TV's column (05 §4.2): boxes of 880, 72 high, 24 apart; "Press OK to type" has its place beside

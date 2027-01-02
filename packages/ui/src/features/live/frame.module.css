@@ -103,16 +103,6 @@
   -webkit-touch-callout: none;
 }
 
-.fill {
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  /* stylelint-disable-next-line logical-css/require-logical-properties -- full box, see the header */
-  left: 0;
-  /* stylelint-disable-next-line logical-css/require-logical-properties -- full box, see the header */
-  right: 0;
-}
-
 /* What scrolls keeps the table's room after its last row: the core measures the box without it. */
 .toFoot .scroller {
   padding-block-end: var(--under, 0);

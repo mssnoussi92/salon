@@ -170,7 +170,7 @@ function ChannelArea<E extends LiveEntry, R>(
         : {})}
       {...press}
     >
-      <div class={styles.fill}>
+      <div class={UTILITY_CLASSES.cover}>
         <VirtualList
           key={listId}
           id={listId}
@@ -246,7 +246,7 @@ function Rail<E extends LiveEntry, R>(
   };
   return (
     <nav class={cx(TV_PLACES.rail, TV_PLACES.inList)} aria-label={label} {...press}>
-      <div class={cx(styles.fill, languages.list !== null && styles.behind)}>
+      <div class={cx(UTILITY_CLASSES.cover, languages.list !== null && styles.behind)}>
         <VirtualList
           id="rail"
           order={0}
@@ -264,7 +264,7 @@ function Rail<E extends LiveEntry, R>(
           pillText={pillText}
         />
       </div>
-      {languages.list !== null && <div class={styles.fill}>{languages.list}</div>}
+      {languages.list !== null && <div class={UTILITY_CLASSES.cover}>{languages.list}</div>}
     </nav>
   );
 }

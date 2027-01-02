@@ -7,13 +7,14 @@ import type { GroupNote } from '@salon/core/app';
 import type { AccountId } from '@salon/core/domain';
 import { writable, type ReadableStore } from '@salon/core/ports';
 import { cx } from '../../components/control.ts';
+import { UTILITY_CLASSES } from '../../styles/index.ts';
 import { LoadingLine } from '../../components/spinner.tsx';
 import { isolate } from '../../i18n/bidi.ts';
 import { useTranslator } from '../../i18n/use-translator.ts';
 import { useNicknames } from '../../shell/nicknames.ts';
 import { useStore } from '../../shell/use-store.ts';
 import type { ListLayout } from '../../virtual/geometry.ts';
-import styles from './foot.module.css';
+import styles from './live.module.css';
 import type { AcrossAccounts } from './live-view.ts';
 
 const NO_NOTES: ReadableStore<readonly never[]> = writable([]);
@@ -84,7 +85,7 @@ export function Foot<N extends GroupNote>(props: {
       )}
       <div role="status">
         {lines.map(({ key, text }) => (
-          <p key={key} class={styles.line}>
+          <p key={key} class={UTILITY_CLASSES.secondary}>
             {text}
           </p>
         ))}

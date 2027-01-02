@@ -67,6 +67,21 @@ jobs:
           unzip -q gradle.zip
           echo "${RUNNER_TEMP}/gradle-${GRADLE}/bin" >> "${GITHUB_PATH}"
 
+      # Main's runs keep what Gradle downloaded, and every run starts from it: Maven Central refuses a
+      # runner that asks for too much (429). Downloaded files only, nothing that was built, and Gradle still
+      # holds each library against verification-metadata.xml: a wrong one in here fails the run. Another
+      # branch never writes it. The run that writes the checksums doesn't read it, to see the files at their source.
+      - name: The libraries that main has downloaded
+        id: libraries
+        if: ${{ !inputs.checksums }}
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          # Without Gradle's locks, which are the machine's.
+          path: &libraries |
+            ~/.gradle/caches/modules-2/files-*
+            ~/.gradle/caches/modules-2/metadata-*
+          key: gradle-${{ env.GRADLE }}-${{ hashFiles('apps/android/**/*.gradle.kts', 'apps/android/gradle/verification-metadata.xml') }}
+
       # After a change of a version (docs/toolchain-lock.md): `gh workflow run android.yml --ref <branch>
       # -f checksums=true`, then the artifact takes the place of the file in the repository. Every other
       # run refuses a library that the file doesn't know.
@@ -117,6 +132,13 @@ jobs:
           }
           run assembleProductionRelease assembleStagingRelease assembleCheckRelease assembleCheckReleaseAndroidTest
           run lintCheckRelease testCheckReleaseUnitTest
+
+      - name: Keep the libraries for the next runs, on main
+        if: github.event_name == 'push' && steps.libraries.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: *libraries
+          key: ${{ steps.libraries.outputs.cache-primary-key }}
 
       - name: What came out
         run: |

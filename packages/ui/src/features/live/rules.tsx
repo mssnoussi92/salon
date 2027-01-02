@@ -15,13 +15,14 @@ import { useTranslator } from '../../i18n/use-translator.ts';
 import { FocusZone, useFocusEngine } from '../../shell/focus/index.ts';
 import { useCategoryChoices } from '../../shell/stage/use-stage.ts';
 import { useStore } from '../../shell/use-store.ts';
+import { UTILITY_CLASSES } from '../../styles/index.ts';
 import { AppErrorPanel } from '../errors/index.ts';
 import { isWhole, selectedIn, useCategoryName } from './entries.ts';
 import { AboutFailing } from './from.tsx';
 import { LANGUAGES, starIdOf } from './lists.ts';
 import { OtherWay, SilentRail } from './rail-panel.tsx';
 import type { ListState, LiveEntry, LiveTv } from './live-view.ts';
-import styles from './rules.module.css';
+import styles from './live.module.css';
 
 const NO_NOTES: ReadableStore<readonly GroupNote[]> = writable([]);
 const NO_SPAN: ReadableStore<number> = writable(1);
@@ -140,7 +141,7 @@ export function StatusLine<E extends LiveEntry, R>({ model }: ModelProps<E, R>) 
   if (list.s === 'loading' && list.slow) {
     return (
       <FocusZone id="slow" layout="row" order={1} class={cx(styles.status, styles.slow)}>
-        <p class={styles.slowText} role="status">
+        <p class={cx(styles.slowText, UTILITY_CLASSES.secondary)} role="status">
           {t('live.slow')}
         </p>
         <Button

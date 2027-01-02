@@ -185,7 +185,11 @@ export function EpisodeList({ model, season, id, onChoose }: EpisodeListProps) {
           defaultChild={tabOf(open)}
           reveal={tabReveal}
         >
-          <div class={styles.seasons} role="tablist" aria-label={t('show.seasons')}>
+          <div
+            class={cx(styles.seasons, UTILITY_CLASSES.strip)}
+            role="tablist"
+            aria-label={t('show.seasons')}
+          >
             {seasons.map(({ number }, index) => (
               <Tab
                 key={number}

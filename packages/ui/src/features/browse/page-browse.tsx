@@ -151,7 +151,7 @@ function Posters(
   if (!loading && !shown) return <Panel model={model} list={list} toRail={props.toRail} />;
   return (
     <div class={cx(frame.list, styles.posters, !props.footed && frame.toFoot)}>
-      <div class={frame.fill} {...(touch ? still.finger : {})}>
+      <div class={UTILITY_CLASSES.cover} {...(touch ? still.finger : {})}>
         <VirtualGrid
           key={gridId}
           id={gridId}

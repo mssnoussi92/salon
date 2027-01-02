@@ -208,3 +208,26 @@
 .facts.chips > * {
   margin-inline-end: var(--space-2);
 }
+
+/* ---- The laptop's table under a film (05 §4.8): “In the same category” ---- */
+.table {
+  padding-block-end: var(--space-8);
+}
+
+.heading {
+  margin-block-end: 0.125rem;
+}
+
+/* The posters, their words and the ring's room, then the bar's; out to the screen's edge. */
+.rail {
+  block-size: 18.75rem;
+  margin-inline-start: -0.75rem;
+  margin-inline-end: calc(-1 * var(--page-margin-inline));
+}
+
+/* A wheel that turns over the row scrolls the page: UI-04's `.native` contains both axes. */
+.rail > .viewport {
+  overscroll-behavior-block: auto;
+  overscroll-behavior-inline: contain;
+  scroll-padding-inline-start: 0.75rem;
+}

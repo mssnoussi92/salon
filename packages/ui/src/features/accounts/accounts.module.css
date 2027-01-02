@@ -95,16 +95,6 @@
   --color-bg-surface-1: transparent;
 }
 
-.fill {
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  /* stylelint-disable-next-line logical-css/require-logical-properties -- see the header */
-  left: 0;
-  /* stylelint-disable-next-line logical-css/require-logical-properties -- see the header */
-  right: 0;
-}
-
 /* Remove all accounts (US-10): the foot, under the list's box; full width on the phone, as its
    other actions (05 §4.2 phone wireframes). */
 .foot {
@@ -221,12 +211,6 @@
 
 .allName {
   font-weight: var(--font-weight-semibold);
-}
-
-.allLine {
-  color: var(--color-text-secondary);
-  font-size: var(--type-secondary-size);
-  line-height: var(--type-secondary-line);
 }
 
 .allMark {

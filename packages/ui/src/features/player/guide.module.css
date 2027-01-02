@@ -13,7 +13,7 @@
   --guide-pad: var(--space-4);
   --ring-room: 0.5rem;
 
-  /* The list's foot (live/foot.module.css) starts where the status line's words do. */
+  /* The list's foot (live/live.module.css) starts where the status line's words do. */
   --foot-inset: var(--space-3);
 
   position: absolute;
@@ -169,11 +169,7 @@
 }
 
 .slowText {
-  flex: 0 1 auto;
   margin-inline-end: var(--space-4);
-  color: var(--color-text-secondary);
-  font-size: var(--type-secondary-size);
-  line-height: var(--type-secondary-line);
 }
 
 /* The rows fill what is left of the panel; the box runs into the padding by the ring room. */
@@ -186,16 +182,6 @@
   user-select: none;
   /* stylelint-disable-next-line plugin/no-unsupported-browser-features -- iOS Safari only; the others ignore it */
   -webkit-touch-callout: none;
-}
-
-.fill {
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  /* stylelint-disable-next-line logical-css/require-logical-properties -- see the header */
-  left: 0;
-  /* stylelint-disable-next-line logical-css/require-logical-properties -- see the header */
-  right: 0;
 }
 
 /* A panel in the rows' place (UX §4.14, §4.15.2). */
