@@ -2,7 +2,6 @@ package household.salon.app
 
 import android.graphics.Bitmap
 import android.graphics.Color
-import android.os.Bundle
 import android.os.ParcelFileDescriptor
 import android.os.SystemClock
 import android.system.ErrnoException
@@ -24,8 +23,8 @@ import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
+import org.junit.Assert.fail
 import org.junit.Assume.assumeFalse
-import org.junit.Assume.assumeTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -61,8 +60,7 @@ class PlayerTest : InTheApp() {
 
     @After
     fun closePanel() {
-        // In the run's output, green or not.
-        InstrumentationRegistry.getInstrumentation().sendStatus(2, Bundle().apply { putString("lines", "${test.methodName}: ${panel.story}") })
+        tellTheRun("lines", "${test.methodName}: ${panel.story}")
         panel.close()
         // Rule 4: a stream's line is closed before the next stream asks for one.
         assertEquals(emptyList<String>(), panel.heldByTwo)
@@ -405,20 +403,58 @@ class PlayerTest : InTheApp() {
     @Test
     fun oneSwipeIsBackOverAFilmAndTheBarsGoAgain() {
         assumeFalse(look { Facts.isTv(it) })
-        // android.yml turns Android 16's gestures on.
-        assumeTrue(shell("settings get secure navigation_mode").trim() == "2")
+        // android.yml turns them on. Without them this fails: skipped, nobody would know.
+        assertEquals("the phone has gestures", "2", shell("settings get secure navigation_mode").trim())
         val (wide, high) = look { it.window.decorView.run { width to height } }
         load(1, "movie/vod-long.mp4")
         playing(1)
-        eventually("the bars are away") { !areBarsThere() }
-        shell("input swipe 1 ${high / 2} ${wide / 2} ${high / 2} 200")
-        eventually("the page hears Back") { heard().split(",").contains("back") }
+        swipe("from the side", "1 ${high / 2} ${wide / 2} ${high / 2}") { heard().split(",").contains("back") }
         // It shows them too; the app doesn't wait its 4 s then.
         eventually("they go with Back", 2) { !areBarsThere() }
 
-        shell("input swipe ${wide / 2} 1 ${wide / 2} ${high / 2} 200")
-        eventually("a swipe from the top shows them") { areBarsThere() }
+        swipe("from the top", "${wide / 2} 1 ${wide / 2} ${high / 2}") { areBarsThere() }
         eventually("they go again") { !areBarsThere() }
+    }
+
+    /**
+     * One swipe, and what it has to do. A slow emulator can send a swipe's moves too late, or none of them,
+     * and Android drops it: then there is another, three in all. Each one starts over the film alone, by
+     * Android's own word, so it is always one swipe that did it.
+     */
+    private fun swipe(from: String, way: String, does: () -> Boolean) {
+        var lost = ""
+        for (number in 1..3) {
+            closeNotifications()
+            eventually("the film is alone") { !areBarsThere() && isFilmAlone() }
+            shell("input swipe $way 200")
+            val end = SystemClock.elapsedRealtime() + 5000
+            while (SystemClock.elapsedRealtime() < end) {
+                if (does()) return tellTheRun("swipes", "$from: $number$lost")
+                Thread.sleep(50)
+            }
+            lost += "\nlost: ${theSwipe()}"
+        }
+        fail("three swipes $from did nothing$lost")
+    }
+
+    private fun systemUi() = shell("dumpsys activity service com.android.systemui/.SystemUIService")
+
+    /** Android's NAV_BAR_HIDDEN (2) is there, its NOTIFICATION_PANEL_EXPANDED (4) isn't. */
+    private fun isFilmAlone(): Boolean {
+        val flags = Regex("mSysUiStateFlags=(\\d+)").find(systemUi())?.groupValues?.get(1)?.toLong() ?: 0
+        return (flags and 6L) == 2L
+    }
+
+    /**
+     * What Android says of the last swipe: how its gesture of Back took it (`alw`: it may be one; `disbld`:
+     * the gesture is off, as under the open panel), and the last touches with their times.
+     */
+    private fun theSwipe(): String {
+        val (side, others) = systemUi().lines().filter { it.contains("Gesture [") }.partition { it.contains("left=TRUE") }
+        val touches = shell("dumpsys input").lines().dropWhile { !it.contains("RecentQueue") }.take(11)
+            .filter { it.contains("MotionEvent") }
+            .map { touch -> Regex("eventTime=\\d+|action=\\w+").findAll(touch).joinToString(" ") { it.value } }
+        return (listOfNotNull(side.lastOrNull(), others.lastOrNull()).map { it.trim().take(200) } + touches).joinToString("\n")
     }
 
     @Test

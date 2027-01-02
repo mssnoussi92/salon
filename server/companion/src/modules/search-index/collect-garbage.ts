@@ -17,7 +17,8 @@ export const collectGarbage = (): void => {
 
 /**
  * The same, and the system gets the memory back: the engine would keep some of it at hand, beside
- * what the thread needs next that isn't in its heap. It takes 7 ms, where the plain one takes 2.
+ * what the thread needs next that isn't in its heap. It takes 15 to 38 ms with the indexes' 50 MB just
+ * let go, where the plain one takes 6 to 21, and 7 in a build's worker (measured, the build container).
  */
 export const giveMemoryBack = (): void => {
   gc({ flavor: 'last-resort' });

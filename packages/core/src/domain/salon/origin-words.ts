@@ -184,9 +184,15 @@ const DUBBED_INTO: WordsOf = {
   ],
 };
 
-/** "Subtitled" in the other languages, which is what one reads there, as `FR | VOSTFR` is. */
+/**
+ * "Subtitled" in the other languages, which is what one reads there, as `FR | VOSTFR` is. The Turkish
+ * words with a plain `i` too, as capitals without their dots give it (`ALTYAZI`).
+ */
 const SUBTITLED_IN: WordsOf = {
-  turkish: ['Altyazı', 'Altyazılı', 'Altyazili', 'Alt yazılı'],
+  turkish: [
+    ...['Altyazı', 'Altyazi', 'Altyazılı', 'Altyazili'],
+    ...['Alt yazı', 'Alt yazi', 'Alt yazılı', 'Alt yazili'],
+  ],
   spanish: [
     ...['Subtitulado', 'Subtitulada', 'Subtitulados', 'Subtituladas', 'Subtítulo', 'Subtítulos'],
     'VOSE',
@@ -202,11 +208,15 @@ const SUBTITLED_IN: WordsOf = {
     ...['Textad', 'Textade', 'Undertexter', 'Undertekst', 'Undertekster', 'Tekstitetty'],
     ...['Субтитры', 'Субтитрами', 'Субтитри', 'Υπότιτλοι', 'Υποτιτλοι', 'Υπότιτλους'],
     ...['Υποτιτλους', 'Υποτιτλισμένα', 'Υποτιτλισμενα', 'Υποτιτλισμένες', 'Υποτιτλισμενες'],
-    ...['زیرنویس', 'כתוביות'],
+    // "Persian subtitles": not a list of Persian films.
+    ...['زیرنویس', 'زیرنویس فارسی', 'כתוביות'],
   ],
 };
 
-/** By the tag that each word says beside its language. */
+/**
+ * By the tag that each word says beside its language. `other` is many languages, so a word of one of them
+ * says nothing of the rest: list-origin.ts takes the list's own country away, and no more.
+ */
 export const INTO_ANOTHER_LANGUAGE = { sub: SUBTITLED_IN, 'dub-ar': DUBBED_INTO } as const;
 
 const formsOf = ({ fr = '', en = '', ar = '', asIs = '', phrases = [] }: People) =>
