@@ -70,6 +70,40 @@ internal class MediaStream(
         }
     }
 
+    /**
+     * When Android's own service for decoders falls as one starts, Media3's thread waits for it for good,
+     * and nothing is said. So a [Silence] is an error, and the page asks again.
+     */
+    private val firstPicture = object : Runnable {
+        private val itsThread = Handler(player.playbackLooper)
+        private var answers = true
+        private val silence = Silence(LOOK_EVERY_MS)
+
+        override fun run() {
+            if (closed || started) return
+            // All but the first is told by that thread: one that hangs tells nothing new.
+            val isSilent = silence.look(
+                isWanted = player.playWhenReady,
+                answers = answers,
+                isFed = player.totalBufferedDuration >= FED_MS || player.playbackState == Player.STATE_ENDED,
+                isBuffering = player.playbackState == Player.STATE_BUFFERING,
+                skipped = player.videoDecoderCounters?.run {
+                    ensureUpdated()
+                    skippedOutputBufferCount
+                } ?: 0,
+            )
+            if (isSilent) {
+                to.failed(Failure("timeout", code = PlaybackException.ERROR_CODE_TIMEOUT))
+                return
+            }
+            if (answers) {
+                answers = false
+                itsThread.post { main.post { answers = true } }
+            }
+            main.postDelayed(this, LOOK_EVERY_MS)
+        }
+    }
+
     init {
         stage.dim()
         mute(load.muted)
@@ -81,6 +115,7 @@ internal class MediaStream(
         player.setMediaSource(source(), if (load.live) C.TIME_UNSET else (load.startAtSec * 1000).toLong())
         player.prepare()
         player.play()
+        main.postDelayed(firstPicture, LOOK_EVERY_MS)
     }
 
     private fun source(): MediaSource {
@@ -142,6 +177,7 @@ internal class MediaStream(
         this.closed = true
         player.removeListener(this)
         main.removeCallbacks(clock)
+        main.removeCallbacks(firstPicture)
         wake(false)
         stage.leave()
         player.stop()
@@ -246,6 +282,10 @@ internal class MediaStream(
 
     companion object {
         private const val TIME_EVERY_MS = 500L
+
+        /** More than Media3 waits for before it starts. */
+        private const val FED_MS = 2500L
+        private const val LOOK_EVERY_MS = 500L
 
         init {
             // Before the first player: its lines tell the device, and an error's whole story.

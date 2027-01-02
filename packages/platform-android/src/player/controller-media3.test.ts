@@ -254,6 +254,33 @@ describe('the app’s errors are the web’s', () => {
     expect(player.mostOpen).toBe(1);
   });
 
+  it('a picture that never comes: the app says so, and the same film is asked once more', async () => {
+    const { pc, play, player, clock } = await setup({ plays: false });
+    await play(film());
+    player.fail({ kind: 'timeout', code: 1003 });
+    await flush();
+    expect(pc.state.get().s).toBe('releasing');
+    await clock.advance(3_000);
+    player.start();
+    await flush();
+    expect(pc.state.get().s).toBe('playing');
+    expect(player.history).toEqual(['open 1', 'close 1', 'open 2']);
+  });
+
+  it('and were the app to say nothing, the page waits 15 s, and asks once more too', async () => {
+    const { pc, play, player, clock } = await setup({ plays: false });
+    await play(film());
+    await clock.advance(14_999);
+    expect(pc.state.get().s).toBe('starting');
+    await clock.advance(1);
+    await flush();
+    expect(player.history).toEqual(['open 1', 'close 1']);
+    await clock.advance(3_000);
+    player.start();
+    await flush();
+    expect(pc.state.get().s).toBe('playing');
+  });
+
   it('a line that stays broken: tried again with the web’s patience, at its place', async () => {
     const { pc, play, player, clock } = await setup({ plays: false });
     await play(film());

@@ -3,6 +3,8 @@ package household.salon.app
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
+import android.os.Handler
+import android.os.HandlerThread
 import android.os.ParcelFileDescriptor
 import android.os.SystemClock
 import android.system.ErrnoException
@@ -21,6 +23,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import java.io.File
 import java.io.IOException
 import java.net.InetSocketAddress
+import java.util.concurrent.CountDownLatch
 import kotlin.math.abs
 import org.json.JSONObject
 import org.junit.After
@@ -151,6 +154,58 @@ class PlayerTest : InTheApp() {
             val seq = word.substringAfterLast(' ').toInt()
             assertEquals("$said", (1 until seq).toSet(), ends.filter { it.index < at }.map { it.value.substringAfterLast(' ').toInt() }.toSet())
         }
+    }
+
+    /** The film is there, and nothing shows it. In silence, that is a dark screen for good. */
+    @Test
+    fun aPictureThatNeverComesIsSaid() {
+        look { it.stage.surface.visibility = View.GONE }
+        load(1, "movie/vod-long.mp4")
+        tell("pause")
+        Thread.sleep(7000)
+        assertEquals("a person who has paused waits for nothing", "player.tracks 1", heard())
+        tell("play")
+        eventually("it is said", 20) { heard().endsWith("player.released 1") }
+        assertEquals("player.tracks 1,player.error 1003 timeout 1,player.released 1", heard())
+        assertEquals(0, panel.open)
+        look { it.stage.surface.visibility = View.VISIBLE }
+        load(2, "movie/vod-long.mp4")
+        playing(2)
+        oneAtATime()
+    }
+
+    /** As when Android's service for decoders falls while one starts: Media3's thread waits for it for good. */
+    @Test
+    fun aPlayerThatHangsIsSaidAndAProviderThatTakesItsTimeIsNot() {
+        load(1, "hang/film.mkv")
+        Thread.sleep(7000)
+        assertEquals("the provider takes its time", "", heard())
+        val over = CountDownLatch(1)
+        try {
+            val itsThread = Thread.getAllStackTraces().keys.filterIsInstance<HandlerThread>()
+                .filter { it.name == "ExoPlayer:Playback" }.maxBy { it.id }
+            Handler(itsThread.looper).post { over.await() }
+            eventually("it is said", 20) { heard().endsWith("player.released 1") }
+            assertEquals("player.error 1003 timeout 1,player.released 1", heard())
+            assertEquals(0, panel.open)
+            load(2, "movie/vod-long.mp4")
+            playing(2)
+            oneAtATime()
+        } finally {
+            over.countDown()
+        }
+    }
+
+    /** One full picture in a minute, as after a resume: 1,400 to decode before the first that shows. No silence. */
+    @Test
+    fun aFilmFarFromItsLastFullPictureIsNotSilent() {
+        load(1, "movie/vod-far.mp4", more = ", startAtSec: 56")
+        val from = SystemClock.elapsedRealtime()
+        eventually("its first picture", 60) { Regex("player\\.(firstFrame|error)").containsMatchIn(heard()) }
+        tellTheRun("catchingUp", "${SystemClock.elapsedRealtime() - from} ms")
+        playing(1)
+        assertFalse(heard(), heard().contains("player.error"))
+        oneAtATime()
     }
 
     /** As channels are, in HLS: each has several lines open, and the next one waits for the end of all. */

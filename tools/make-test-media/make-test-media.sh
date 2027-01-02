@@ -29,6 +29,8 @@
 #                       (ara, 660 Hz), and placeholder Arabic subtitles (SRT)
 #   vod-theora.mkv      4 s, the picture in Theora, which no device's own player decodes, and the
 #                       tone in AAC (fre): a film whose sound alone would play
+#   vod-far.mp4         60 s for the Android app (AND-04), one audio track (fre 440 Hz), with one full
+#                       picture, its first: a start near its end decodes all of them to show one
 set -euo pipefail
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -109,6 +111,16 @@ ffmpeg "${q[@]}" \
   -f lavfi -i "sine=frequency=440:beep_factor=2:sample_rate=48000:duration=3.97" \
   -map 0:v -map 1:a -c:v libtheora -pix_fmt yuv420p -q:v 1 -g 50 -threads 1 -c:a aac -b:a 24k -ac 1 \
   "${bitexact[@]}" -metadata:s:a:0 language=fre "$work/vod-theora.mkv"
+
+# 2f. And one with a single full picture, for a start far after it.
+ffmpeg "${q[@]}" \
+  -f lavfi -i "testsrc=size=320x180:rate=25:duration=60" \
+  -f lavfi -i "sine=frequency=440:beep_factor=2:sample_rate=48000:duration=59.97" \
+  -map 0:v -map 1:a \
+  -c:v libx264 -profile:v baseline -level:v 3.0 -pix_fmt yuv420p \
+  -g 1500 -keyint_min 1500 -sc_threshold 0 -bf 0 -crf 40 -preset medium -threads 1 \
+  -c:a aac -b:a 24k -ac 1 \
+  "${bitexact[@]}" -metadata:s:a:0 language=fre -movflags +faststart "$work/vod-far.mp4"
 
 # 3. HLS: video and each audio track as their own renditions, 2 s segments, from one run so the
 #    timestamps line up.
