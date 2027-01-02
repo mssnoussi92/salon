@@ -91,6 +91,9 @@ function openVisit(
   let held = NONE_HELD;
   /** The opened categories being made ready, until a text is asked. */
   let preparing = new AbortController();
+  /** The indexes being opened ahead, until a text is asked: each account's once in a visit. */
+  const opening = new AbortController();
+  const openedAhead = new Set<AccountId>();
   let stopPause: Unsubscribe = noop;
   let stopTogether: Unsubscribe = noop;
   let stopLine: Unsubscribe = noop;
@@ -197,6 +200,7 @@ function openVisit(
   function ask(text: string, before?: Asked): void {
     stopPause();
     preparing.abort();
+    opening.abort();
     asked?.stop.abort();
     if (shown.get().query !== text) held = NONE_HELD;
     const mine: Asked = {
@@ -222,6 +226,20 @@ function openVisit(
     preparing = new AbortController();
     // What fails here fails again, and is said, when a text is asked.
     for (const who of searched) accounts.prepare(who, preparing.signal).catch(noop);
+    openAhead();
+  }
+
+  /** The indexes are in the companion's memory before the first letter: twenty take it half a second. */
+  function openAhead(): void {
+    for (const { account } of searched) {
+      const { id } = account;
+      if (opening.signal.aborted || openedAhead.has(id) || !index.has(id)) continue;
+      openedAhead.add(id);
+      // One that fails ends it, without a word: a search says what is wrong, and asks again.
+      index.open(id, opening.signal).catch(() => {
+        opening.abort();
+      });
+    }
   }
 
   /** The accounts or their choices have changed: nothing found before is kept. */
@@ -379,6 +397,7 @@ function openVisit(
       over.abort();
       for (const stop of [...stops, stopPause, stopTogether, stopLine]) stop();
       preparing.abort();
+      opening.abort();
       asked?.stop.abort();
       indexes.leave();
     },

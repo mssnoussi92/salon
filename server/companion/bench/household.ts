@@ -3,7 +3,8 @@
 // real companion over its API, four requests at a time as a device asks them (core/app/search). It is held
 // to two cores, as the home server's container has. Nothing is judged: it says what a letter takes.
 //
-//   the first letter   of a companion that has just started, so that every file is opened; three starts
+//   the first letter   of a companion that has just started, so that every file is opened; three starts,
+//                      and three more where Search had asked for the indexes a second before the letter
 //   the next ones      the median of five times each word, and the longest
 //
 // Linux only (/proc, taskset). It asks nothing but the companion that it starts.
@@ -43,6 +44,11 @@ const requestOf = (q: string): SearchRequest => ({
   ...{ q, kinds: ['live', 'movie', 'series'], includeAdultItems: false, limitPerKind: 50 },
   excludeCategoryIds: { live: HIDDEN, movie: HIDDEN, series: HIDDEN },
 });
+/** What Search asks as it opens (`NO_TEXT` of core/app/search). */
+const NO_TEXT: SearchRequest = {
+  ...{ q: '', kinds: [], excludeCategoryIds: {}, includeAdultItems: false, limitPerKind: 1 },
+};
+const AHEAD_MS = 1_000;
 
 const agent = new Agent({ keepAlive: true });
 let asked = 0;
@@ -55,7 +61,7 @@ async function search({ port }: Companion, indexId: string, q: string): Promise<
   };
   const path = `/api/v1/index/${indexId}/search`;
   const call = request({ agent, host: '127.0.0.1', port, path, method: 'POST', headers });
-  call.end(JSON.stringify(requestOf(q)));
+  call.end(JSON.stringify(q === '' ? NO_TEXT : requestOf(q)));
   const [answer] = (await once(call, 'response')) as [IncomingMessage];
   await buffer(answer);
   if (answer.statusCode !== 200) throw new Error(`a search: ${String(answer.statusCode)}`);
@@ -99,7 +105,26 @@ try {
 
   const ms = (values: readonly number[]): string =>
     `${median(values).toFixed(0)} ms, the longest ${Math.max(...values).toFixed(0)}`;
-  const cold: { first: number; last: number }[] = [];
+  type Times = Awaited<ReturnType<typeof askAll>>;
+  const sayFirst = (when: string, times: readonly Times[]): void => {
+    console.log(`the first letter ${when}: the first account ${ms(times.map((one) => one.first))}`);
+    console.log(`  the last one ${ms(times.map((one) => one.last))}`);
+  };
+
+  const ahead: { readonly opening: Times; readonly letter: Times }[] = [];
+  for (let start = 0; start < STARTS; start += 1) {
+    const companion = await startOnTwoCores(state);
+    const [opening] = await Promise.all([askAll(companion, ids, ''), pause(AHEAD_MS)]);
+    ahead.push({ opening, letter: await askAll(companion, ids, 'm') });
+    await stop(companion.process);
+  }
+  sayFirst(
+    `${String(AHEAD_MS)} ms after Search opened`,
+    ahead.map(({ letter }) => letter),
+  );
+  console.log(`  opening them all: ${ms(ahead.map(({ opening }) => opening.last))}`);
+
+  const cold: Times[] = [];
   for (let start = 1; start < STARTS; start += 1) {
     const companion = await startOnTwoCores(state);
     cold.push(await askAll(companion, ids, 'm'));
@@ -108,10 +133,7 @@ try {
   const companion = await startOnTwoCores(state);
   const idle = await peakDuring(companion, pause(500));
   cold.push(await askAll(companion, ids, 'm'));
-  console.log(
-    `the first letter after a start: the first account ${ms(cold.map((one) => one.first))}`,
-  );
-  console.log(`                                the last one ${ms(cold.map((one) => one.last))}`);
+  sayFirst('of all, nothing opened', cold);
 
   const all: number[] = [];
   for (const word of WORDS) {

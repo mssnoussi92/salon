@@ -1,5 +1,5 @@
 // The index over HTTP, on the real worker, folder and guard (CMP-03a: DESIGN.md §2, §3, §10, §11; M1
-// to M4, M6 to M12, M15, M17, M18, M21; CMP-03b: §12, S8 to S16; CMP-08: S18, S19; CMP-05: P3 to P8; US-64: N1, and P6 of
+// to M4, M6 to M12, M15, M17, M18, M21; CMP-03b: §12, S8 to S16; CMP-08: S18 to S20; CMP-05: P3 to P8; US-64: N1, and P6 of
 // its route, whose other tests are in titles.test.ts). `dev`, whose guard lets it ask this machine: the
 // panels are here. The rules that need days or a refusal are in builds.test.ts. Invented names only.
 import {
@@ -889,6 +889,36 @@ describe('POST /index/:indexId/search', () => {
 });
 
 describe('what a route opens of an index', () => {
+  it('S20 a search without a word opens it whole, for the first letter; not beside a build without room', async () => {
+    const good = await panelOf(FILMS);
+    const slow = await panelOf({ get_live_categories: hang });
+    const test = await companion();
+    const { indexId } = await built(test, good.url);
+    const nothing = searchFor('', { kinds: [] });
+    const openings = (): string[] =>
+      linesOf(test).flatMap(({ msg, ...fields }) =>
+        msg === 'index opened' ? [String(fields['for'])] : [],
+      );
+    const answer = await search(test, indexId, nothing);
+    expect([answer.statusCode, answer.json()]).toEqual([200, { scope: 'full', groups: {} }]);
+    expect(openings()).toEqual(['search']);
+    expect(await namesIn(test, indexId)).toEqual(['Le Phare Gris']);
+    expect(openings()).toEqual(['search']);
+
+    await build(test, slow.url);
+    expect(await healthOf(test)).toMatchObject({ indexBuilds: 1, residentIndexes: 0 });
+    for (const request of [nothing, searchFor(' - ', { kinds: ['movie'] })]) {
+      const { statusCode, json } = await search(test, indexId, request);
+      const groups = Object.fromEntries(request.kinds.map((kind) => [kind, []]));
+      expect([statusCode, json()]).toEqual([200, { scope: 'full', groups }]);
+    }
+    expect(await healthOf(test)).toMatchObject({ residentIndexes: 0 });
+    expect((await search(test, 'a'.repeat(32), nothing)).statusCode).toBe(404);
+    // A text is another matter: it is answered, whatever that takes.
+    expect(await namesIn(test, indexId)).toEqual(['Le Phare Gris']);
+    expect(openings()).toEqual(['search', 'search']);
+  });
+
   it('S18 the pages and the rail its titles alone, which twenty accounts need, a search its words', async () => {
     const { url } = await panelOf(FILMS);
     const first = await companion();
