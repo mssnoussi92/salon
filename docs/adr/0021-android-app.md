@@ -221,7 +221,7 @@ Sizes as in 07 §4.0. docs/07 points here for them.
 | | AND-05a | On today's player: transparent page, picture rectangle | S | AND-04 | FE |
 | | | **→ "Salon staging" on the Fold, then on the CHiQ** | | | the owner |
 | | AND-03b | Logins in the Keystore, the library's copy (§2). **Before the first install of the real "Salon":** logins moved later would be missing after a rollback | S | AND-03 | PLT |
-| **2** | AND-05b | The player in the new look: track menus, subtitles | M | AND-05a, `UI-18` | FE |
+| **2** | AND-05b | The player in the new look: track menus, subtitles. [Brief](../briefs/AND-05b.md) | M | AND-05a, `UI-18` | FE |
 | | AND-06 | The device's facts in Diagnostics | S | AND-04 | PLT |
 | | AND-07 | Nightly tests on an Android TV emulator [35] | M | AND-05a | OPS |
 | | AND-08 | Updates from the home server (§12) | M | step 1 | PLT |

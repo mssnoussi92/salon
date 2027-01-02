@@ -19,6 +19,7 @@ import {
 } from './testing/fixtures.ts';
 import { createSpecs } from './testing/spec.ts';
 import { createTracksModel } from './tracks.ts';
+import type { SoundLost } from './types.ts';
 
 const specs = createSpecs();
 afterEach(specs.verify);
@@ -59,6 +60,24 @@ describe('the parts’ guards', () => {
     tracks.update({ audio: [{ id: 'a', kind: 'audio' }], text: [] });
     tracks.select('audio', null);
     expect(tracks.store.get()).toMatchObject({ audioId: 'a', audioBy: 'engine' });
+  });
+
+  it('a sound that can’t play here stays said through a pick, until the lists say otherwise (AND-05b)', () => {
+    const tracks = createTracksModel({ log: createFakeLogger().log });
+    const engine = { selectText: () => undefined } as unknown as PlayerEngine;
+    const text = [{ id: 't', kind: 'text' as const }];
+    tracks.begin(engine, liveContext(channelList(1), 0));
+    tracks.update({ audio: [], text });
+    expect(tracks.store.get()).not.toHaveProperty('soundLost');
+    const lost: SoundLost = { audio: [], text, soundLost: true };
+    tracks.update(lost);
+    tracks.select('text', 't');
+    expect(tracks.store.get()).toMatchObject({ soundLost: true, textId: 't' });
+    tracks.update({ audio: [{ id: 'a', kind: 'audio' }], text });
+    expect(tracks.store.get()).not.toHaveProperty('soundLost');
+    tracks.update(lost);
+    tracks.begin(engine, liveContext(channelList(1), 0));
+    expect(tracks.store.get()).not.toHaveProperty('soundLost');
   });
 
   it('confirming with no dialog open only notes the input', () => {

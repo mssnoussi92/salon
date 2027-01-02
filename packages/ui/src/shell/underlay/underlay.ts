@@ -34,6 +34,8 @@ export interface Underlay {
   readonly video: VideoSlot;
   /** The app's `insets`: the margins of every touch screen follow them (styles/tokens.css). */
   cover(edges: CoveredEdges): void;
+  /** What the app holds of the film that plays, for the seek bar; undefined for none. */
+  hold(range: { readonly fromSec: number; readonly toSec: number } | undefined): void;
   dispose(): void;
 }
 
@@ -49,6 +51,15 @@ const aboveTableRem = (root: HTMLElement): number => (root.dataset['ui'] === 'tv
 /** With nothing there: a share of the picture's height, as Android's players have it. */
 const FOOT_SHARE = 0.08;
 
+/**
+ * The subtitles' letters: the app's usual ones are this share of the height that a 16:9 picture has in the
+ * place (Stage.kt `letters`; Media3's `DEFAULT_TEXT_SIZE_FRACTION`), and never smaller than the page's own text, `type-body`, 1 rem on touch. So
+ * they grow on an upright phone alone, whose picture is a third of the screen; a TV's are 58 px of 1080.
+ */
+const LETTERS_SHARE = 0.0533;
+/** The contract's limit (`player.layout`). */
+const MOST = 300;
+
 const SIDES = ['top', 'right', 'bottom', 'left'] as const;
 
 /** `place` says it to the app, and is called at once: the app has a place before the first load. */
@@ -57,14 +68,15 @@ export function createUnderlay(place: (layout: PictureLayout) => void): Underlay
   let stage: HTMLElement | null = null;
   let table: Element | null = null;
   let edges: CoveredEdges | null = null;
+  let held: Parameters<Underlay['hold']>[0];
   let said = '';
   let frame = 0;
 
   // A box ends on the whole pixel that Chromium paints it to.
   const pixels = (css: number): number => Math.round(css * window.devicePixelRatio);
 
-  const say = (rect: NativeRect | null, lift: number): void => {
-    const layout: PictureLayout = { rect, fit: 'contain', subtitles: { lift, size: 100 } };
+  const say = (rect: NativeRect | null, lift: number, size = 100): void => {
+    const layout: PictureLayout = { rect, fit: 'contain', subtitles: { lift, size } };
     const text = JSON.stringify(layout);
     if (text === said) return;
     said = text;
@@ -80,9 +92,12 @@ export function createUnderlay(place: (layout: PictureLayout) => void): Underlay
     const whole =
       x <= 0 && y <= 0 && box.right > window.innerWidth - 1 && box.bottom > window.innerHeight - 1;
     const over = table === null ? 0 : box.bottom - table.getBoundingClientRect().top;
-    const gap = aboveTableRem(root) * parseFloat(getComputedStyle(root).fontSize);
-    const lift = over > 0 ? pixels(over + gap) : Math.round(rect.h * FOOT_SHARE);
-    say(whole ? null : rect, Math.min(lift, rect.h));
+    const rem = parseFloat(getComputedStyle(root).fontSize);
+    const lift =
+      over > 0 ? pixels(over + aboveTableRem(root) * rem) : Math.round(rect.h * FOOT_SHARE);
+    const usual = LETTERS_SHARE * Math.min(box.height, (box.width * 9) / 16);
+    const size = Math.ceil((100 * rem) / usual);
+    say(whole ? null : rect, Math.min(lift, rect.h), Math.max(100, Math.min(size, MOST)));
   };
   const later = (): void => {
     if (frame !== 0 || stage === null) return;
@@ -132,7 +147,22 @@ export function createUnderlay(place: (layout: PictureLayout) => void): Underlay
 
   say(null, Math.round(window.innerHeight * window.devicePixelRatio * FOOT_SHARE));
   return {
-    video: { element: null, under: { show } },
+    video: {
+      element: null,
+      under: {
+        show,
+        buffered: {
+          get length() {
+            return held === undefined ? 0 : 1;
+          },
+          start: () => held?.fromSec ?? 0,
+          end: () => held?.toSec ?? 0,
+        },
+      },
+    },
+    hold(range) {
+      held = range;
+    },
     cover(next) {
       edges = next;
       cover();

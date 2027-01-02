@@ -20,6 +20,7 @@ import {
 /** What the screen said last: whether its picture is to be seen, null once it has gone. */
 let plays: boolean | null = null;
 const under: PictureUnder = {
+  buffered: { length: 1, start: () => 590, end: () => 690 },
   show(screen, stage, now) {
     plays = screen === null || !screen.contains(stage) ? null : now;
   },
@@ -81,6 +82,23 @@ describe('the picture under the page', () => {
     expect(plays).toBeNull();
     await settle();
     expect(p.text()).toContain(HOME_TITLE);
+  });
+});
+
+describe('the seek bar over the app’s picture (AND-05b)', () => {
+  it('has the part that the app holds', async () => {
+    const p = await start('tv');
+    await p.open(FILM);
+    p.act(() => {
+      p.playback.position.set({ current: 600, duration: 1380 });
+      p.playback.playing();
+    });
+    const loaded = (): string | undefined =>
+      p.slider()?.querySelector<HTMLElement>('[style*="scaleX(0.5)"]')?.style.transform;
+    expect(loaded()).toBe('scaleX(0.5)');
+    // Far from it after a seek: nothing is drawn of it.
+    p.act(() => p.playback.position.set({ current: 60, duration: 1380 }));
+    expect(loaded()).toBeUndefined();
   });
 });
 

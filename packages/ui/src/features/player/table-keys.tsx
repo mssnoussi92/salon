@@ -69,9 +69,11 @@ export function Key(props: KeyProps) {
         </span>
       )}
       {value !== undefined && (
-        <bdi class={cx(styles.value, truncate)} dir="auto">
-          {value}
-        </bdi>
+        <span class={styles.value}>
+          <bdi class={truncate} dir="auto">
+            {value}
+          </bdi>
+        </span>
       )}
     </button>
   );

@@ -101,4 +101,17 @@ class WordsTest {
         assertEquals(1920 to 1080, Stage.fitted(1920, 1080, 0f, crop = true))
         assertEquals(0 to 0, Stage.fitted(0, 0, 1f, crop = false))
     }
+
+    @Test
+    fun `the subtitles' letters are those of a wide picture in the box`() {
+        fun pixels(width: Int, height: Int) = Stage.letters(width, height) * height
+        assertEquals(57.6f, pixels(1920, 1080), 0.1f)
+        // An upright phone's picture, and a phone on its side, wider than 16:9.
+        assertEquals(32.4f, pixels(1080, 607), 0.1f)
+        assertEquals(57.6f, pixels(2400, 1080), 0.1f)
+        // A Fold's whole window, upright: as big as over its picture in the page.
+        assertEquals(pixels(1879, 1057), pixels(1879, 2346), 0.1f)
+        // Before the page has a size.
+        assertEquals(0.0533f, Stage.letters(0, 0), 0f)
+    }
 }

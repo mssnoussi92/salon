@@ -205,8 +205,9 @@
   text-align: center;
 }
 
-/* What it is set to, after its word. */
+/* What it is set to, after its word. The space is the key's own side, also before an Arabic name. */
 .value {
+  display: flex;
   max-inline-size: 9rem;
   margin-inline-start: var(--space-2);
   color: var(--color-text-secondary);
