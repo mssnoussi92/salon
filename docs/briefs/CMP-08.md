@@ -8,7 +8,7 @@
 | Reviewer | A different agent for each; the TL for the contract |
 | Design PR first? | Yes, this one: ADR-0024 §1.1 to §1.3, §2, §6.1, §9, §9.1 (AM-77) and this brief |
 | Brief written by, date | BE-2, 2027-01-01; to be reviewed by the TL |
-| Status | In progress (PR 1, the design: #269; PR 2, the cache, the match, the order: #270; a cut of the internet no longer ends the pass: #276; PR 3, the index files and the measure: #277; PR 4, the contract: #280; PR 5, the companion's answers: #284; PR 8, names alone and Arabic names: in review) |
+| Status | In progress (PR 1, the design: #269; PR 2, the cache, the match, the order: #270; a cut of the internet no longer ends the pass: #276; PR 3, the index files and the measure: #277; PR 4, the contract: #280; PR 5, the companion's answers: #284; PR 8, names alone and Arabic names: #289; PR 9, twenty accounts at once: in review) |
 
 ## 1. Goal
 Arabic films are where Arabic films are looked for, whatever list a provider puts them in, and one finds them by year (OD-34 point 4). The film database says it title by title; the provider's list decides only where the database doesn't know. The server goes first: it needs 20 to 26 hours of slow requests before a screen has anything to show.
@@ -137,6 +137,7 @@ ADR-0024 §1.1 to §1.3, §6.1, §9, §9.1; `CMP-06` §3, §5; `server/companion
 | 6 | The device's service: entries, filters, the Top 500 over several accounts, the rail of today when `isSorted` is false | L3 | 4 |
 | 7 | 05's rules for this rail with pictures: 05 §4.7.1. Then the screens, the TV first: [`UI-22`](UI-22.md) | L6, L5 | 6 |
 | **8** | **Names alone, Arabic names (§3.1):** K15 to K19. Before 6 and 7, so that the long pass asks by it | L3, L4, BE-2 | 5 |
+| **9** | **Twenty accounts asked together:** an index is open for its titles alone unless a search needs its words (ADR-0011 §6, AM-82; `search-index/DESIGN.md` §12). The last of 22 rails under 1 s on the build container. With it, what #284's review left: "subtitled" in the other languages, `دوبلة`, two lines without a test | L4, L3, BE-2 | 5 |
 
 ## 6. Dependencies
 `CMP-06` (merged), the key on the home server (there since 2026-12-25). No new dependency, no change of the firewall or of the server's files: `salon-tmdb-key --remove` and the backup's exceptions work on the whole folder.

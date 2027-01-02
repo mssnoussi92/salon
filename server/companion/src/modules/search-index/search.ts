@@ -5,7 +5,7 @@ import type { SearchHit, SearchRequest, SearchResults } from '@salon/core/ports'
 import type { SearchMatch } from '@salon/core/search';
 import type { OpenIndex } from './index-file.ts';
 import { langTagsAmong } from './lang-tags.ts';
-import type { FileProblem } from './types.ts';
+import type { ReadProblem } from './types.ts';
 
 /** ADR-0011 §2: "under 50 KB". 150 titles take 38 to 42 KB with names and pictures of usual length. */
 export const ANSWER_BYTES = 50_000;
@@ -13,7 +13,7 @@ export const ANSWER_BYTES = 50_000;
 export async function searchIn(
   { header, search, itemsAt }: Pick<OpenIndex, 'header' | 'search' | 'itemsAt'>,
   request: SearchRequest,
-): Promise<Result<SearchResults, FileProblem>> {
+): Promise<Result<SearchResults, ReadProblem>> {
   const matches = Object.entries(search(request)) as [CatalogueKind, readonly SearchMatch[]][];
   const found = await itemsAt(matches.flatMap(([, ofKind]) => ofKind.map(({ at }) => at)));
   if (!found.ok) return found;

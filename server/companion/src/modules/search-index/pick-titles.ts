@@ -9,7 +9,7 @@ import { bitsOf, yearByte, type TitleFacts } from './facts.ts';
 import { originFilter, type RailFacts } from './title-origins.ts';
 
 export interface PickedTitles {
-  /** Of the page, as `OpenIndex.itemsAt` takes them. */
+  /** Of the page, as `TitlesIndex.itemsAt` takes them. */
   readonly positions: readonly number[];
   /** Of all the pages. */
   readonly total: number;

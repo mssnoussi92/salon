@@ -20,16 +20,15 @@ import { createFilmDatabase, startAfterPause } from '../tmdb/index.ts';
 import { addressRuleOf } from './address.ts';
 import { createIndexBuilds } from './builds.ts';
 import { systemClock } from './clock.ts';
-import type { OpenIndex } from './index-file.ts';
 import { createIndexFiles } from './index-files.ts';
 import { pageIn } from './pages.ts';
-import { createResidents } from './residents.ts';
+import { createResidents, type IndexFor } from './residents.ts';
 import { createStartBuild } from './run-build.ts';
 import { searchIn } from './search.ts';
 import { shelvesIn } from './shelves.ts';
 import { titlesIn } from './titles.ts';
 import { createServerDays } from './server-days.ts';
-import type { BuildRequest, FileProblem } from './types.ts';
+import type { BuildRequest, ReadProblem } from './types.ts';
 
 /** An address and a login, each at its limit. */
 export const BUILD_BODY_LIMIT = 2 * 1024;
@@ -134,12 +133,13 @@ export const index: CompanionModule = {
      * keep the last good file. 404 without one, or when `read` finds nothing it could answer from.
      * Otherwise it is a use: the file stays another 30 days.
      */
-    async function answerFrom<T>(
+    async function answerFrom<For extends keyof IndexFor, T>(
       { indexId: given }: OfIndex['Params'],
-      read: (index: OpenIndex) => Promise<Result<T | undefined, FileProblem>>,
+      what: For,
+      read: (index: IndexFor[For]) => Promise<Result<T | undefined, ReadProblem>>,
     ): Promise<T> {
       const indexId = parseIndexId(given);
-      const answer = indexId === null ? undefined : await residents.use(indexId, read);
+      const answer = indexId === null ? undefined : await residents.use(indexId, what, read);
       if (indexId === null || answer === undefined) throw new ApiError(404, 'not-found');
       files.used(indexId);
       return answer;
@@ -188,7 +188,7 @@ export const index: CompanionModule = {
         config: { rateLimit: { max: SEARCHES_PER_MINUTE, timeWindow: 60_000 } },
         schema: { body: SearchRequestSchema },
       },
-      ({ params, body }) => answerFrom(params, (index) => searchIn(index, body)),
+      ({ params, body }) => answerFrom(params, 'search', (index) => searchIn(index, body)),
     );
 
     app.post<OfIndex & { Body: TitlesRequest }>(
@@ -198,7 +198,7 @@ export const index: CompanionModule = {
         config: { rateLimit: { max: TITLES_PER_MINUTE, timeWindow: 60_000 } },
         schema: { body: TitlesRequestSchema },
       },
-      ({ params, body }) => answerFrom(params, (index) => titlesIn(index, body)),
+      ({ params, body }) => answerFrom(params, 'titles', (index) => titlesIn(index, body)),
     );
 
     app.post<OfIndex & { Body: ShelvesRequest }>(
@@ -208,7 +208,7 @@ export const index: CompanionModule = {
         config: { rateLimit: { max: TITLES_PER_MINUTE, timeWindow: 60_000 } },
         schema: { body: ShelvesRequestSchema },
       },
-      ({ params, body }) => answerFrom(params, (index) => shelvesIn(index, body)),
+      ({ params, body }) => answerFrom(params, 'titles', (index) => shelvesIn(index, body)),
     );
 
     app.get<OfCategory>(
@@ -220,7 +220,9 @@ export const index: CompanionModule = {
       ({ params, query }) => {
         const kind = CATALOGUE_KINDS.find((one) => one === params.kind);
         if (kind === undefined) throw new ApiError(404, 'not-found');
-        return answerFrom(params, (index) => pageIn(index, kind, params.categoryId, query));
+        return answerFrom(params, 'titles', (index) =>
+          pageIn(index, kind, params.categoryId, query),
+        );
       },
     );
 
