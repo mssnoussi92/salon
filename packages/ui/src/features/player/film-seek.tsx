@@ -2,6 +2,7 @@
 import { SeekBar } from '../../components/seek-bar.tsx';
 import { useTranslator } from '../../i18n/use-translator.ts';
 import { useStore } from '../../shell/use-store.ts';
+import { EDGE_PX } from './edge.ts';
 import { handleKey, type KeyHost } from './keys.ts';
 import { clockOf } from './time.ts';
 
@@ -26,6 +27,7 @@ export function FilmSeek({ host, buffering }: { readonly host: KeyHost; bufferin
       held={held && model.uiMode !== 'tv'}
       buffering={buffering}
       onScrub={(sec, phase) => model.scrub(sec, phase)}
+      edge={EDGE_PX}
       focus={{ onAction: (event) => handleKey(host, event, 'seek') }}
     />
   );

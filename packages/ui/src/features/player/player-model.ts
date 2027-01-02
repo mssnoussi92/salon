@@ -317,8 +317,12 @@ export interface PlayerModel extends ScreenModel {
   seekKey(direction: 1 | -1, event: Pick<InputEvent, 'phase' | 'heldMs'>): void;
   /** −10 s and +10 s (the buttons), FF and RW (±30 s): the head moves, the seek waits 500 ms. */
   skip(deltaSec: number): void;
-  /** A finger or a mouse on the seek bar: the head follows while it moves, the seek is at `end`. */
-  scrub(sec: number, phase: 'move' | 'end'): void;
+  /**
+   * A finger or a mouse on the seek bar: the head follows while it moves, the seek is at `end`. At `cancel`
+   * (the system took the finger), or at an `end` that nothing can seek to (the line is coming back), the head
+   * goes back to the film's own time, and nothing is asked for.
+   */
+  scrub(sec: number, phase: 'move' | 'end' | 'cancel'): void;
   /** The time is held: on the bar, or by a drag in the low part of the picture. */
   readonly scrubbing: ReadableStore<boolean>;
   /**
@@ -1050,10 +1054,22 @@ export function createPlayerModel(
     commitLater();
     return to - from;
   };
-  const scrub = (sec: number, phase: 'move' | 'end'): void => {
-    if (!seekable()) return;
+  /** The controls were on the screen when the time was taken hold of. */
+  let shownBefore = true;
+  const scrub = (sec: number, phase: 'move' | 'end' | 'cancel'): void => {
+    const { duration = 0 } = playback.position.get();
+    const can = seekable() && duration > 0;
+    if (phase === 'cancel' || (phase === 'end' && !can)) {
+      const held = scrubbing.get();
+      dropHead();
+      // All as it was: a Back that comes next leaves the film, and doesn't only hide what the finger brought.
+      if (held) (shownBefore ? show : hide)();
+      return;
+    }
+    if (!can) return;
+    if (!scrubbing.get()) shownBefore = controls.get();
     cancelCommit();
-    preview.set(clampTo(sec, playback.position.get().duration));
+    preview.set(clampTo(sec, duration));
     scrubbing.set(phase === 'move');
     if (phase === 'end') commit();
     // While the finger is down the controls stay (mayHide).
@@ -1426,8 +1442,8 @@ export function createPlayerModel(
       scrub: clear && !live && now.s === 'playing' && (playback.position.get().duration ?? 0) > 0,
     };
   };
-  /** The time when a drag in the low part began. */
-  let grip = 0;
+  /** The time when a drag in the low part began; null for one that found the time held already. */
+  let grip: number | null = null;
   const touch =
     uiMode === 'touch' && parts.touch !== undefined
       ? parts.touch.createPlayerTouch({
@@ -1445,8 +1461,11 @@ export function createPlayerModel(
           hideControls: hide,
           drag(share, phase) {
             const { current, duration = 0 } = playback.position.get();
-            if (phase === 'start') grip = preview.get() ?? current;
-            scrub(grip + share * duration, phase === 'end' ? 'end' : 'move');
+            if (phase === 'start') grip = scrubbing.get() ? null : (preview.get() ?? current);
+            // Held by another finger, on the bar; or let go of meanwhile (the film failed).
+            else if (!scrubbing.get()) grip = null;
+            if (grip === null) return;
+            scrub(grip + share * duration, phase === 'start' ? 'move' : phase);
           },
           zap(step) {
             if (left || stepFilm(step)) return;
