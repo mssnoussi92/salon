@@ -291,7 +291,7 @@ class SoundTest {
         val phone = shadowOf(context.getSystemService(AudioManager::class.java))
         lateinit var ours: Sound
         ours = Sound(PhoneSpeaker(context, { ours.heard(it) }, {})) { false }
-        fun play(name: String) = ours.open { said += if (it) "$name plays" else "$name waits" }
+        fun play(name: String) = ours.open(false) { said += if (it) "$name plays" else "$name waits" }
         ours.at("#/play/live/1")
         play("a")
         val first = phone.lastAudioFocusRequest
