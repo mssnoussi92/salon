@@ -26,6 +26,8 @@ declare const FILM_SERVER: {
   readonly port: number;
   readonly ca: string;
 };
+/** False: nothing is filled, and the stretch starts at once. */
+declare const WITH_PEOPLE: boolean;
 /** How much faster the time goes between two questions at first: 4 a second would take minutes. */
 const FASTER = 500;
 const LOOK_MS = 250;
@@ -92,7 +94,11 @@ export function createPeople(deps: PeopleDeps): People {
       await pause(LOOK_MS);
     }
   };
-  void fill();
+  if (WITH_PEOPLE) void fill();
+  else {
+    speed = 1;
+    full.resolve(undefined);
+  }
   return people;
 }
 
