@@ -2,11 +2,12 @@
 // the screen opens; the others are their word. One line that a finger flings from end to end, over a
 // thousand of them with a household's accounts together, so only those on the screen are there
 // (./chip-places.ts says where each stands). The round key at the end opens the whole list.
+import type { ComponentChildren } from 'preact';
 import { useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { cx, useControl } from '../../components/control.ts';
 import { ProviderText } from '../../i18n/provider-text.tsx';
 import { useTranslator } from '../../i18n/use-translator.ts';
-import { Icon } from '../../icons/index.ts';
+import { Icon, type IconName } from '../../icons/index.ts';
 import { FocusZone } from '../../shell/focus/index.ts';
 import { useStore } from '../../shell/use-store.ts';
 import { FOCUS_RING_CLASSES, INTERACTION_CLASSES, UTILITY_CLASSES } from '../../styles/index.ts';
@@ -71,8 +72,10 @@ function Chip<E extends LiveEntry>(props: {
 export function CategoryChips<E extends LiveEntry>(props: {
   readonly model: CategoryModel<E>;
   readonly onAll: () => void;
+  /** A key that stays at their start: the filters' (UI-22). */
+  readonly before?: ComponentChildren;
 }) {
-  const { model, onAll } = props;
+  const { model, onAll, before } = props;
   const { t, dir } = useTranslator();
   const rail = useStore(model.rail);
   const selected = useStore(model.selected);
@@ -153,7 +156,8 @@ export function CategoryChips<E extends LiveEntry>(props: {
   const shown = useMemo(() => chipsIn(places, view.from, Math.max(view.size, 320)), [places, view]);
   if (rail.s === 'ready' && entries.length === 0) return null;
   return (
-    <div class={styles.chips}>
+    <div class={cx(styles.chips, before !== undefined && styles.chipsAfter)}>
+      {before}
       <FocusZone id="chips" layout="row" order={0} class={styles.chipsZone}>
         <div ref={strip} class={styles.strip} onScroll={look}>
           <div class={styles.track} style={{ inlineSize: `${String(places.length)}px` }}>
@@ -174,14 +178,27 @@ export function CategoryChips<E extends LiveEntry>(props: {
           </div>
         </div>
       </FocusZone>
-      <AllKey label={t('live.category.all')} onPress={onAll} />
+      <RoundKey
+        id="chips.all"
+        order={1}
+        icon="list"
+        label={t('live.category.all')}
+        onPress={onAll}
+      />
     </div>
   );
 }
 
-/** The whole list, with its filter field. */
-function AllKey(props: { readonly label: string; readonly onPress: () => void }) {
-  const ref = useControl('chips.all', { order: 1 });
+/** A round key beside the chips, which opens a sheet: the whole list with its filter field, at their end. */
+export function RoundKey(props: {
+  readonly id: string;
+  readonly order: number;
+  readonly icon: IconName;
+  readonly lit?: boolean;
+  readonly label: string;
+  readonly onPress: () => void;
+}) {
+  const ref = useControl(props.id, { order: props.order });
   return (
     <button
       ref={ref}
@@ -191,7 +208,7 @@ function AllKey(props: { readonly label: string; readonly onPress: () => void })
       aria-haspopup="dialog"
       onClick={props.onPress}
     >
-      <Icon name="list" />
+      <Icon name={props.icon} lit={props.lit === true} />
     </button>
   );
 }

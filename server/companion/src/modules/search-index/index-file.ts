@@ -4,8 +4,8 @@
 //   matcher  the matcher's words, places and ranges, as JSON; then its lists of numbers, in the order
 //            of `membersOf`: `bareAt` a byte each, the others four, the smallest first;
 //   facts    a list of numbers for each name, in the order of the matcher's rows: a byte a title, the
-//            genres two (facts.ts). A file of format 1 has none, and is read all the same. Two more
-//            are for the film database alone, and no open index has them (fill-file.ts);
+//            genres two (facts.ts). A file of format 1 has none, and is read all the same. Others are
+//            the film database's (fill-file.ts): an open index keeps two of them, the rail's;
 //   items    the titles in the order they were added, ITEMS_PER_BLOCK to a member, a line of JSON each.
 //            They stay on the disk: what needs a title reads its block there.
 //
@@ -22,8 +22,11 @@ import {
   searchEngineOf,
   searchRowOf,
   type PackedRows,
+  type SearchableRows,
   type SearchEngine,
   type SearchRow,
+  type WordList,
+  wordListOf,
 } from '@salon/core/search';
 import {
   FACT_LISTS,
@@ -34,7 +37,7 @@ import {
   type TitleFact,
   type TitleFacts,
 } from './facts.ts';
-import { langTagsAmong } from './lang-tags.ts';
+import { langTagsAmong, langTagsIn, type LangTagsOf } from './lang-tags.ts';
 import { listFactsAmong } from './list-facts.ts';
 import {
   FILE_FORMAT,
@@ -47,6 +50,8 @@ import {
   RULES,
   SCORES,
   type FileHeader,
+  type FILMS,
+  type IDS,
   type ItemRow,
 } from './rows.ts';
 import { railByNames, type RailFacts } from './title-origins.ts';
@@ -427,7 +432,7 @@ const listOf = <T>(
 /** What a page of titles and the rail read of the matcher's rows. */
 export type TitleRows = Pick<PackedRows, 'places' | 'placeOf' | 'positions' | 'ranges'>;
 /** What a search reads beside them. */
-type WordRows = Omit<PackedRows, keyof TitleRows>;
+type WordRows = Omit<SearchableRows, keyof TitleRows>;
 
 /** A part of the matcher's rows, and what it takes in memory. */
 interface Weighed<T> {
@@ -438,20 +443,25 @@ interface Weighed<T> {
 const listIn = (member: Buffer | undefined, length: number): Promise<Uint32Array> =>
   listOf(member, length * 4, numbersOf);
 
-/** From the matcher's members. The words, most of the first one, don't become text. */
+/**
+ * From the matcher's members. The words, most of the first one, don't become text. Here and below, what
+ * can be unzipped side by side is: an opening is most of the first search after a pause.
+ */
 async function titleRowsOf(
   members: readonly Buffer[],
   titles: number,
 ): Promise<Weighed<TitleRows>> {
   let jsonBytes = 0;
-  const { places, ranges } = await readFrom(unzipped(members[0]), (json) => {
-    const from = json.indexOf(PLACES);
-    check(from >= 0, 'no places');
-    jsonBytes = json.byteLength - from;
-    return JSON.parse(`{${json.toString('utf8', from)}`) as Pick<TitleRows, 'places' | 'ranges'>;
-  });
-  const placeOf = await listIn(members[4], titles);
-  const positions = await listIn(members[POSITIONS_AT], titles);
+  const [{ places, ranges }, placeOf, positions] = await Promise.all([
+    readFrom(unzipped(members[0]), (json) => {
+      const from = json.indexOf(PLACES);
+      check(from >= 0, 'no places');
+      jsonBytes = json.byteLength - from;
+      return JSON.parse(`{${json.toString('utf8', from)}`) as Pick<TitleRows, 'places' | 'ranges'>;
+    }),
+    listIn(members[4], titles),
+    listIn(members[POSITIONS_AT], titles),
+  ]);
   check(
     positions.every((at) => at < titles),
     'a row has no title',
@@ -460,20 +470,60 @@ async function titleRowsOf(
   return { rows: { places, placeOf, positions, ranges }, bytes };
 }
 
+const WORDS = '{"words":[';
+const [QUOTE, COMMA] = [0x22, 0x2c];
+
+function parsedWordsIn(text: string): WordList {
+  const { words } = JSON.parse(text) as { readonly words: readonly unknown[] };
+  check(
+    words.every((word) => typeof word === 'string'),
+    'a word is no text',
+  );
+  return wordListOf(words);
+}
+
+/**
+ * The words of the file's text, `{"words":["lantern","bay"]}`, without making a string of each: that takes
+ * three times as long as this. A word is letters and digits, which JSON writes as they are. One thing else
+ * can be in it, half of an emoji, from a provider that cuts its names: JSON writes that with a backslash.
+ */
+function wordsIn(text: string): WordList {
+  check(text.startsWith(WORDS), 'no words');
+  if (text.includes('\\')) return parsedWordsIn(text);
+  // More than enough of both: a word has two quotes and a comma.
+  const letters = new Uint16Array(text.length);
+  const ends = new Uint32Array(Math.ceil(text.length / 3));
+  let [at, next, count] = [WORDS.length, 0, 0];
+  while (text.charCodeAt(at) === QUOTE) {
+    for (at += 1; at < text.length && text.charCodeAt(at) !== QUOTE; at += 1) {
+      letters[next++] = text.charCodeAt(at);
+    }
+    ends[count++] = next;
+    at += 1;
+    if (text.charCodeAt(at) !== COMMA) break;
+    at += 1;
+  }
+  const isList = text.charCodeAt(at - 1) !== COMMA && text.slice(at) === ']}';
+  check(isList, 'the words are no list');
+  return { letters: letters.slice(0, next), ends: ends.slice(0, count) };
+}
+
 /** The same of what stands before the places, and of the other lists. */
 async function wordRowsOf(members: readonly Buffer[], titles: number): Promise<Weighed<WordRows>> {
-  let jsonBytes = 0;
-  const { words } = await readFrom(unzipped(members[0]), (json) => {
+  const [words, titleEnds, rowEnds] = await Promise.all([
     // Without the comma between the two.
-    jsonBytes = json.indexOf(PLACES) - 1;
-    return JSON.parse(`${json.toString('utf8', 0, jsonBytes)}}`) as Pick<WordRows, 'words'>;
-  });
-  const bareAt = await listOf(members[1], words.length, copyOf);
-  const titleEnds = await listIn(members[2], titles);
-  const rowEnds = await listIn(members[3], titles);
-  const cells = await listIn(members[6], rowEnds[titles - 1] ?? 0);
+    readFrom(unzipped(members[0]), (json) =>
+      wordsIn(`${json.toString('utf8', 0, json.indexOf(PLACES) - 1)}}`),
+    ),
+    listIn(members[2], titles),
+    listIn(members[3], titles),
+  ]);
+  const [bareAt, cells] = await Promise.all([
+    listOf(members[1], words.ends.length, copyOf),
+    listIn(members[6], rowEnds[titles - 1] ?? 0),
+  ]);
   const lists = { bareAt, titleEnds, rowEnds, cells };
-  const bytes = jsonBytes * PARSED_SIZE + sum(Object.values(lists).map(lengthOf));
+  const bytes = sum([words.letters, words.ends, ...Object.values(lists)].map(lengthOf));
   return { rows: { words, ...lists }, bytes };
 }
 
@@ -486,12 +536,13 @@ async function factsOf(
   if (format === FORMAT_WITHOUT_FACTS) return undefined;
   const names = Object.keys(facts);
   const memberOf = (list: keyof TitleFacts): Buffer | undefined => members[names.indexOf(list)];
-  return {
-    ratings: await listOf(memberOf('ratings'), titles, copyOf),
-    years: await listOf(memberOf('years'), titles, copyOf),
-    languages: await listOf(memberOf('languages'), titles, copyOf),
-    genres: await listOf(memberOf('genres'), titles * 2, pairsOf),
-  };
+  const [ratings, years, languages, genres] = await Promise.all([
+    listOf(memberOf('ratings'), titles, copyOf),
+    listOf(memberOf('years'), titles, copyOf),
+    listOf(memberOf('languages'), titles, copyOf),
+    listOf(memberOf('genres'), titles * 2, pairsOf),
+  ]);
+  return { ratings, years, languages, genres };
 }
 
 /** The two lists of the rail, from the members under their names; undefined when one isn't there. */
@@ -504,7 +555,8 @@ async function railOf(
   if (![ORIGINS, SCORES].every((list) => names.includes(list))) return undefined;
   const listIn = (list: string): Promise<Uint16Array> =>
     listOf(members[names.indexOf(list)], titles * 2, pairsOf);
-  return { isSorted: true, origins: await listIn(ORIGINS), scores: await listIn(SCORES) };
+  const [origins, scores] = await Promise.all([listIn(ORIGINS), listIn(SCORES)]);
+  return { isSorted: true, origins, scores };
 }
 
 /**
@@ -615,6 +667,13 @@ export interface TitlesIndex {
    * undefined: as `facts`.
    */
   readonly rail: () => RailFacts | undefined;
+  /**
+   * One of the lists that stay on the disk, in the order of `rows` (UI-23; title-film.ts). undefined: no
+   * stretch has written it into this file yet.
+   */
+  readonly numbersIn: (
+    list: typeof FILMS | typeof IDS,
+  ) => Promise<Result<Uint32Array | undefined, ReadProblem>>;
   /** The positions of a category's titles, in the provider's order (CMP-05). */
   readonly positionsIn: (kind: CatalogueKind, categoryId: string) => Uint32Array;
   /**
@@ -628,6 +687,8 @@ export interface TitlesIndex {
   readonly itemsAt: (
     positions: readonly number[],
   ) => Promise<Result<readonly ItemSummary[], ReadProblem>>;
+  /** The language tags of one of its titles, as its card shows them. */
+  readonly langTagsOf: LangTagsOf;
   /** The same index for its searches too: the rest of the file is read. */
   readonly withWords: () => Promise<Result<OpenIndex, ReadProblem>>;
   /** What it takes in memory, more or less. */
@@ -677,19 +738,28 @@ export async function openIndexFile(
   return opened.ok ? opened.value.withWords() : opened;
 }
 
+/** What an open index has of the lists beside the matcher. What stands after the last of them isn't read. */
+const KEPT_LISTS: readonly string[] = [...FACT_LISTS, ORIGINS, SCORES];
+
 async function titlesIn(file: FileHandle, path: string): Promise<TitlesIndex> {
   const { header, end } = await headerIn(file);
   const identity = await identityOf(file);
   const { live, movie, series } = header.counts;
   const count = live + movie + series;
   const factSizes = factSizesOf(header);
-  const members = await membersAt(file, end, [...header.matcher, ...factSizes]);
-  const { rows, bytes } = await titleRowsOf(members, count);
+  const names = Object.keys(header.facts ?? {});
+  const kept = names.findLastIndex((name) => KEPT_LISTS.includes(name)) + 1;
+  const members = await membersAt(file, end, [...header.matcher, ...factSizes.slice(0, kept)]);
   const factMembers = members.slice(MATCHER_MEMBERS);
-  const facts = await factsOf(header, factMembers, count);
-  let rail = facts && (await railOf(header, factMembers, count));
-  // The rail's two lists as well, whether they are there or made later.
-  const factBytes = facts ? sum(Object.values(facts).map(lengthOf)) + count * 4 : 0;
+  const [{ rows, bytes }, facts, sorted] = await Promise.all([
+    titleRowsOf(members, count),
+    factsOf(header, factMembers, count),
+    railOf(header, factMembers, count),
+  ]);
+  members.slice(0, 1).forEach(giveBack);
+  let rail = facts && sorted;
+  // The rail's two lists as well, whether they are there or made later; and the tags (`langTagsIn`).
+  const factBytes = facts ? sum(Object.values(facts).map(lengthOf)) + count * 5 : 0;
 
   /** More of the file, if it is still this one. */
   async function more<T>(read: (now: FileHandle) => Promise<T>): Promise<Result<T, ReadProblem>> {
@@ -706,7 +776,15 @@ async function titlesIn(file: FileHandle, path: string): Promise<TitlesIndex> {
     rows,
     facts,
     rail: () => (rail ??= facts && railByNames(header.categories, rows, facts)),
+    async numbersIn(list) {
+      const place = names.indexOf(list);
+      if (place < 0) return { ok: true, value: undefined };
+      const from = end + sum(header.matcher) + sum(factSizes.slice(0, place));
+      const size = factSizes[place] as number;
+      return more(async (now) => listIn(await bytesAt(now, from, size), count));
+    },
     positionsIn: (kind, categoryId) => positionsIn(rows, kind, categoryId),
+    langTagsOf: langTagsIn(header, rows.positions, facts),
     async itemsAt(positions) {
       // Where it stands, not what it is: a wrong position can be `undefined`, as one read past the
       // end of a list is.
@@ -719,9 +797,12 @@ async function titlesIn(file: FileHandle, path: string): Promise<TitlesIndex> {
       return blocks.ok ? tried(() => itemsIn(blocks.value, positions)) : blocks;
     },
     async withWords() {
-      const words = await more(async (now) =>
-        wordRowsOf(await membersAt(now, end, header.matcher), count),
-      );
+      const words = await more(async (now) => {
+        const members = await membersAt(now, end, header.matcher);
+        const made = await wordRowsOf(members, count);
+        members.slice(0, 1).forEach(giveBack);
+        return made;
+      });
       if (!words.ok) return words;
       const search = searchEngineOf({ ...words.value.rows, ...rows });
       return {

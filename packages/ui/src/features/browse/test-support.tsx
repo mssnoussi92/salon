@@ -444,6 +444,7 @@ export interface BrowseOptions {
    * didn't load.
    */
   readonly salon?: SalonTitleLists | NonNullable<BrowseDeps['salon']>;
+  readonly offersSalon?: BrowseDeps['offersSalon'];
   /** The first screen: the first section's by default; `/home` (its "coming soon") to come back to. */
   readonly root?: string;
 }
@@ -503,6 +504,7 @@ export async function startBrowse(options: BrowseOptions = {}): Promise<Browse> 
     ...(salon === undefined
       ? {}
       : { salon: typeof salon === 'function' ? salon : () => Promise.resolve(salon) }),
+    ...(options.offersSalon === undefined ? {} : { offersSalon: options.offersSalon }),
   };
   const browsed = sections.map((section) => browseFeature(section, deps));
   const shell = createShell({

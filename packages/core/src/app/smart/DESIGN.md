@@ -114,7 +114,7 @@ Not taken: leaving out whole ratings (7.0, 8.0), which would empty the panels th
 
 **"The last 3 years" are the home server's:** `serverTime` of `/capabilities`, which goes on by the device's own running clock. A TV that is on over New Year's Eve has the new year; one whose service was made days after the app's start is behind by those days at most.
 
-**One account chosen, or one alone that takes part** (`AccountsView.together` is false, and so is `mergePages`' option): one list, and nothing is joined, its own copies neither. HD and 4K are two posters, as in that account's grid and in the search (US-71 AC12, `cards/DESIGN.md` §11): its pages have no Sources list of a card's copies, so the second one couldn't be reached. When two take part and one can't answer yet, the other's copies are joined: the pages have Sources then.
+**One account chosen, or one alone that takes part** (`joinsCopies` is false, and so is `mergePages`' option): one list, and nothing is joined, its own copies neither. HD and 4K are two posters, as in that account's grid and in the search (US-71 AC12, `cards/DESIGN.md` §11): its pages have no Sources list of a card's copies, so the second one couldn't be reached. When two take part and one can't answer yet, the other's copies are joined: the pages have Sources then.
 
 ## 6. When an account can't answer
 A smart category uses the search's `AccountIndexes` (`core/app/search`), so there is one place that knows which account has an index and what builds are doing. `SmartVisit.line` is the search's `scopeLineOf`, at the foot of the grid. **It is null until the list has stayed 2 s** (below): before that nobody has asked for the missing index, so nobody knows when it comes; a Back from a film waits the 2 s again.

@@ -3,9 +3,18 @@
 import { describe, expect, it } from 'vitest';
 import { withoutArticle } from '../domain/index.ts';
 import { CLOSENESS, closenessOf, isOneMistakeAway, typedWordOf } from './closeness.ts';
+import { wordListOf } from './word-list.ts';
 
-const close = (word: string, typed: string): number =>
-  closenessOf(word, word.length - (withoutArticle(word) ?? word).length, typedWordOf(typed));
+/** With a word on each side: what is beside a word in the list is none of its own. */
+function close(word: string, typed: string): number {
+  const { letters, ends } = wordListOf(['lan', word, 'terns']);
+  const bareAt = word.length - (withoutArticle(word) ?? word).length;
+  return closenessOf(letters, ends[0] as number, ends[1] as number, bareAt, typedWordOf(typed));
+}
+const isNear = (word: string, from: number, typed: string): boolean => {
+  const { letters, ends } = wordListOf([word, 'abcabc']);
+  return isOneMistakeAway(letters, from, ends[0] as number, typedWordOf(typed).letters);
+};
 
 describe('closenessOf', () => {
   it('knows the same word, and one that starts with what was typed', () => {
@@ -75,7 +84,7 @@ describe('isOneMistakeAway', () => {
       const starts = [...meant(typed)];
       for (const word of words) {
         const expected = starts.some((start) => word.startsWith(start));
-        if (isOneMistakeAway(word, 0, typed) !== expected) wrong.push(`${typed} / ${word}`);
+        if (isNear(word, 0, typed) !== expected) wrong.push(`${typed} / ${word}`);
       }
     }
     expect(words).toHaveLength(1_093);
@@ -83,7 +92,7 @@ describe('isOneMistakeAway', () => {
   });
 
   it('reads a word from the letter it is given', () => {
-    expect(isOneMistakeAway('xxabcde', 2, 'abxde')).toBe(true);
-    expect(isOneMistakeAway('xxabcde', 0, 'abxde')).toBe(false);
+    expect(isNear('xxabcde', 2, 'abxde')).toBe(true);
+    expect(isNear('xxabcde', 0, 'abxde')).toBe(false);
   });
 });

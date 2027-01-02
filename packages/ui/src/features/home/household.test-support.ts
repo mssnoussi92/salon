@@ -119,7 +119,11 @@ export function household(contents: readonly [MemberContent, ...MemberContent[]]
   if (first === undefined) throw new Error('no account');
   const view = writable<'all' | 'one'>('all');
   const takingPart = writable<readonly AccountId[]>(members.map(({ id }) => id));
-  const together = derived([view, takingPart], ([now, ids]) => now === 'all' && ids.length >= 2);
+  // The first one is in use. Ended, with one other left, the screens are that one's (core's `areTogether`).
+  const together = derived(
+    [view, takingPart],
+    ([now, ids]) => now === 'all' && (ids.length >= 2 || (ids.length === 1 && ids[0] !== first.id)),
+  );
   const taking = (): readonly Member[] => members.filter(({ id }) => takingPart.get().includes(id));
 
   function rowOf<T extends Favourite | Progress>(

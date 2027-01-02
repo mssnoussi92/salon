@@ -21,6 +21,9 @@ import {
 } from '../../ports/index.ts';
 import { openTestLibrary, type TestLibrary } from '../library/library.test-support.ts';
 import { createLibrarySecretStore } from '../library/secret-store.ts';
+// The service loads this part at the first change of an account, and a first `import()` needs real time.
+// The tests wait in microtasks only, so it is loaded before they start (CHORE-BUDGET-3).
+import './account-changes.ts';
 import { createAccountServices, type AccountServices, type AccountServicesDeps } from './index.ts';
 import type { AccountDraft, AccountService, SessionService } from './types.ts';
 
@@ -238,6 +241,8 @@ export interface TestAccounts extends TestLibrary {
   /** The saved account records, as the pool reads them (CORE-19e's views read each library). */
   readonly account: AccountServices['account'];
   readonly replacedSince: AccountServices['replacedSince'];
+  /** Loads the part with the account changes (CHORE-BUDGET-3). */
+  readonly loadChanges: AccountServices['loadChanges'];
   /** What the companion said of an account's index (CORE-16). */
   readonly keepIndexRef: AccountServices['keepIndexRef'];
   readonly events: string[];

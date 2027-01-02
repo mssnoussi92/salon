@@ -79,17 +79,25 @@ const SESSION_ANSWERS: Readonly<Record<string, unknown>> = {
   'catalogue.clear': undefined,
 };
 
-/** A worker that answers the RPC calls named in `answers` (CORE-02's wire format); never others. */
+/**
+ * A worker that answers the RPC calls named in `answers` (CORE-02's wire format), by their arguments where
+ * the answer is a function; never others.
+ */
 function fakeWorker(answers: Readonly<Record<string, unknown>> = {}): FakeWorker {
   const errors: (() => void)[] = [];
   const messages: MessageListener[] = [];
   const posted: unknown[] = [];
   const answer = (message: unknown): void => {
-    const call = message as { kind?: unknown; id?: unknown; method?: unknown };
+    const call = message as { kind?: unknown; id?: unknown; method?: unknown; args?: unknown };
     if (call.kind !== 'call' || typeof call.method !== 'string' || !(call.method in answers)) {
       return;
     }
-    const reply = { rpc: 1, kind: 'result', id: call.id, value: answers[call.method] };
+    const given = answers[call.method];
+    const value: unknown =
+      typeof given === 'function'
+        ? (given as (...args: unknown[]) => unknown)(...(call.args as unknown[]))
+        : given;
+    const reply = { rpc: 1, kind: 'result', id: call.id, value };
     setTimeout(() => messages.forEach((listener) => listener({ data: reply })), 0);
   };
   return {
@@ -1348,6 +1356,133 @@ describe('another account’s film page (US-69b)', () => {
   }, 20_000);
 });
 
+describe('the account in use has ended and one other is left, under All accounts (US-69 AC5, AC8)', () => {
+  it('Home, Live TV, Movies and Series are the one’s that is left; a film plays from it, its minute in its library; renewed, all is back', async () => {
+    const cached = (data: unknown): unknown => ({
+      data,
+      fetchedAt: 0,
+      stale: false,
+      origin: 'cache',
+    });
+    let left = '';
+    /** The one left has film 1 and channel 1; the account in use, which ends, has 2. */
+    const nameOf = (id: unknown): string => (id === left ? '1' : '2');
+    const itemOf = (id: unknown, kind: unknown) => {
+      const title = `Example ${nameOf(id)}`;
+      return { kind, id: nameOf(id), name: title, title, categoryIds: ['9'] };
+    };
+    const answers: Record<string, unknown> = {
+      ...SESSION_ANSWERS,
+      'catalogue.categories': (_: unknown, kind: unknown) =>
+        cached([{ kind, id: '9', name: 'Example List', order: 0, adult: false, langTags: [] }]),
+      'catalogue.items': (id: unknown, kind: unknown) => cached([itemOf(id, kind)]),
+      'catalogue.movieDetail': (id: unknown) =>
+        cached({ id: nameOf(id), summary: itemOf(id, 'movie'), durationSec: 6000, tags: [] }),
+    };
+    const memory = createMemoryStorage();
+    const player = watchedController();
+    const parts = {
+      worker: () => fakeWorker(answers),
+      storage: memory,
+      createPlaybackController: player.create,
+    };
+    const started = await start(twoAccountsBrowser(), parts);
+    await logIn();
+    const first = started.session.active.get();
+    document.querySelector<HTMLButtonElement>('#app header [aria-haspopup="dialog"]')?.click();
+    await vi.waitFor(() => button('Add account').click(), FIRST_CHUNK);
+    await logIn('http://second.example:8080', 'Add an account');
+    const second = started.session.active.get();
+    if (first === null || second === null) throw new Error('not two accounts');
+    left = first.id;
+    const filmOf = (account: typeof first, id: string): PlayContext => ({
+      accountId: account.id,
+      item: { ...FILM_ITEM, id, name: `Example ${id}`, title: `Example ${id}` },
+      itemKey: itemKeyOf(account.libraryKey, 'movie', id),
+    });
+    player.left(filmOf(first, '1'), 600, 6000);
+    player.left(filmOf(second, '2'), 900, 6000);
+    const kept = (): readonly unknown[] =>
+      memory
+        .rows('salon-library', 'progress')
+        .map((row) => row as { itemKey: string; positionSec: number })
+        .map(({ itemKey, positionSec }) => [itemKey, positionSec])
+        .sort();
+    const both = [
+      [filmOf(first, '1').itemKey, 600],
+      [filmOf(second, '2').itemKey, 900],
+    ].sort();
+    await vi.waitFor(() => expect(kept()).toEqual(both));
+    const again = async (): Promise<App> => {
+      await app?.stop();
+      document.body.replaceChildren();
+      return start(browser(''), parts);
+    };
+    /** Home's films to go on with, as its rows have them, and the account each plays from. */
+    const going = async (from: App): Promise<unknown> => {
+      const lists = await from.shell.context.services.across?.load();
+      return lists?.cards.continueWatching
+        .get()
+        .map(([{ itemKey, accountId }]) => [itemKey, accountId]);
+    };
+
+    // At the next start its provider says that the account in use has ended.
+    answers['checkAccount'] = { ...ACTIVE, state: 'expired', expiresAt: 1_000 };
+    const ended = await again();
+    const { navigation } = ended.shell.context;
+    await vi.waitFor(async () =>
+      expect(await going(ended)).toEqual([[filmOf(first, '1').itemKey, first.id]]),
+    );
+    expect(ended.session.active.get()?.id).toBe(second.id);
+    // The line on Home still says that it has ended.
+    await vi.waitFor(() =>
+      expect(document.querySelector('#app [data-focus-id="banner/notice"]')?.textContent).toContain(
+        'sec•••',
+      ),
+    );
+    const shown = async (path: string, title: string): Promise<void> => {
+      navigation.navigate(path);
+      await vi.waitFor(() => expect(listHeading()).toBe(title), FIRST_CHUNK);
+      const text = document.querySelector('#app main')?.textContent ?? '';
+      expect(text).toContain('Example 1');
+      expect(text).not.toContain('Example 2');
+      // On the TV's wall, or under it.
+      expect(document.querySelector('#app')?.textContent).toMatch(/From “\u2068pro••• /);
+    };
+    await shown('/live', 'Language not said · Others · 1 channel');
+    await shown('/series', 'Language not said · Others · 1 series');
+    await shown('/movies', 'Language not said · Others · 1 film');
+    [...document.querySelectorAll<HTMLElement>('#app main [data-focus-index]')]
+      .find((each) => each.closest('nav') === null)
+      ?.click();
+    await vi.waitFor(() => expect(navigation.path.get()).toBe(`/movie/1?acc=${first.id}`));
+    const play = vi.spyOn(ended.playback, 'play');
+    await vi.waitFor(() => button('Resume from 10:00').click(), FIRST_CHUNK);
+    await vi.waitFor(() => expect(play).toHaveBeenCalled(), FIRST_CHUNK);
+    const playing = play.mock.lastCall?.[0];
+    if (playing === undefined) throw new Error('nothing plays');
+    expect(playing).toMatchObject({
+      accountId: first.id,
+      itemKey: filmOf(first, '1').itemKey,
+      startAtSec: 600,
+    });
+    player.left(playing, 1200, 6000);
+    await vi.waitFor(() =>
+      expect(kept()).toEqual(
+        [
+          [filmOf(first, '1').itemKey, 1200],
+          [filmOf(second, '2').itemKey, 900],
+        ].sort(),
+      ),
+    );
+
+    // Renewed: what it had is back with it.
+    answers['checkAccount'] = ACTIVE;
+    const renewed = await again();
+    await vi.waitFor(async () => expect(await going(renewed)).toHaveLength(2), FIRST_CHUNK);
+  }, 30_000);
+});
+
 describe('the expiry line (US-09)', () => {
   it('an account with 5 h left: the mark on the header’s accounts and the line on Home, whose sheet’s Replace opens its replace form; Not now hides it', async () => {
     // The account check's answer: 5 h 12 min left (and 30 s to spare), by the provider's clock.
@@ -2161,6 +2296,18 @@ describe('the CompanionClient (CORE-12)', () => {
       ASKED,
     );
     expect(companion.requests).toHaveLength(1);
+  });
+});
+
+describe('what a press on an account needs (CHORE-BUDGET-3)', () => {
+  it('loads once the first screen is there, and the start doesn’t wait for it', async () => {
+    const loadChanges = vi.fn(() => new Promise<void>(() => undefined));
+    await start(browser(''), {
+      createAccountServices: (deps) => ({ ...createAccountServices(deps), loadChanges }),
+    });
+    expect(loadChanges).not.toHaveBeenCalled();
+    await vi.waitFor(() => expect(heading()).toBe(WELCOME));
+    await vi.waitFor(() => expect(loadChanges).toHaveBeenCalledTimes(1), { timeout: 3_000 });
   });
 });
 

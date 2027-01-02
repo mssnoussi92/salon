@@ -18,6 +18,8 @@
 
 ## 2. One search, step by step
 
+**Before the first letter** (`CMP-08`; S26). The companion opens an index at its first search, and twenty of them take it half a second. So when Search opens without a text, each account that has an index is asked once for a text without a word, four at a time: nothing is found, and the index is open. The first text aborts what still runs, and so does leaving: four questions at most are then in the companion. An account whose index comes later is asked then, once: the companion is known late after a reload, and a build may end meanwhile. A companion that is away ends it; an index that is gone or refused leaves the others theirs. Nothing is said or remembered of either: the next text asks as if nobody had. These questions have turns of their own, so that the account in use is the first to get a text.
+
 1. `type(text)` at each change of the field. Nothing is asked until 300 ms without a change (US-37 AC2). `submit()`, the keyboard's Search key, asks at once.
 2. A text without a word (nothing, spaces, a dash) empties the list at once and asks nobody. **One letter is searched** like any other text: the matcher took at most 26 ms (P95) for it on the whole catalogue, and 50 results after one letter are what a person expects on a TV, where each letter costs several presses.
 3. The text goes as typed, trimmed, cut at 100 characters. **Arabic has no path of its own**: the matcher normalises it (US-38 AC5 to AC9), on the server and in the worker, so the device never does it a third time.
@@ -194,7 +196,7 @@ The catalogues are tiny, so this is the way there and back, not the matching: th
 **`CMP-03b` (the search's route):**
 1. `rank` and `langTags` on each hit: done (#104).
 2. **Room for several indexes.** Five accounts search at once, and ADR-0011 §6 kept one index in memory: each search would load the others again, 17 to 112 ms each. #104 has 100 MB **for all of them**, the least recently searched out first (AM-36).
-3. A body with room for §7's lists, and a rate limit of its own: five accounts and a text every 300 ms is more than the 300 requests a minute a device has in all. #104 has 64 KB and 600 searches a minute.
+3. A body with room for §7's lists, and a rate limit of its own: five accounts and a text every 300 ms is more than the 300 requests a minute a device has in all. #104 has 64 KB and 600 searches a minute; 1,800 since `CMP-08`, for twenty accounts.
 
 **`IndexStatusSchema`:** `failed` without an error means "stopped by a device", so an `error` that a newer server added is read as `UNKNOWN`, not dropped (PR 3).
 

@@ -29,11 +29,22 @@ export interface IndexSearch {
     request: SearchRequest,
     signal: AbortSignal,
   ): Promise<SearchResults | 'no-index' | 'unanswered'>;
+  /** Has the companion open the account's index, for the searches to come. Rejects when it is away. */
+  open(id: AccountId, signal: AbortSignal): Promise<void>;
   isUnanswered(id: AccountId): boolean;
   /** Changes when `isUnanswered` or `has` may have, on the companion's side. */
   readonly silence: ReadableStore<Silence>;
   dispose(): void;
 }
+
+/** Finds nothing, and the index is open then. */
+const NO_TEXT: SearchRequest = {
+  q: '',
+  kinds: [],
+  excludeCategoryIds: {},
+  includeAdultItems: false,
+  limitPerKind: 1,
+};
 
 /** Nothing that searches is there: no answer, or Caddy's in its place. Any other is the account's. */
 const isGoneAway = ({ httpStatus }: AppError): boolean =>
@@ -51,6 +62,8 @@ export function createIndexSearch(
   limits: SearchLimits,
 ): IndexSearch {
   const turns = createTurns(limits.accountsAtOnce, () => false);
+  // Of their own: a text aborts them, and the turns they still have then are not its accounts'.
+  const openings = createTurns(limits.accountsAtOnce, () => false);
   const silence = writable<Silence>({ isAway: false, accounts: new Set() });
   let stopWaiting = (): void => undefined;
 
@@ -105,6 +118,19 @@ export function createIndexSearch(
         }
       });
       return answer;
+    },
+
+    async open(id, signal) {
+      const ref = indexes.refOf(id);
+      if (ref === null) return;
+      await openings.run(id, signal, async () => {
+        try {
+          await index.search(ref.indexId, NO_TEXT, signal);
+        } catch (caught) {
+          // A refusal is about this account, and a text finds it out.
+          if (isGoneAway(toAppError(caught, 'search'))) throw caught;
+        }
+      });
     },
 
     isUnanswered(id) {

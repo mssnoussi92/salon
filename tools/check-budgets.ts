@@ -75,6 +75,15 @@ export const LAZY_PARTS: readonly LazyPart[] = [
   // Two of Settings': Data and privacy's actions, and About's version. Words of their errors.
   { source: 'apps/web/src/data-privacy.ts', text: 'the app was reset' },
   { source: 'packages/ui/src/features/settings/version.ts', text: 'about: version.json' },
+  // What only a press on an account needs (CHORE-BUDGET-3): the changes of the saved accounts, loaded
+  // after the first screen; the form's check and its Save; the session where a browser keeps no data.
+  // Lines of their logs.
+  {
+    source: 'packages/core/src/app/accounts/account-changes.ts',
+    text: 'accounts: account replaced',
+  },
+  { source: 'apps/web/src/login-check.ts', text: 'session: the account was not saved' },
+  { source: 'apps/web/src/page-session.ts', text: 'session: the session did not open' },
   // The categories' language rules, which the data worker loads with the first list (CORE-18c): a
   // country as it writes itself.
   {
@@ -196,6 +205,16 @@ export function measureBudgets(
     }
   }
 
+  // The entry names every lazy file, and gzip can't shorten a hash (04 B4).
+  const hashed = Object.values(manifest).filter(
+    ({ file, name }) => name !== undefined && file.startsWith(`assets/${name}-`),
+  );
+  if (hashed.length > 0) {
+    problems.push(
+      `${hashed[0]?.file ?? ''}: ${hashed.length} file name(s) with a hash, and the first download names them all (04 B4)`,
+    );
+  }
+
   const all = readdirSync(dir, { recursive: true, encoding: 'utf8' });
   const words = keys.flatMap((key) => (WORDS.test(key) ? [manifest[key]?.file] : []));
   const texts = new Map(
@@ -203,6 +222,14 @@ export function measureBudgets(
       .filter((file) => /\.m?js$/.test(file) && !words.includes(file))
       .map((file) => [file, readFileSync(join(dir, file), 'utf8')]),
   );
+  // The data worker's bundle names its files with a hash: one that is the page's too is there twice, and
+  // nobody asks for the second (hls.js's worker, CHORE-BUDGET-3).
+  for (const [file, text] of texts) {
+    const plain = file.replace(/-[\w-]{8}(?=\.js$)/, '');
+    if (plain !== file && texts.get(plain) === text) {
+      problems.push(`${file}: the same file as ${plain}, which the page asks for`);
+    }
+  }
   const holds = (files: readonly string[], text: string) =>
     files.some((file) => texts.get(file)?.includes(text) === true);
   const workerParts: Measure[] = [];

@@ -194,8 +194,8 @@ export function SegmentedTabs(props: SegmentedTabsProps) {
 }
 
 export interface SelectProps extends FocusableProps {
-  /** "Sort", "Audio". */
-  readonly label: string;
+  /** "Sort", "Audio". Left out: the value says it all, and `name` what it is ("Filters", "Comedy +1"). */
+  readonly label?: string;
   /** The current value: "Provider order", or a track's name (shown with `dir="auto"`). */
   readonly value: string;
   /** Opens the OptionsMenu: a popover on TV and desktop, a Sheet on the phone (05 §8.2). */
@@ -243,7 +243,9 @@ export function Select(props: SelectProps) {
       aria-label={props.name}
       onClick={() => props.onOpen()}
     >
-      <span class={styles.selectLabel}>{t('components.select.label', props.label)}</span>
+      {props.label !== undefined && (
+        <span class={styles.selectLabel}>{t('components.select.label', props.label)}</span>
+      )}
       <bdi dir="auto" class={styles.selectValue}>
         {props.value}
       </bdi>

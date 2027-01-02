@@ -39,6 +39,7 @@ class MainActivity : ComponentActivity() {
     private var place = ""
     private var covered = Edges()
     private val bars = Bars(::hideBars)
+    private val sound: Sound by lazy { Sound(PhoneSpeaker(applicationContext, { sound.heard(it) }, { sound.pause() })) { shown.hidden } }
     private val calls = Network({ userAgent }, ::isOnline)
 
     /** What the page's own requests would say: a provider sees the same device as in a browser. */
@@ -52,10 +53,11 @@ class MainActivity : ComponentActivity() {
             override val kept by lazy { Kept.of(this@MainActivity) }
             override fun open(load: Load, to: Stream.Listener): Stream {
                 bars.open()
-                val stream = MediaStream(this@MainActivity, load, stage, { userAgent }, { on -> keepScreenOn(on) }, to)
+                val stream = MediaStream(this@MainActivity, load, stage, sound, { userAgent }, { on -> keepScreenOn(on) }, to)
                 return object : Stream by stream {
                     override fun close(closed: () -> Unit) = stream.close {
                         bars.closed()
+                        sound.closed()
                         closed()
                     }
                 }
@@ -102,6 +104,7 @@ class MainActivity : ComponentActivity() {
     override fun onStop() {
         started = false
         shown.hide()
+        sound.hidden()
         super.onStop()
     }
 
@@ -113,6 +116,7 @@ class MainActivity : ComponentActivity() {
     override fun onDestroy() {
         shown.end()
         bridge.gone()
+        sound.at("")
         page?.close()
         page = null
         super.onDestroy()
@@ -156,6 +160,12 @@ class MainActivity : ComponentActivity() {
         return WindowInsetsCompat.Builder(all).setInsets(WindowInsetsCompat.Type.ime(), Insets.NONE).build()
     }
 
+    /** The page's own address, or none. */
+    private fun at(place: String) {
+        bars.at(place)
+        sound.at(place)
+    }
+
     private fun isOnline(): Boolean = getSystemService(ConnectivityManager::class.java).activeNetwork != null
 
     private fun open() {
@@ -168,7 +178,7 @@ class MainActivity : ComponentActivity() {
             return
         }
         WebView.setWebContentsDebuggingEnabled(false)
-        val next = Page(this, files, place, bridge, calls, bars::at, ::lost)
+        val next = Page(this, files, place, bridge, calls, ::at, ::lost)
         page = next
         show(next.web)
         notice = null
@@ -183,7 +193,7 @@ class MainActivity : ComponentActivity() {
         place = gone.place
         page = null
         // Words of the app may follow, and a new page says where it is.
-        bars.at("")
+        at("")
         root.removeView(gone.web)
         gone.close()
         when {

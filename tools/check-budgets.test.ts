@@ -236,6 +236,36 @@ describe('measureBudgets', () => {
   });
 });
 
+describe('the names of the files (CHORE-BUDGET-3)', () => {
+  it('refuses a hash in them: the entry names every lazy file', () => {
+    writeBuild();
+    const named = (file: string): Manifest => ({
+      ...MANIFEST,
+      'src/settings.ts': { file, name: 'settings', isDynamicEntry: true },
+    });
+    write({
+      'assets/settings2.js': 'a second one of that name',
+      'assets/settings-AbC1dE2f.js': '',
+    });
+    expect(measured(named('assets/settings2.js')).problems).toEqual([]);
+    expect(measured(named('assets/settings-AbC1dE2f.js')).problems).toEqual([
+      expect.stringMatching(/^assets\/settings-AbC1dE2f\.js: 1 file name\(s\) with a hash/),
+    ]);
+  });
+});
+
+describe('a file that is there twice (CHORE-BUDGET-3)', () => {
+  it('is refused: the page’s bundle and the data worker’s can each write one, under two names', () => {
+    writeBuild();
+    write({ 'assets/engine.js': 'the same', 'assets/engine-AbC1dE2f.js': 'the same' });
+    expect(measured().problems).toEqual([
+      'assets/engine-AbC1dE2f.js: the same file as assets/engine.js, which the page asks for',
+    ]);
+    write({ 'assets/engine-AbC1dE2f.js': 'another one' });
+    expect(measured().problems).toEqual([]);
+  });
+});
+
 describe('the parts that load with their screens (CHORE-SIZE-17)', () => {
   const root = new URL('../', import.meta.url);
 

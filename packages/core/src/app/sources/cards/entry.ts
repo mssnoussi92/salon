@@ -77,6 +77,8 @@ export function createEntry(
   { titles, limits, clock, log, rules }: TitleCardsDeps,
   kind: TitleKind,
   members: readonly CategoryGroupMember[],
+  /** False: each film is a card, HD and 4K two. */
+  joins: boolean,
 ): Entry {
   const lists = titles[kind];
   const state = writable(LOADING);
@@ -230,7 +232,9 @@ export function createEntry(
           itemKey: itemKeyOf(libraryKey, item.kind, item.id),
           langHint: category.langTags,
         }));
-        keyed.push(...keyCopies(copiesOf, rules));
+        keyed.push(
+          ...(joins ? keyCopies(copiesOf, rules) : copiesOf.map((copy) => ({ copy, match: null }))),
+        );
       } while (keyed.length < to && clock.monotonic() < until);
       each(keyed.slice(from), keyed.length);
     }

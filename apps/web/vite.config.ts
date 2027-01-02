@@ -40,21 +40,40 @@ export interface Variant {
   /** Under dist/. */
   readonly dir: string;
   readonly base: (buildId: string) => string;
+  /** Rolldown's pattern of an asset's name, without its extension. */
+  readonly assetName: string;
   /** Beside dist/web, and so never deployed: what each short class name stands for. */
   readonly classNames: string;
   readonly plugins?: readonly Plugin[];
-  /** The data worker's bundle has its own. */
-  readonly workerPlugins?: () => readonly Plugin[];
   readonly define?: (buildId: string) => Record<string, string>;
 }
 
 const WEB: Variant = {
   dir: 'web',
   base: (buildId) => `/r/${buildId}/`,
+  // No hash: each build has a folder of its own, and a buildId is never used again (ADR-0009). Vite writes
+  // the name of every lazy file into the entry, for its preloads, and a hash is what gzip can't shorten:
+  // 2.5 KB of the first download for about 230 files (CHORE-BUDGET-3).
+  assetName: 'assets/[name]',
   classNames: 'class-names.json',
   // The literal drops what it guards: the web's files have nothing of the app's (ui/src/assets.d.ts).
   define: () => ({ 'import.meta.env.SALON_ANDROID': 'false' }),
 };
+
+/**
+ * Leaves hls.js's own worker (118 KB) out of a bundle. Vite writes the file for platform-web's
+ * `import … from 'hls.js/dist/hls.worker.js?url'` alone, whether or not the engine that has it stays:
+ * the data worker takes platform-web's `fetch` and no engine, and had a copy that nothing asked for.
+ */
+export function noHlsWorker(): Plugin {
+  const nothing = '\0salon:no-hls-worker';
+  return {
+    name: 'salon:no-hls-worker',
+    enforce: 'pre',
+    resolveId: (source) => (source === 'hls.js/dist/hls.worker.js?url' ? nothing : null),
+    load: (id) => (id === nothing ? "export default '';" : null),
+  };
+}
 
 export function appConfig(variant: Variant, { command }: ConfigEnv): UserConfig {
   // The buildId names the asset folder; the dev server needs none. The plugin adds the mode.
@@ -123,6 +142,9 @@ export function appConfig(variant: Variant, { command }: ConfigEnv): UserConfig 
       rolldownOptions: {
         checks,
         output: {
+          entryFileNames: `${variant.assetName}.js`,
+          chunkFileNames: `${variant.assetName}.js`,
+          assetFileNames: `${variant.assetName}[extname]`,
           codeSplitting: {
             // Only the parts themselves: what they import stays where it is.
             includeDependenciesRecursively: false,
@@ -137,7 +159,7 @@ export function appConfig(variant: Variant, { command }: ConfigEnv): UserConfig 
               },
               {
                 name: 'small',
-                test: /\/core\/src\/(?:domain\/(?:adult\/(?:match|rules)|catalogue|errors|language-prefs|library|ids\/ids|language\/(?:plain-letters|visibility)|progress\/progress|text\/(?:channel-name|marks|normalise))|ports\/(?:capabilities|logger|player|store)|data\/upgrade|app\/(?:diagnostics\/redactor|library\/(?:library-db|records|snapshot|storage-abort)|playback\/(?:types|zap))|sources\/xtream\/server-url)\.ts$|\/ui\/src\/(?:features\/accounts\/(?:status-path|usable)|i18n\/(?:bidi|provider-text|use-translator)|shell\/(?:header\/sections|lazy-part|nicknames|screen|stage\/use-stage|touch-layout)|styles\/classes)\.tsx?$/,
+                test: /\/core\/src\/(?:domain\/(?:account|adult\/(?:match|rules)|catalogue|errors|language-prefs|library|ids\/ids|language\/(?:plain-letters|visibility)|progress\/progress|text\/(?:channel-name|marks|normalise))|ports\/(?:capabilities|logger|player|store)|data\/upgrade|app\/(?:accounts\/(?:countdown|nickname|records|sources)|diagnostics\/redactor|library\/(?:library-db|records|snapshot|storage-abort)|playback\/(?:types|zap))|sources\/xtream\/(?:config|server-url))\.ts$|\/ui\/src\/(?:features\/(?:accounts\/(?:status-path|usable)|onboarding\/mask)|i18n\/(?:bidi|provider-text|use-translator)|shell\/(?:header\/sections|lazy-part|nicknames|screen|stage\/use-stage|touch-layout)|styles\/classes)\.tsx?$/,
               },
             ],
           },
@@ -151,10 +173,7 @@ export function appConfig(variant: Variant, { command }: ConfigEnv): UserConfig 
     // B3: the data worker is a classic worker, one IIFE file (module workers need Chrome 80).
     worker: {
       format: 'iife',
-      plugins: () => [
-        ...(variant.workerPlugins?.() ?? []),
-        ...(stamp === undefined ? [] : [listed.worker()]),
-      ],
+      plugins: () => [noHlsWorker(), ...(stamp === undefined ? [] : [listed.worker()])],
       rolldownOptions: { checks },
     },
   };

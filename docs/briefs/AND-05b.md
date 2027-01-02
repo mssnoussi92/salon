@@ -38,7 +38,7 @@ Each is a check that passes or fails:
 
 **The words are in the app's catalogue only** (`app-messages.en.ts` and `.fr.ts`, as the home server's): no engine of a browser can tell that a sound doesn't play.
 
-**What needs protocol 2,** proposed here and not in the code. The page is in the APK, so both sides change together and no version has to understand the other:
+**What needs a later protocol** (2 is the paused `player.load`, AM-85), proposed here and not in the code. The page is in the APK, so both sides change together and no version has to understand the other:
 
 | Need | Proposal |
 |---|---|
@@ -52,7 +52,7 @@ Each is a check that passes or fails:
 ## 5. Files and lane
 - **New:** `features/player/sound-line.tsx`, `app-messages.en.ts`, `app-messages.fr.ts`, their test.
 - **Changed, L5 and L6:** `player-screen.tsx` (the line's place), `player-model.ts` (the loaded part), `table-keys.tsx` and its style (the value's gap), `shell/types.ts`, `shell/underlay/`, `i18n/en.ts`, `i18n/fr.ts`.
-- **Changed, L7:** `core/app/playback/tracks.ts` (one line), `media3-engine.ts` (it says what is loaded), `Stage.kt`, `WordsTest.kt`, `styles.xml`, `PlayerTest.kt`, `apps/web/src/android/platform.ts` (the loaded part).
+- **Changed, L7:** `core/app/playback/tracks.ts` (one line), `media3-engine.ts` (it says what is loaded), `Stage.kt`, `WordsTest.kt`, `styles.xml`, `FilmTest.kt`, `apps/web/src/android/platform.ts` (the loaded part).
 - **Must not touch:** the contract, the rest of the engine, Diagnostics (`AND-06`, at work).
 
 ## 6. Dependencies
@@ -60,7 +60,7 @@ Each is a check that passes or fails:
 
 ## 7. Test plan
 - **Unit:** the tracks from the fake app to the sheet's lists and back; the words, their time and their place; the letters' size on five heights; the loaded part.
-- **Emulators** (`PlayerTest`): the colours of the words and of their band, read from the pixels.
+- **Emulators** (`FilmTest`): the colours of the words and of their band, read from the pixels.
 - **By hand:** the built Android page with the fake app on a TV, a phone upright and on its side, and a Fold.
 - **Device checks:** §11.
 
@@ -75,7 +75,7 @@ Each is a check that passes or fails:
 No address, login or name passes here. The log keeps its one line of a lost sound, with a number and no name (`AND-04`). Rule 4 is untouched: a choice of sound or subtitles opens no second stream.
 
 ## 10. Out of scope
-Everything in §3's table of protocol 2; a setting for the subtitles' size (`PLY-08`); the style that a person chose in Android's own settings for captions; another app for the sound that doesn't play (`AND-11`); picture-in-picture (`AND-09`).
+Everything in §3's table of what needs a later protocol; a setting for the subtitles' size (`PLY-08`); the style that a person chose in Android's own settings for captions; another app for the sound that doesn't play (`AND-11`); picture-in-picture (`AND-09`).
 
 ## 11. Open points
 - **UNVERIFIED on a real device:** everything here. First on the CHiQ: a film in DTS says its words, and one in AC-3 doesn't; the letters' size from the sofa. On the Fold: the letters upright.

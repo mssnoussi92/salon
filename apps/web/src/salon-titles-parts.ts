@@ -18,6 +18,8 @@ import {
   createServerYear,
   entryIn,
   maxCopiesOf,
+  ORIGIN_GENRES,
+  TOP_CARDS,
   type IndexEntriesDeps,
   type OriginRails,
   type OriginRailsDeps,
@@ -57,6 +59,9 @@ export interface SalonTitlesParts extends SalonTitleLists {
     readonly rails: Readonly<Record<TitleKind, Pick<OriginRails, 'open'>>>;
     /** How many cards there are, and whether they are all. */
     readonly cardsOf: typeof cardsOf;
+    /** Handed over, not imported by the screen: the service's code would be in two chunks. */
+    readonly genres: typeof ORIGIN_GENRES;
+    readonly topCards: typeof TOP_CARDS;
   };
   /**
    * The parts that these share: `AppServices.across`'s own. With one saved account that one has none, and
@@ -135,7 +140,7 @@ export function createSalonTitlesParts(
       },
     },
     entryIn,
-    origins: { rails: origins, cardsOf },
+    origins: { rails: origins, cardsOf, genres: ORIGIN_GENRES, topCards: TOP_CARDS },
     across: grouped,
     opened: () => builds.open(),
     view: () => choices.value.get().view,

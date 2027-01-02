@@ -31,7 +31,7 @@ import type { ContentLanguageService } from '../languages/types.ts';
 import { adultCategoryRule } from '../library/snapshot.ts';
 import { createFakeClock } from '../playback/testing/fake-clock.ts';
 import { fakeSession, nameOf, type Saved } from '../sources/accounts-view.test-support.ts';
-import { takingPartOf } from '../sources/taking-part.ts';
+import { areTogether, takingPartOf } from '../sources/taking-part.ts';
 import { createAccountTurns } from '../sources/turns.ts';
 import { createSearchService } from './search-service.ts';
 import type { BuildPhase, BuildPlan, IndexRef, SearchCard, SearchLimits } from './types.ts';
@@ -142,8 +142,16 @@ export function setupSearch(o: Options = {}) {
   const isAll = writable(true);
   const isGrouped = writable(true);
   const takingPart = derived([session.accounts], ([views]) => takingPartOf(views));
-  const together = derived([isAll, takingPart], ([all, ids]) => all && ids.length > 1);
-  const live = { enabled: derived([together, isGrouped], ([a, b]) => a && b) };
+  const together = derived(
+    [isAll, takingPart, session.accounts],
+    ([all, ids, views]) => all && areTogether(views, ids),
+  );
+  const live = {
+    enabled: derived(
+      [together, takingPart, isGrouped],
+      ([are, ids, on]) => are && (on || ids.length === 1),
+    ),
+  };
 
   const languages = openLibraryChoices({ clock, log });
 
@@ -189,6 +197,8 @@ export function setupSearch(o: Options = {}) {
 
   // --- The two that answer ---
   const questions: Question[] = [];
+  /** Those that only have an index opened. */
+  const ahead: Question[] = [];
   let atOnce = 0;
   const most = { atOnce: 0 };
   async function answer(
@@ -200,7 +210,7 @@ export function setupSearch(o: Options = {}) {
     const account = at(n);
     const question = { at: time.time(), what: `${way} ${String(n)} ${request.q}`.trim() };
     const kept: Question = { ...question, request, isAborted: false };
-    questions.push(kept);
+    (way === 'index' && request.q === '' ? ahead : questions).push(kept);
     // As the real ones: an aborted question rejects at once, and the companion's says no more.
     const aborted = new Promise<never>((_, reject) => {
       signal?.addEventListener('abort', () => {
@@ -300,6 +310,7 @@ export function setupSearch(o: Options = {}) {
     plan,
     told,
     questions,
+    ahead,
     read,
     holds,
     most,

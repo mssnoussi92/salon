@@ -6,24 +6,22 @@
 import type { Result } from '@salon/core/domain';
 import type { TitlesPage, TitlesRequest } from '@salon/core/ports';
 import { writingOf, type TitlesIndex } from './index-file.ts';
-import { langTagsAmong } from './lang-tags.ts';
 import { knownOf, pickTitles } from './pick-titles.ts';
 import { ANSWER_BYTES } from './search.ts';
 import type { ReadProblem } from './types.ts';
 
 /** undefined: a file of format 1, which has nothing to filter on. It is no index here, and stays. */
 export async function titlesIn(
-  index: Pick<TitlesIndex, 'header' | 'rows' | 'facts' | 'rail' | 'itemsAt'>,
+  index: Pick<TitlesIndex, 'header' | 'rows' | 'facts' | 'rail' | 'itemsAt' | 'langTagsOf'>,
   request: TitlesRequest,
 ): Promise<Result<TitlesPage | undefined, ReadProblem>> {
-  const { header, rows, itemsAt } = index;
+  const { header, rows, itemsAt, langTagsOf } = index;
   const known = knownOf(index);
   if (known === undefined) return { ok: true, value: undefined };
   const { positions, scores, ...counted } = pickTitles(rows, known, request);
   const found = await itemsAt(positions);
   if (!found.ok) return found;
 
-  const langTagsOf = langTagsAmong(header.categories);
   const items: TitlesPage['items'][number][] = [];
   const itsScores: number[] = [];
   const page: TitlesPage = {
@@ -34,7 +32,7 @@ export async function titlesIn(
   };
   let room = ANSWER_BYTES - Buffer.byteLength(JSON.stringify(page));
   for (const [at, item] of found.value.entries()) {
-    const title = { ...item, langTags: langTagsOf(request.kind, item) };
+    const title = { ...item, langTags: langTagsOf(request.kind, item, positions[at] as number) };
     const score = scores?.[at];
     room -= Buffer.byteLength(JSON.stringify(title)) + 1; // and its comma
     if (score !== undefined) room -= String(score).length + 1;

@@ -122,6 +122,7 @@ async function setup({
       return { ...t.record(n), ...(replaced.has(n) ? { sourceKey: t.record(1).sourceKey } : {}) };
     },
     languages: t.choices,
+    view: t.view,
     limits: { ...CARD_LIMITS, maxCopies: 10_000, ...limits },
     clock: { ...t.clock, monotonic: () => t.clock.monotonic() + (spent += slow) },
     log: t.log,
@@ -1011,6 +1012,24 @@ describe('leaving it, and coming back (DESIGN.md §3, §4)', () => {
     expect(moved.state.get()).toEqual({ s: 'loading' });
     await rest(t);
     expect(cardsIn(t, moved)).toHaveLength(6);
+  });
+
+  it('T17b one alone is left, the account in use having ended: HD and 4K are two cards (US-71 AC12), one again with the other back', async () => {
+    const t = await setup({
+      films: { 2: ['Example (2020)', 'Example 4K (2020)'] },
+      statuses: { 1: EXPIRED, 3: EXPIRED },
+    });
+    const visit = t.cards.open('movie', await entry(t, 'movie', [2, '6240']), null);
+    await rest(t);
+    expect(cardsIn(t, visit)).toEqual(['2:624001', '2:624002']);
+    t.views.update((views) =>
+      views.map((view) =>
+        view.id === t.id(1) ? { ...view, status: { ...view.status, state: 'active' } } : view,
+      ),
+    );
+    const both = t.cards.open('movie', await entry(t, 'movie', [2, '6240']), null);
+    await rest(t);
+    expect(cardsIn(t, both)).toContain('2:624001 2:624002');
   });
 
   it('T17 while accounts are still to answer, one that is missing keeps its films; at the end it doesn’t', async () => {

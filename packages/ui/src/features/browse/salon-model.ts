@@ -158,12 +158,15 @@ export function createSalonModel(
   let favouriteBy: ReadonlyMap<ItemSummary, TitleCard> = new Map();
   let hasFavourites = false;
 
+  const listOf = ({ id, origin }: SalonRailEntry): string =>
+    id === FAVOURITES_ID ? id : `salon ${origin?.list ?? id}`;
+
   const grid = createPosterGrid<SalonRailEntry>({
     ctx,
     shared,
     section,
     selected,
-    listOf: ({ id }) => (id === FAVOURITES_ID ? id : `salon ${id}`),
+    listOf,
     keyOf,
     places: {
       of: (item) => copiesOf(item)[0]?.itemKey ?? item.id,
@@ -257,11 +260,12 @@ export function createSalonModel(
     // An emptied Favourites stays while it is open ("No favourite films yet", 05 §4.15.2).
     hasFavourites: () =>
       hasFavourites ? favourites.get().length > 0 || isFavourites(selected.get()) : null,
-    onOpen(row) {
+    onOpen(row, isAnew = false) {
       leaveEntry();
       order.set(orderBack ?? 'provider');
       orderBack = null;
       selected.set(row);
+      if (isAnew) grid.remember(null);
       if (row === null) grid.clear();
       else if (row.entry === null) giveFavourites();
       else openTitles(row);
@@ -380,7 +384,7 @@ export function createSalonModel(
         // None for Favourites: a film's own category (US-70 AC2).
         ...(kind === 'series' || current.entry === null
           ? {}
-          : { list: parts.filmsAt(item, copy, `salon ${current.id}`) }),
+          : { list: parts.filmsAt(item, copy, listOf(current)) }),
       });
     },
 

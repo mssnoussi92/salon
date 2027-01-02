@@ -4,8 +4,14 @@
 // titles in the same way, and reads a category that is too large for it, a page at a time. Neither the
 // query nor a filter nor a title is logged.
 import { rm } from 'node:fs/promises';
-import { CATALOGUE_KINDS, parseIndexId, type Result } from '@salon/core/domain';
-import type { LogFields, SearchRequest, ShelvesRequest, TitlesRequest } from '@salon/core/ports';
+import { CATALOGUE_KINDS, foldWords, parseIndexId, type Result } from '@salon/core/domain';
+import type {
+  LogFields,
+  SearchRequest,
+  SearchResults,
+  ShelvesRequest,
+  TitlesRequest,
+} from '@salon/core/ports';
 import {
   CategoryPageQuerySchema,
   IndexBuildRequestSchema,
@@ -42,10 +48,11 @@ const RETRY_AFTER_S = 15;
  */
 export const SEARCH_BODY_LIMIT = 64 * 1024;
 /**
- * A device searches each of its accounts: this is two searches a second in 5 of them, or one every
- * 2 s in all 20 it can have. A person types more slowly; a loop is stopped.
+ * A device searches each of its accounts at each letter: this is 90 letters a minute in 20 of them,
+ * faster than a person types one by one. Measured with letters, all of it takes 9 s of the minute. A long
+ * text that is pasted takes some five times as long as a letter (DESIGN.md §12). A loop is stopped.
  */
-export const SEARCHES_PER_MINUTE = 600;
+export const SEARCHES_PER_MINUTE = 1_800;
 /**
  * The pages of a filter's titles, and the shelves of a rail, each counted by itself. A row that the
  * focus rests on asks every account that has something in it: 40 rows in a minute are 880 pages with 22
@@ -81,12 +88,9 @@ export const index: CompanionModule = {
     const files = createIndexFiles({ dir, budgetBytes, now });
     // Production alone has the memory for a build beside the indexes that stay (ADR-0011 §6).
     const isRoomy = config.instance === 'prod';
-    const residents = createResidents({
-      dir,
-      files,
-      isOnlyOneAllowed: () => !isRoomy && builds.count() > 0,
-      log,
-    });
+    /** A build runs, and there is no room for two indexes beside it. */
+    const isShort = (): boolean => !isRoomy && builds.count() > 0;
+    const residents = createResidents({ dir, files, isOnlyOneAllowed: isShort, log });
     const films = createFilmDatabase({
       config,
       key: tmdbKey,
@@ -146,6 +150,18 @@ export const index: CompanionModule = {
       return answer;
     }
 
+    /** The answer to a search without a word, from an index that stays closed. */
+    function nothingFor(
+      { indexId: given }: OfIndex['Params'],
+      { kinds }: SearchRequest,
+    ): SearchResults {
+      const indexId = parseIndexId(given);
+      if (indexId === null || files.get(indexId) === undefined) {
+        throw new ApiError(404, 'not-found');
+      }
+      return { scope: 'full', groups: Object.fromEntries(kinds.map((kind) => [kind, []])) };
+    }
+
     app.post<{ Body: BuildRequest & { readonly onceADay?: true } }>(
       '/builds',
       {
@@ -189,7 +205,12 @@ export const index: CompanionModule = {
         config: { rateLimit: { max: SEARCHES_PER_MINUTE, timeWindow: 60_000 } },
         schema: { body: SearchRequestSchema },
       },
-      ({ params, body }) => answerFrom(params, 'search', (index) => searchIn(index, body)),
+      ({ params, body }) => {
+        // No word yet: Search has opened on a device, and the index with it, before the first letter.
+        // Not while there is no room, where each account's would only push out the one before.
+        if (isShort() && foldWords(body.q).length === 0) return nothingFor(params, body);
+        return answerFrom(params, 'search', (index) => searchIn(index, body));
+      },
     );
 
     app.post<OfIndex & { Body: TitlesRequest }>(

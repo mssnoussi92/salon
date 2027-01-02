@@ -3,8 +3,8 @@
 // from ./grouped-live.ts, so Settings and the root read it without the lists. Main thread.
 //
 // - The record is salon-library's (03 §5.2): a boolean only, never an account. Logs carry codes.
-// - Grouped: the view "All accounts" with two or more accounts taking part (AccountsView's
-//   `together`), and the setting on, which is the default.
+// - Grouped: AccountsView's `together`, and the setting on, which is the default. With one account alone
+//   left and the account in use ended, whatever the setting: there is one Live TV to show, the one left's.
 import { toAppError } from '../../domain/index.ts';
 import { derived, writable } from '../../ports/index.ts';
 import { failAs } from '../accounts/rules.ts';
@@ -29,7 +29,10 @@ export function createGroupedLiveSetting(deps: GroupedLiveSettingDeps): GroupedL
   let kept = DEFAULT_GROUPED_LIVE;
   /** Counts `setSetting`: a stored value read after one, or an older write that fails, sets none. */
   let writes = 0;
-  const enabled = derived([view.together, setting], ([together, on]) => together && on);
+  const enabled = derived(
+    [view.together, view.takingPart, setting],
+    ([together, ids, on]) => together && (on || ids.length === 1),
+  );
   const shows = derived([enabled, accounts], ([grouped, views]) =>
     grouped ? 'all' : (views.find((account) => account.isActive)?.id ?? null),
   );

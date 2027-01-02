@@ -381,6 +381,16 @@
   user-select: none;
 }
 
+/* A key stands before them (UI-22): they fade under it too. */
+.chipsAfter {
+  margin-inline-start: -0.25rem;
+}
+
+.chipsAfter > :first-child {
+  margin-inline-start: 0;
+  margin-inline-end: 0;
+}
+
 .chipsZone {
   flex: 1 1 0;
   min-inline-size: 0;
@@ -397,6 +407,16 @@
   /* stylelint-disable-next-line property-no-vendor-prefix -- Chromium 79 to 119 know only this one */
   -webkit-mask-image: var(--fade);
   mask-image: var(--fade);
+}
+
+.chipsAfter .strip {
+  --fade: linear-gradient(
+    to left,
+    var(--color-veil-clear),
+    var(--color-text-primary) 0.75rem,
+    var(--color-text-primary) calc(100% - 0.75rem),
+    var(--color-veil-clear)
+  );
 }
 
 [dir='rtl'] .strip {

@@ -198,12 +198,7 @@ import {
   keyMapFor,
   webDevice,
 } from './platform/index.ts';
-import {
-  createPageSession,
-  createRedactor,
-  createSavedSession,
-  type WebSession,
-} from './session.ts';
+import { createRedactor, createSavedSession, type WebSession } from './session.ts';
 import { bootLanguage, connectLanguageSetting } from './interface-language.ts';
 import { createGroupedLiveSlot, type GroupedLiveSlot } from './grouped-live.ts';
 import { fetchLicences } from './licences.ts';
@@ -575,7 +570,13 @@ export async function startApp(browser: Browser, parts: AppParts): Promise<App |
   }
   const session: WebSession =
     accounts === undefined
-      ? createPageSession({ data, clock, log, redactor, randomBytes })
+      ? (await import('./login-parts.ts')).createPageSession({
+          data,
+          clock,
+          log,
+          redactor,
+          randomBytes,
+        })
       : createSavedSession({
           session: accounts.services.session,
           accounts: accounts.services.accounts,
@@ -985,7 +986,9 @@ export async function startApp(browser: Browser, parts: AppParts): Promise<App |
         ...(several === undefined
           ? {}
           : { takingPart: several.view.takingPart, view: several.view.view }),
-        ...(groupedLive === undefined ? {} : { salon: groupedLive.salonTitles }),
+        ...(groupedLive === undefined
+          ? {}
+          : { salon: groupedLive.salonTitles, offersSalon: groupedLive.offersSalonTitles }),
       }),
       movieDetail,
       // Series (US-32): the same grid, its sort in the same record; US-33's page is its `details`.
@@ -997,7 +1000,9 @@ export async function startApp(browser: Browser, parts: AppParts): Promise<App |
         ...(several === undefined
           ? {}
           : { takingPart: several.view.takingPart, view: several.view.view }),
-        ...(groupedLive === undefined ? {} : { salon: groupedLive.salonTitles }),
+        ...(groupedLive === undefined
+          ? {}
+          : { salon: groupedLive.salonTitles, offersSalon: groupedLive.offersSalonTitles }),
       }),
       seriesDetail,
       // Search (US-37): channels, films and series of every account, each in its own screens.
@@ -1098,6 +1103,8 @@ export async function startApp(browser: Browser, parts: AppParts): Promise<App |
       clock,
       frame,
       diagnostics,
+      // Then what a press on an account needs (docs/04 B7), so that no press waits for it.
+      shown: () => void accounts?.services.loadChanges(),
     }),
     // "Leave Salon?" → Leave: back past the history trap (ADR-0006 §4; `Platform.exit` on the web).
     exit: () => input.exit(),

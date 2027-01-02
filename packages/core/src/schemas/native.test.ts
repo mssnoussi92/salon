@@ -43,7 +43,7 @@ describe('commonProtocol: the lower of the two newest, when both still speak it'
   });
 
   it('this build speaks protocol 1', () => {
-    expect(NATIVE_PROTOCOL).toEqual({ oldest: 1, newest: 1 });
+    expect(NATIVE_PROTOCOL).toEqual({ oldest: 1, newest: 2 });
   });
 });
 

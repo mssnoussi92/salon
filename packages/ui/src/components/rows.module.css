@@ -248,14 +248,48 @@
   line-height: var(--type-label-line);
 }
 
-/* A line after it, to the end of the row: a heading, not one more name. */
+/* A line after it, to the end of the row: a heading, not one more name. The space before the line is the
+   line's own, so that words which need it have it. */
 .head::after {
   content: '';
   flex: 1 1 0;
   block-size: 1px;
-  margin-inline-start: var(--space-3);
-  background-color: currentcolor;
+  background-image: linear-gradient(currentcolor, currentcolor);
+  background-repeat: no-repeat;
+  background-position: 100% 0;
+  background-size: calc(100% - var(--space-3)) 100%;
   opacity: 0.4;
+}
+
+.beside {
+  flex: none;
+  white-space: pre;
+}
+
+/* Two lines in the height of one (UI-22): what is under the name is small, and there is no air left. An
+   attribute, as for the open row below. */
+.category[data-lined] {
+  padding-block-start: 0;
+  padding-block-end: 0;
+}
+
+.small {
+  max-inline-size: 100%;
+  color: var(--color-text-tertiary);
+  font-size: var(--type-label-size);
+  font-weight: var(--font-weight-regular);
+  line-height: var(--type-label-line);
+}
+
+/* A sign in the dot's place, wider than it on both sides: a step further from the words, which stay in line
+   with the others'. */
+.sign {
+  display: flex;
+  flex: none;
+  justify-content: center;
+  inline-size: var(--lamp-dot-size);
+  margin-inline-start: calc(-1 * var(--space-1));
+  margin-inline-end: calc(var(--space-3) + var(--space-1));
 }
 
 /* Where the languages end: a line over the row. */
@@ -276,6 +310,7 @@
 
 /* The selected one is drawn from aria-current, not a class: a row that re-renders on its own (a
    rail whose selection follows the focus) keeps the focus engine's class (US-19). */
+.category[data-on],
 .category[aria-current='true'] {
   color: var(--color-text-primary);
   font-weight: var(--font-weight-semibold);

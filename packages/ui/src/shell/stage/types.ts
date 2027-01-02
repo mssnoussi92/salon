@@ -199,6 +199,15 @@ export interface NoticeLine {
   readonly onOpen: () => void;
 }
 
+/** Touch: a key of the page's own on the title's line, which opens a sheet. */
+export interface TitleKey {
+  /** What a reader hears: "Arabic · Languages". */
+  readonly name: string;
+  /** Its sheet is open. */
+  readonly isOpen: boolean;
+  readonly onPress: () => void;
+}
+
 /** Touch: the line at the top (05 §3.6). The shell adds ‹ Back one level down, else the accounts button. */
 export interface TitleLine {
   readonly title: string;
@@ -207,6 +216,15 @@ export interface TitleLine {
   readonly onBack?: (() => void) | null;
   /** The page's own ⋯. Without it, ⋯ opens the category's choices when the screen gives some. */
   readonly onMore?: () => void;
+  /** The title is a key too, with a chevron after it: where one can go from here (05 §4.7.1). */
+  readonly opens?: TitleKey;
+  /** A key with its word, before the accounts: the filters, where the screen is wide (05 §4.7.1). */
+  readonly beside?: TitleKey & {
+    readonly icon: IconName;
+    readonly text: string;
+    /** Something is on: the icon is lit. */
+    readonly isOn: boolean;
+  };
   /**
    * The page's window rises under the line, on a phone (05 §4.8, §4.9): only its round keys stand over it.
    * The page takes it away once its own title has gone up under the line.

@@ -82,7 +82,7 @@ describe('homeReadyKeeper', () => {
     };
   }
 
-  function setup(atHome: boolean, inner = keeper()) {
+  function setup(atHome: boolean, inner = keeper(), shown?: () => void) {
     const spans: PerfSpan[] = [];
     const frames: (() => void)[] = [];
     let now = 0;
@@ -91,6 +91,7 @@ describe('homeReadyKeeper', () => {
       clock: { monotonic: () => now },
       frame: (fn) => frames.push(fn),
       diagnostics: { recordSpan: (span) => spans.push(span) },
+      ...(shown === undefined ? {} : { shown }),
     });
     const container = document.createElement('div');
     container.id = 'home';
@@ -128,6 +129,21 @@ describe('homeReadyKeeper', () => {
     t.wrapped.forget?.('home');
     expect(t.inner.calls).toEqual(['enter home', 'save home', 'restore saved', 'forget home']);
   });
+
+  it.each([true, false])(
+    'says at the next frame that the first screen is there, once; at Home: %s (CHORE-BUDGET-3)',
+    (atHome) => {
+      const shown = vi.fn();
+      const t = setup(atHome, keeper(), shown);
+      t.wrapped.enter(t.container);
+      expect(shown).not.toHaveBeenCalled();
+      t.paint(900);
+      t.wrapped.enter(t.container);
+      t.paint(1_500);
+      expect(shown).toHaveBeenCalledTimes(1);
+      expect(t.spans).toHaveLength(atHome ? 1 : 0);
+    },
+  );
 
   it('has no forget when the keeper has none', () => {
     const calls: string[] = [];

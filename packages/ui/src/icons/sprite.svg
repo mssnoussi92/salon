@@ -250,6 +250,11 @@
     <path d="m2.05 9.6A8.3 8.3 0 1111 18.55 7.59 7.59 0 102.05 9.6z"/>
     <path fill="none" stroke="currentColor" stroke-width="2.3" d="m17.3 17.3L21 21"/>
   </symbol>
+  <symbol id="filter" viewBox="0 0 24 24">
+    <path fill="var(--lit2)" fill-opacity="var(--glow,.32)" d="m4.7 3.5h14.6q3 0 1.1 2.3l-5.7 6.9v5.4q0 1-.9 1.5l-2.3 1.3q-2.1 1.2-2.1-1.2v-7L3.6 5.8Q1.7 3.5 4.7 3.5z"/>
+    <path fill="var(--lit)" fill-opacity="var(--glow,.5)" d="m9.4 3.5h9.9q3 0 1.1 2.3l-5.7 6.9q-.2-5.9-5.3-9.2z"/>
+    <path d="m3.2 4.1q.5-.6 1.5-.6h14.6q3 0 1.1 2.3l-.9 1.1q0-1.6-1.9-1.6H6.9q-2.2 0-3.7-1.2z"/>
+  </symbol>
   <symbol id="mark" viewBox="27 27 54 54">
     <path d="M30.5 73V53.5a23.5 23.5 0 0 1 47 0V73a5 5 0 0 1 -10 0V53.5a13.5 13.5 0 0 0 -27 0V73a5 5 0 0 1 -10 0z"/>
     <path fill="var(--lit)" d="M44.2 67.8a9.8 9.8 0 1 0 19.6 0a9.8 9.8 0 1 0 -19.6 0z"/>

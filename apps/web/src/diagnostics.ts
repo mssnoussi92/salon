@@ -37,11 +37,13 @@ export interface HomeReadyDeps {
   /** `requestAnimationFrame`: the frame that shows Home. */
   readonly frame: (fn: () => void) => void;
   readonly diagnostics: Pick<DiagnosticsService, 'recordSpan'>;
+  /** The first screen is there, whichever it is: what can wait for it loads now (CHORE-BUDGET-3). */
+  readonly shown?: () => void;
 }
 
-/** The keeper, its first `enter` (the first screen took the focus) recording `home-ready`. */
+/** The keeper, its first `enter` (the first screen took the focus) recording `home-ready`, then `shown`. */
 export function homeReadyKeeper(keeper: FocusKeeper, deps: HomeReadyDeps): FocusKeeper {
-  let first = deps.atHome;
+  let first = deps.atHome || deps.shown !== undefined;
   return {
     save: (scope) => keeper.save(scope),
     restore: (saved, options) => keeper.restore(saved, options),
@@ -49,9 +51,13 @@ export function homeReadyKeeper(keeper: FocusKeeper, deps: HomeReadyDeps): Focus
       keeper.enter(container);
       if (!first) return;
       first = false;
-      deps.frame(() =>
-        deps.diagnostics.recordSpan({ type: 'home-ready', start: 0, end: deps.clock.monotonic() }),
-      );
+      deps.frame(() => {
+        if (deps.atHome) {
+          const end = deps.clock.monotonic();
+          deps.diagnostics.recordSpan({ type: 'home-ready', start: 0, end });
+        }
+        deps.shown?.();
+      });
     },
     ...(keeper.forget === undefined ? {} : { forget: (scope: string) => keeper.forget?.(scope) }),
   };

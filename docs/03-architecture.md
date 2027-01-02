@@ -142,7 +142,7 @@ Full rationale in ADR-0013. The table below is what every package must respect. 
 
 | Not available (or not safe) | Why | Use instead |
 |---|---|---|
-| Service worker, Cache Storage (`caches`), Web Push, Wake Lock | Need a secure context | Content-hashed assets plus the HTTP cache; an update check through `/version.json`; playing video keeps the screen awake |
+| Service worker, Cache Storage (`caches`), Web Push, Wake Lock | Need a secure context | Assets under a path of their own for each build, plus the HTTP cache; an update check through `/version.json`; playing video keeps the screen awake |
 | `crypto.subtle`, `crypto.randomUUID()` | Need a secure context | `crypto.getRandomValues()` for IDs and codes. Hashing that needs a key is done on the server. |
 | Clipboard API, `navigator.storage.persist()` / `estimate()` | Need a secure context | A selectable text field (US-45 AC3). Handle `QuotaExceededError`; keep an eviction canary (§6.5). |
 | `?.`, `??`, logical assignment, top-level `await` | Chromium 80 / 85 / 89 | Transpile to **ES2019** |
@@ -981,7 +981,9 @@ interface EngineEvents {
 interface PlayerEngine {
   /** Starts playback and resolves on the first rendered frame. Rejects with an EngineFailure (an Error carrying the
    *  EngineError); 'blocked' when the platform wants a user gesture, and the controller retries muted. */
-  load(src: PlaybackSource, o: { startAtSec?: number; muted?: boolean; signal: AbortSignal }): Promise<void>;
+  load(src: PlaybackSource, o: { startAtSec?: number; muted?: boolean;
+    paused?: boolean;                   // open without playing (AM-85); an engine that can't plays, and the controller pauses it
+    signal: AbortSignal }): Promise<void>;
   play(): Promise<void>;                // resumes after pause()
   pause(): void; paused(): boolean; setMuted(muted: boolean): void; seek(sec: number): void;
   position(): number; duration(): number | undefined;
@@ -1425,7 +1427,7 @@ sequenceDiagram
   participant P as Provider
   B->>S: GET / (index.html, no-cache)
   S-->>B: index.html pointing at /r/BUILD/ assets
-  B->>S: shell JS and CSS (hashed, cached for a year)
+  B->>S: shell JS and CSS (under the build's path, cached for a year)
   UI->>UI: read the salon.boot marker from localStorage, pick the UI mode
   UI->>L: accounts, active account, favourites, progress
   UI->>UI: render Home from library snapshots, no network

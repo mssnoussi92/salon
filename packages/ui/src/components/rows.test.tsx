@@ -159,6 +159,65 @@ describe('CategoryRow', () => {
     expect(spokenText(news)).toBe('FR | News');
     expect(news.querySelector('bdi, [dir="auto"]')?.textContent).toBe('FR | News');
   });
+
+  it('a line under the name comes and goes without touching the class: the focus stays drawn (UI-22)', () => {
+    k = kit();
+    const row = (line?: string) => (
+      <Bound
+        id="year"
+        tile={(control) => (
+          <CategoryRow control={control} name="2026" label="Arabic · 2026" line={line} />
+        )}
+      />
+    );
+    k.show(row());
+    k.focus('year');
+    const before = k.item('year').className;
+    k.show(row('Comedy'));
+    expect(k.item('year').className).toBe(before);
+    expect(spokenText(k.item('year'))).toBe('2026 Comedy');
+    expect(k.item('year').getAttribute('aria-label')).toBe('Arabic · 2026 · Comedy');
+    k.show(row());
+    expect(k.item('year').getAttribute('aria-label')).toBe('Arabic · 2026');
+    expect(k.item('year').textContent).toBe('2026');
+  });
+
+  it('the first of a group says the line beside the group’s name (UI-22)', () => {
+    k = kit();
+    k.show(
+      <Bound
+        id="all"
+        tile={(control) => (
+          <CategoryRow control={control} name="All years" head="Arabic" line="Comedy +1" />
+        )}
+      />,
+    );
+    expect(spokenText(k.item('all'))).toBe('Arabic · Comedy +1 All years');
+    expect(k.item('all').hasAttribute('data-lined')).toBe(false);
+  });
+
+  it('a sign in the dot’s place, lit while it is on (UI-22)', () => {
+    k = kit();
+    const row = (isOn: boolean) => (
+      <Bound
+        id="filters"
+        tile={(control) => (
+          <CategoryRow control={control} name="Filters" sign={{ icon: 'filter', isOn }} />
+        )}
+      />
+    );
+    k.show(row(false));
+    const filters = k.item('filters');
+    const before = filters.className;
+    expect(byClass(filters, styles, 'lamp')).toBeNull();
+    expect(byClass(filters, styles, 'sign')?.querySelector('svg')).not.toBeNull();
+    expect(filters.hasAttribute('data-on')).toBe(false);
+    k.show(row(true));
+    expect([k.item('filters').hasAttribute('data-on'), k.item('filters').className]).toEqual([
+      true,
+      before,
+    ]);
+  });
 });
 
 describe('AccountRow', () => {

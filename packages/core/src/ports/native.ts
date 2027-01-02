@@ -40,18 +40,21 @@ export interface SalonNativePort {
 /**
  * The protocols one side speaks. A new message, a new field or a new value raises `newest`; what
  * changes the meaning of an old one, or takes it away, raises `oldest` with it.
+ * - 1: `AND-01`.
+ * - 2: `paused` in `player.load` (AM-85).
  */
 export interface NativeProtocolRange {
   readonly oldest: number;
   readonly newest: number;
 }
-export const NATIVE_PROTOCOL: NativeProtocolRange = { oldest: 1, newest: 1 };
+export const NATIVE_PROTOCOL: NativeProtocolRange = { oldest: 1, newest: 2 };
 
 /**
  * The protocol both sides use: the lower of the two newest. Each side works it out from `hello` and
- * `hello.ok`, whose `protocol` field never changes, and never sends what that protocol lacks. Null
- * when they have none in common: the page says that the app must be updated, and the app takes
- * `app.exit` only. Page and app are in one APK: this is for a page left in a cache and for a rollback.
+ * `hello.ok`, whose `protocol` field never changes, and never sends what that protocol lacks, except
+ * a field whose own words allow it: a reader drops a field that it doesn't know. Null when they have
+ * none in common: the page says that the app must be updated, and the app takes `app.exit` only. Page
+ * and app are in one APK: this is for a page left in a cache and for a rollback.
  */
 export function commonProtocol(
   ours: NativeProtocolRange,
@@ -151,6 +154,16 @@ export type NativePlayerCommand =
           readonly startAtSec?: number;
           /** False when absent. */
           readonly muted?: boolean;
+          /**
+           * Opens without playing: the picture at `startAtSec` shows, and there is no sound from the
+           * first moment. `player.firstFrame` comes as ever (once it is ready, for a stream that has no
+           * picture), then `player.paused`, and no `player.playing` before a `player.play`. Until then
+           * the app doesn't ask Android for the sound, so another app's music goes on. A
+           * `player.play` that comes before the first picture counts: the stream then plays at once.
+           * False when absent, so a page of protocol 1 opens as before. It may be sent to any app: one
+           * of protocol 1 drops it and plays, and the page pauses at the first picture, as before.
+           */
+          readonly paused?: boolean;
         }
     >
   | Message<'player.play', Seq>

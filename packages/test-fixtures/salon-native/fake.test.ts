@@ -45,8 +45,8 @@ class Page {
     this.say({ type: 'hello', protocol: { oldest: 1, newest: 1 }, buildId: 'b1' });
   }
 
-  load(seq: number): void {
-    this.say({ type: 'player.load', seq, url: FILM, mode: 'vod', container: 'mkv' });
+  load(seq: number, more: { readonly startAtSec?: number; readonly paused?: boolean } = {}): void {
+    this.say({ type: 'player.load', seq, url: FILM, mode: 'vod', container: 'mkv', ...more });
   }
 
   /** What came since the last time, and only the types asked for (their start), when asked. */
@@ -226,6 +226,48 @@ describe('the second lock on the stream', () => {
       { type: 'player.time', seq: 1, sec: 601, durationSec: 7200 },
       { type: 'player.ended', seq: 1 },
     ]);
+  });
+});
+
+describe('a load that opens paused (protocol 2)', () => {
+  const film = { startAtSec: 600, paused: true };
+
+  it('shows its picture, and never says that it plays before the page’s Play', async () => {
+    const { app, page } = await start();
+    page.load(1, film);
+    expect(await page.hears()).toEqual([
+      { type: 'player.tracks', seq: 1, audio: [], text: [] },
+      { type: 'player.firstFrame', seq: 1 },
+      { type: 'player.paused', seq: 1 },
+    ]);
+    expect(app.player).toMatchObject({ paused: true, sec: 600 });
+    page.say({ type: 'player.play', seq: 1 });
+    expect(app.player.paused).toBe(false);
+    expect(await page.hears()).toEqual([{ type: 'player.playing', seq: 1 }]);
+  });
+
+  it('a Play before the first picture counts, and is heard of after it', async () => {
+    const { app, page } = await start({ plays: false });
+    page.load(1, film);
+    page.say({ type: 'player.play', seq: 1 });
+    expect(await page.hears()).toEqual([]);
+    app.player.start();
+    expect((await page.hears()).slice(1)).toEqual([
+      { type: 'player.firstFrame', seq: 1 },
+      { type: 'player.playing', seq: 1 },
+    ]);
+  });
+
+  it('so does one that comes while it waits for the stream before it', async () => {
+    const { app, page } = await start({ closes: false });
+    page.load(1);
+    page.load(2, film);
+    page.load(3, film);
+    page.say({ type: 'player.play', seq: 3 });
+    await page.hears();
+    app.player.closed();
+    expect(app.player.open).toMatchObject({ seq: 3 });
+    expect((await page.hears()).at(-1)).toEqual({ type: 'player.playing', seq: 3 });
   });
 });
 

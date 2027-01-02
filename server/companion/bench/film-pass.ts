@@ -139,9 +139,9 @@ async function putIndexes(dir: string, titles: readonly ItemSummary[]): Promise<
 }
 
 /**
- * The answers about all of them but `LEFT`: comedies, each of a year, an origin and a vote of its own,
- * every third one nothing. Then those about titles that no file here has, and the file of the release
- * before: 16 bytes each, cache.ts.
+ * The answers about all of them but `LEFT`: comedies, each of a year, an origin, a vote and a number of
+ * its own, every third one nothing. Then those about titles that no file here has, and the file of the
+ * release before: 16 bytes each, cache.ts.
  */
 async function putAnswers(file: string, before: string, titles: readonly ItemSummary[]) {
   const cache = await openTmdbCache(file, Date.now);
@@ -155,6 +155,7 @@ async function putAnswers(file: string, before: string, titles: readonly ItemSum
     return {
       ...{ ...facts, language, countries: [country], year: 60 + (at % 68) },
       ...{ rating: 5_000 + ((at * 7) % 4_500), votes: 200 + (at % 9_000) },
+      tmdbId: 1 + ((at * 7_919) % 1_400_000),
     };
   };
   for (const [at, title] of titles.entries()) {
