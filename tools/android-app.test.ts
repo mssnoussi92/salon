@@ -11,6 +11,7 @@ import {
   readdirSync,
   rmSync,
   statSync,
+  symlinkSync,
   writeFileSync,
 } from 'node:fs';
 import { createHash } from 'node:crypto';
@@ -93,7 +94,8 @@ while [ "$1" != --out ]; do shift; done
     'bin/adb',
     `echo "adb $*" >> "${log}"
 case "$*" in
-devices) echo "List of devices attached"; cat "${devices}" ;;
+devices) [ ! -e "${base}/mute" ] || { echo "cannot connect to daemon" >&2; exit 1; }
+  echo "List of devices attached"; cat "${devices}" ;;
 *getprop*) [ ! -e "${base}/gone" ] || { echo "error: device '${SERIAL}' not found" >&2; exit 1; }; echo "Some phone" ;;
 *install*) cat "${base}/answer" 2> /dev/null || echo Success ;;
 esac`,
@@ -188,6 +190,16 @@ describe('android-app.sh', () => {
     expect(calls()).not.toContain('install');
   });
 
+  it("says that adb doesn't answer, when it doesn't", () => {
+    run('key');
+    writeFileSync(join(base, 'mute'), '');
+    expect(run('install', app('app.apk', undefined, PRINT))).toMatchObject({
+      code: 1,
+      said: "android-app.sh: adb doesn't answer\n",
+    });
+    expect(calls()).not.toContain('install');
+  });
+
   it.each(['-genkeypair', '-exportcert'])('leaves nothing when keytool fails at %s', (step) => {
     writeFileSync(join(base, 'broken'), step);
     const { code, said } = run('key');
@@ -203,6 +215,35 @@ describe('android-app.sh', () => {
     run('sign', app('app.apk'));
     expect(run('sign', app('other.apk', 'household.salon.app')).code).toBe(1);
     expect(run('install').said).toContain('no such file');
+  });
+
+  it('leaves no older app to install when the new one is not there', () => {
+    run('key');
+    run('sign', app('app.apk'));
+    const unsigned = app('repo/out/apk/salon-staging-unsigned.apk');
+    expect(run('sign', join(base, 'missing.apk')).said).toContain('no such file');
+    // Its own output, and nothing beside it.
+    expect(readdirSync(join(base, 'repo/out/apk'))).toEqual(['salon-staging-unsigned.apk']);
+    expect(run('sign', unsigned).code).toBe(0);
+  });
+
+  it('refuses its own output as what to sign, and keeps it', () => {
+    run('key');
+    run('sign', app('app.apk'));
+    const signed = join(base, 'repo/out/apk/salon-staging.apk');
+    const before = readFileSync(signed, 'utf8');
+    symlinkSync(signed, join(base, 'link.apk'));
+    for (const same of [
+      signed,
+      join(base, 'repo/out/../out/apk/salon-staging.apk'),
+      join(base, 'link.apk'),
+    ]) {
+      expect(run('sign', same)).toMatchObject({
+        code: 1,
+        said: expect.stringContaining('the signed app itself') as string,
+      });
+    }
+    expect(readFileSync(signed, 'utf8')).toBe(before);
   });
 
   it.each([
