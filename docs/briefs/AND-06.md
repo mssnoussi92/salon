@@ -26,7 +26,7 @@ For this item, each a test that passes or fails:
 | 1 | The formats come from `hello.ok`: a codec in `decoders` or `outputs` is "Yes", another one "No", a size over `maxHeight` "No" | unit |
 | 2 | What the facts can't tell is "Not known", never a guess: 10-bit HEVC, a codec without `maxHeight` in 4K, a picture that only software draws on a phone, an AVI file (its picture is often of an old kind) | unit |
 | 3 | Nothing asks `<video>`, Media Source Extensions or the media capabilities, and no line speaks of hls.js | unit |
-| 4 | Four more facts: **Android** (the app's version and its number, the API level, the memory, "little memory" when Android says so), **Pictures in hardware** (each codec, with its tallest picture), **Sound decoded here**, **Sound sent undecoded** ("none" when nothing takes it) | component |
+| 4 | Four more facts: **Android app** (its version and number, the API level, the memory, "short of memory" when Android says so), **Pictures in hardware** (each codec, with its tallest picture), **Sound decoded here**, **Sound sent undecoded** ("none" when nothing takes it) | component |
 | 5 | The text report has the same lines, with the app's exact names in brackets | unit |
 | 6 | One picture still shows it all: the facts and the formats fit as `US-52b` has them, on the TV, a phone and the open Fold | browser-mode layout |
 | 7 | The web build shows what it showed; its first download doesn't grow | existing tests, `build:check` |
@@ -61,7 +61,7 @@ For this item, each a test that passes or fails:
 The web's first download: no growth (the new words sit in Diagnostics' own chunk, the new code behind `SALON_ANDROID`). The APK: a few KB. No request.
 
 ## 9. Privacy and safety notes
-Nothing here is secret, and nothing leaves the device by itself. No device name, serial number or account is shown: the facts don't have them, and this item doesn't ask for them. The page's masking (`scrub.ts`) stays on top.
+Nothing here is secret, and nothing leaves the device by itself. No serial number, address, account or file name is shown: the facts don't have them, and this item doesn't ask for them. One line that was there before, the page's own name (its user agent), says the device's **model**, as on the web; US-52 AC5 asks for it. The page's masking (`scrub.ts`) stays on top.
 
 ## 10. Out of scope
 New facts from Android (HDR, 10-bit, the screen's rates: `AND-10`), a button that sends the report, a test that plays something, a word when the library's copies are blocked (`AND-03b`'s follow-up), the capability rows.
