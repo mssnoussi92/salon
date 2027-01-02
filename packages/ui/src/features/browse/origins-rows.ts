@@ -35,15 +35,16 @@ export interface OriginRows {
   all(rail: OriginRail, withFavourites: boolean): readonly SalonRailEntry[];
 }
 
-export function createOriginRows(names: OriginNames): OriginRows {
+/** `withFilters`: on the TV. Elsewhere the filters have a key of their own, away from the rail. */
+export function createOriginRows(names: OriginNames, withFilters: boolean): OriginRows {
   let filters: OriginFilters | null = null;
   let plain = new WeakMap<OriginEntry, SalonRailEntry>();
   /** The same at the head of its place. */
   let first = new WeakMap<OriginEntry, SalonRailEntry>();
-  /** The row of the filters, by the place that is open: not all of them rule each. */
+  /** The row of the filters, by the place of what is open: not all of them rule each. */
   let byPlace = new Map<OriginPlace, SalonRailEntry>();
 
-  function filtersRow({ filters: of, place }: OriginRail): SalonRailEntry {
+  function filtersRow({ filters: of, open: { place } }: OriginRail): SalonRailEntry {
     let row = byPlace.get(place);
     if (row === undefined) {
       row = {
@@ -117,7 +118,7 @@ export function createOriginRows(names: OriginNames): OriginRows {
       return [
         ...(withFavourites ? [FAVOURITES_ROW] : []),
         ...(top === null ? [] : [of(top, false)]),
-        filtersRow(rail),
+        ...(withFilters ? [filtersRow(rail)] : []),
         ...entries.map((entry, at) => of(entry, at === 0)),
         TO_PROVIDER,
       ];

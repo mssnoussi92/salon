@@ -12,16 +12,17 @@ import { useTranslator } from '../../i18n/use-translator.ts';
 import type { Overlays } from '../../shell/types.ts';
 import { useStore } from '../../shell/use-store.ts';
 import { themeName } from '../live/salon-words.ts';
-import { isByLanguage, isFiltered, type OriginNames } from './origins-words.ts';
+import {
+  isByLanguage,
+  isFiltered,
+  NO_FILTERS,
+  RATINGS,
+  type OriginNames,
+} from './origins-words.ts';
 import type { BrowseKind } from './types.ts';
 
 const SHEET = 'filters';
 const TITLE = `${SHEET}-title`;
-
-/** None is on. */
-export const NO_FILTERS: OriginFilters = { genres: [], ratingMin: null, availableIn: null };
-
-const RATINGS: readonly OriginFilters['ratingMin'][] = [null, 7, 8];
 
 /** The value after this one, the first after the last. */
 const after = <T,>(values: readonly T[], now: T): T =>
@@ -45,8 +46,10 @@ function FiltersSheet(props: FiltersHost & { readonly close: () => void }) {
   // The rail can be decided anew behind the sheet, when who takes part changes: it says what it said.
   const last = useRef(props.rail);
   if (state.s === 'ready') last.current = state.rail;
-  const { filters, place, availableIn: offered } = last.current;
+  const { filters, open, availableIn: offered } = last.current;
   const { genres, ratingMin, availableIn } = filters;
+  // What is open, not the language: the Top 500 is of them all, and every filter rules it.
+  const { place } = open;
   const [canClear] = useState(() => isFiltered(filters, place));
 
   const choose = (next: OriginFilters): void => {

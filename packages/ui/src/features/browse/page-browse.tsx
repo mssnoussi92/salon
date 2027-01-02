@@ -6,9 +6,12 @@
 // - From, Sort and Hide are behind the title line's ⋯ on touch (J3), under the number of titles; on the
 //   laptop they are keys at the end of the wall's line, which says the category and that number.
 // - The laptop: the categories and the grid on the table. A window too narrow for both has a key for them.
+// - Where the rail is by language and by year (UI-22), the title's key, the slot, the filters that are on
+//   and the laptop's key of them are that rail's own (./origins-page.tsx).
 // - No later answer moves a grid that is on the screen: what loads is said over the shapes of the posters,
 //   and whose list it is changes only with the list.
 import type { ItemSummary } from '@salon/core/domain';
+import { writable, type ReadableStore } from '@salon/core/ports';
 import { useMemo, useRef } from 'preact/hooks';
 import { PosterCardSkeleton } from '../../components/cards.tsx';
 import { cx } from '../../components/control.ts';
@@ -61,6 +64,7 @@ import { useStill } from './still.ts';
 const COLUMNS_QUERY = '(min-width: 800px)';
 
 const NO_ITEMS: readonly ItemSummary[] = [];
+const NOTHING: ReadableStore<unknown> = writable(null);
 
 interface ModelProps {
   readonly model: BrowseModel;
@@ -76,7 +80,10 @@ function LaptopWall({ model, from }: ModelProps & { readonly from: string | null
   const source = useSource(model);
   const canSort = useCanSort(model);
   const nameOf = useCategoryName();
-  const facts = [count ?? loading, from === null ? null : t('live.from', from)]
+  const { origins } = model;
+  useStore(origins?.follow ?? NOTHING);
+  const sorting = count === null ? null : (origins?.sorting() ?? null);
+  const facts = [count ?? loading, sorting, from === null ? null : t('live.from', from)]
     .filter((part) => part !== null)
     .join(' · ');
   const keys = useMemo(
@@ -84,6 +91,7 @@ function LaptopWall({ model, from }: ModelProps & { readonly from: string | null
       category === null ? null : (
         <>
           {source !== null && <Source model={model} source={source} />}
+          {origins?.page && <origins.page.FiltersKey />}
           {canSort && <SortSelect model={model} />}
           {model.canHide(category) && (
             <CategoryOptionsButton
@@ -94,7 +102,7 @@ function LaptopWall({ model, from }: ModelProps & { readonly from: string | null
           )}
         </>
       ),
-    [model, category, source, canSort, nameOf],
+    [model, origins, category, source, canSort, nameOf],
   );
   useWall({
     size: 2,
@@ -199,15 +207,18 @@ function Page(props: ModelProps & { readonly from: string | null; readonly switc
   useSwitchedFocus(props.switched, entry, gone);
   useChoices(model, touch);
 
-  const around = touch ? (
+  const own = model.origins?.page;
+  const around = !touch ? (
+    <LaptopWall model={model} from={from} />
+  ) : own !== undefined ? (
+    <own.Around label={label} layout={layout ?? 'phone'} isGone={gone} />
+  ) : (
     <CategorySlot
       model={model}
       label={label}
       title={name}
       slot={gone ? 'none' : layout === 'landscape' ? 'all' : layout === 'tablet' ? 'open' : 'chips'}
     />
-  ) : (
-    <LaptopWall model={model} from={from} />
   );
   // The wall's title is the laptop's first heading; elsewhere the page has its own.
   const Heading = touch ? 'h1' : 'h2';
@@ -259,6 +270,7 @@ function Page(props: ModelProps & { readonly from: string | null; readonly switc
           >
             {heading}
             {!touch && !both && <CategorySelect model={model} label={label} />}
+            {own !== undefined && layout === 'phone' && <own.Chips />}
             {caption}
             <Posters
               model={model}

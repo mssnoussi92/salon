@@ -13,7 +13,9 @@ import type {
   SortOrder,
 } from '@salon/core/domain';
 import type { ReadableStore } from '@salon/core/ports';
+import type { ComponentType } from 'preact';
 import type { WallWords } from '../../shell/tv/stage.tsx';
+import type { TouchLayout } from '../../shell/touch-layout.ts';
 import type { ScreenModel } from '../../shell/types.ts';
 import type { useLanguages } from '../live/languages.tsx';
 import type { LiveEntry, OtherList, RailState } from '../live/live-view.ts';
@@ -102,7 +104,23 @@ export interface AcrossTitles {
   show(source: SourceChoice): void;
 }
 
-/** What the TV draws of the rail by language and by year, besides what every rail has. */
+/** What touch and the laptop draw of the rail by language and by year (./origins-page.tsx). */
+export interface OriginsPage {
+  /** Touch: around the page, in the place of every rail's own: the title's key, and the table's slot. */
+  readonly Around: ComponentType<{
+    readonly label: string;
+    readonly layout: TouchLayout;
+    readonly isGone: boolean;
+  }>;
+  /** The phone, under the title: the filters that are on, each a key that takes it off. */
+  readonly Chips: ComponentType;
+  /** The laptop, before Sort: "Filters", "Comedy +1". */
+  readonly FiltersKey: ComponentType;
+  /** Before a title of the Top 500: its place, "12."; null in every other list. */
+  readonly rank: (index: number) => string | null;
+}
+
+/** What is drawn of the rail by language and by year, besides what every rail has. */
 interface OriginsView {
   /** What changes the words of `say`, besides the model's stores. */
   readonly follow: ReadableStore<unknown>;
@@ -117,6 +135,10 @@ interface OriginsView {
   ) => WallWords;
   /** OK held on a row (J13), a shortcut to the filters; false: on one that they don't rule. */
   readonly hold: (entryId: string) => boolean;
+  /** After the number of titles, while the home server still sorts those of the entry. */
+  readonly sorting: () => string | null;
+  /** Absent on the TV. */
+  readonly page?: OriginsPage;
   /** In the grid's place, the home server is silent and the entry isn't loaded. */
   readonly away: () => string;
   /** Nothing is in the entry, in this rail's own words; null: in those of every rail. */
@@ -158,7 +180,7 @@ export interface BrowseModel extends ScreenModel {
    * language and by year. The same for as long as the model is the screen's.
    */
   readonly useLanguages?: typeof useLanguages;
-  /** What the rail by language and by year has of its own on the TV (UI-22; ./origins-model.ts). */
+  /** What the rail by language and by year has of its own (UI-22; ./origins-model.ts). */
   readonly origins?: OriginsView;
   /** A last line at the foot, whatever is open. */
   readonly foot?: () => string;

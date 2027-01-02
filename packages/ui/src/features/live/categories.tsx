@@ -68,6 +68,8 @@ export interface CategoryModel<E extends LiveEntry> {
   readonly countOf?: ReadableStore<(entry: LiveEntry) => number | undefined>;
   /** A finger or the mouse is on the list: rows that would only be added wait. */
   holdRail?(isOn: boolean): void;
+  /** The list of languages in the rail's place, when it is another than the rail's own rows say (UI-22). */
+  readonly useLanguages?: typeof useLanguages;
 }
 
 export interface CategoriesProps<E extends LiveEntry> {
@@ -163,19 +165,21 @@ function categoryTile<E extends LiveEntry>(model: CategoryModel<E>, acts: TileAc
   };
 }
 
-/** One of the languages, in the rail's place. */
-function Language({ control, name, open, onSelect }: LanguageRow) {
+/** One of the languages, in the rail's place; a country set in under its own. */
+function Language({ control, name, open, under, expanded, onSelect }: LanguageRow) {
   return (
-    <div class={cx(styles.entry, open && styles.entryOpen)}>
+    <div class={cx(styles.entry, open && styles.entryOpen, under && styles.entryUnder)}>
       <button
         {...control}
         type="button"
         class={cx(styles.entryKey, ...KEY)}
         aria-current={open ? 'true' : undefined}
+        aria-expanded={expanded}
         onClick={onSelect}
       >
         <span class={styles.dot} aria-hidden="true" />
         <Words name={name} />
+        {expanded !== undefined && <Icon name={expanded ? 'chevron-up' : 'chevron-down'} />}
       </button>
     </div>
   );
@@ -236,7 +240,8 @@ export function CategoryRail<E extends LiveEntry>(
   const latest = useRef(options);
   latest.current = options;
   const layout = touch ? TOUCH_LIST : LAPTOP_LIST;
-  const { list: languages, open, onKey } = useLanguages({ model, shown, layout, Row: Language });
+  const useList = model.useLanguages ?? useLanguages;
+  const { list: languages, open, onKey } = useList({ model, shown, layout, Row: Language });
   const Tile = useMemo(
     () =>
       categoryTile(model, {
@@ -383,7 +388,8 @@ function CategorySheet<E extends LiveEntry>(
   const isFound = typed !== '';
   const all: readonly E[] = rail.s === 'ready' ? rail.shown : NONE;
   const layout = touch ? TOUCH_LIST : LAPTOP_LIST;
-  const { list: languages, open } = useLanguages({
+  const useList = model.useLanguages ?? useLanguages;
+  const { list: languages, open } = useList({
     model,
     shown: all,
     layout,

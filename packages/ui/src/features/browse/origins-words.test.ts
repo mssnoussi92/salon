@@ -95,7 +95,31 @@ describe('the filters that are on', () => {
     ['fr-FR', on(['comedy', 'drama']), 'Comédie +1', 'Comédie, drame', '2 filtres'],
   ] as const)('%s, %o', async (language, filters, short, whole, count) => {
     const { names, t } = await inLanguage(language);
-    expect(names.filters(filters, 'ar', t)).toEqual({ short, whole, count });
+    expect(names.filters(filters, 'ar', t)).toMatchObject({ short, whole, count });
+  });
+
+  it('each by itself, and the filters without it', async () => {
+    const { names, t } = await inLanguage('en-GB');
+    const all = on(['comedy', 'drama'], 7, 'fr');
+    expect(names.filters(all, 'ar', t)?.each).toEqual([
+      { words: 'Comedy', without: on(['drama'], 7, 'fr') },
+      { words: 'Drama', without: on(['comedy'], 7, 'fr') },
+      { words: 'Rated 7+', without: on(['comedy', 'drama'], null, 'fr') },
+      { words: 'In French', without: on(['comedy', 'drama'], 7) },
+    ]);
+    // What one reads or hears there takes the place of the last.
+    expect(names.filters(all, 'sub', t)?.each).toHaveLength(3);
+  });
+
+  it.each([
+    ['en-GB', 'movie', 'See the films, See the 38 films, See the film'],
+    ['en-GB', 'series', 'See the series, See the 38 series, See the series'],
+    ['fr-FR', 'movie', 'Voir les films, Voir les 38 films, Voir le film'],
+    ['fr-FR', 'series', 'Voir les séries, Voir les 38 séries, Voir la série'],
+  ] as const)('%s, %s: the key that closes the sheet', async (language, kind, said) => {
+    const { names } = await inLanguage(language, kind);
+    const see = names.say().see[kind];
+    expect([see(null, 38), see('38', 38), see('1', 1)].join(', ')).toBe(said);
   });
 
   it.each([

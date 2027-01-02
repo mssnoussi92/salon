@@ -10,6 +10,7 @@
 import type {
   GroupNote,
   OriginFilters,
+  OriginPlace,
   OriginRail,
   OriginRailVisit,
   SalonTitlesState,
@@ -21,11 +22,18 @@ import { FAVOURITES_ID } from '../live/lists.ts';
 import { createSelectOnFocus, type RailState } from '../live/live-view.ts';
 import type { SalonRailHost, SalonRailModel } from '../live/salon-rail-model.ts';
 import { FAVOURITES_ROW, TO_PROVIDER, type SalonRailEntry } from '../live/salon-rail.ts';
-import type { BrowseModel, EntryReading } from './browse-view.ts';
-import { NO_FILTERS, openFilters } from './filters-sheet.tsx';
+import type { BrowseModel, EntryReading, OriginsPage } from './browse-view.ts';
+import { openFilters } from './filters-sheet.tsx';
 import { createPlaces } from './origins-places.tsx';
 import { createOriginRows, FILTERS_ID, type OriginRows } from './origins-rows.ts';
-import { createOriginNames, isFiltered, type OriginNames } from './origins-words.ts';
+import {
+  createOriginNames,
+  isFiltered,
+  isTop,
+  NO_FILTERS,
+  originOf,
+  type OriginNames,
+} from './origins-words.ts';
 import { createSalonModel, type SalonModelDeps } from './salon-model.ts';
 import type { BrowseSection, BrowseShared, OriginLists } from './types.ts';
 
@@ -211,14 +219,14 @@ function sayOf(
   poster?: number,
 ) => typeof words {
   return (words, poster) => {
-    const origin = (model.selected.get() as SalonRailEntry | null)?.origin?.entry;
+    const origin = originOf(model.selected.get());
     const now = railOf(visit);
     if (origin === undefined || now === null) return words;
     const { t, format } = ctx.i18n.translator.get();
     const facts = (...all: readonly string[]): string =>
       all.filter((each) => each !== '').join(' · ');
     if (poster !== undefined) {
-      if (origin.place !== 'all' || origin.row.by !== 'best') return words;
+      if (!isTop(origin)) return words;
       return { ...words, facts: facts(names.say().rank(format.number(poster + 1)), words.facts) };
     }
     const on = names.filters(now.filters, origin.place, t);
@@ -230,6 +238,21 @@ function sayOf(
   };
 }
 
+/** What the page of touch and of the laptop is made over (./origins-page.tsx). */
+export interface PageHost {
+  readonly ctx: AppContext;
+  readonly names: OriginNames;
+  readonly visit: OriginRailVisit;
+  /** What the service can filter by, in the order of the sheet. */
+  readonly genres: OriginFilters['genres'];
+  readonly apply: (filters: OriginFilters) => void;
+  readonly model: BrowseModel;
+  readonly enter: (place: OriginPlace) => void;
+  /** The provider's own categories. */
+  readonly toProvider: () => void;
+}
+
+/** `makePage`: off the TV. The filters are then a key of the page, and no row of the rail. */
 export function createOriginsModel(
   ctx: AppContext,
   shared: BrowseShared,
@@ -237,10 +260,12 @@ export function createOriginsModel(
   deps: Omit<SalonModelDeps, 'other'>,
   { lists, visit }: { readonly lists: OriginLists; readonly visit: OriginRailVisit },
   params: RouteParams,
+  makePage?: (host: PageHost) => OriginsPage,
 ): BrowseModel {
   const { kind } = section;
   const names = createOriginNames(ctx.i18n, kind);
-  const rows = createOriginRows(names);
+  const isTv = makePage === undefined;
+  const rows = createOriginRows(names, isTv);
   let enter: (change: () => void) => string = () => '';
   /** Another value each time the remote is to go to the open row. */
   const toOpen = writable<object | null>(null);
@@ -271,9 +296,19 @@ export function createOriginsModel(
     },
     params,
   );
-  const places = createPlaces(names, visit, (place) => enter(() => visit.enter(place)), toOpen);
+  const goTo = (place: OriginPlace): string => enter(() => visit.enter(place));
+  const places = createPlaces(names, visit, goTo, toOpen, isTv);
+  const page = makePage?.({
+    ...{ ctx, names, visit, apply, model },
+    genres: lists.genres,
+    enter: (place) => void goTo(place),
+    toProvider: deps.toProvider,
+  });
   const say = sayOf(names, model, visit, ctx);
   const openId = (): string | undefined => railOf(visit)?.open.id;
+  /** The rail, while what is open is of it: what it says of its open entry says nothing of Favourites. */
+  const ruling = (): OriginRail | null =>
+    originOf(model.selected.get()) === undefined ? null : railOf(visit);
   return {
     ...model,
     // Under Favourites too: Back finds the language that was open behind them.
@@ -287,14 +322,19 @@ export function createOriginsModel(
       hold(id) {
         const rows = model.rail.get();
         const row = rows.s === 'ready' ? rows.shown.find((each) => each.id === id) : undefined;
-        if ((row as SalonRailEntry | undefined)?.origin === undefined) return false;
+        if (originOf(row) === undefined) return false;
         if (model.selected.get()?.id !== id) model.select(id);
         filter();
         return true;
       },
+      sorting() {
+        const now = ruling();
+        return now !== null && isBeingSorted(now) ? names.say().sorting : null;
+      },
+      ...(page && { page }),
       away: () => names.say().away,
       empty() {
-        const now = railOf(visit);
+        const now = ruling();
         if (now === null) return null;
         const words = names.say();
         const { t } = ctx.i18n.translator.get();

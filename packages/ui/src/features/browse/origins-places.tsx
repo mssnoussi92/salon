@@ -5,6 +5,7 @@
 //   On the open one Right only goes back.
 // - OK on Arabic while it is open shows its countries, and the remote is on the first; Left folds them. With
 //   a country open the list comes unfolded, and Arabic is a line like the others.
+// - Off the TV nothing folds: a finger and the mouse have the countries in sight, set in under Arabic.
 import type { OriginPlace, OriginRail, OriginRailVisit } from '@salon/core/app';
 import { derived, writable, type ReadableStore } from '@salon/core/ports';
 import { useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
@@ -51,15 +52,16 @@ const placeKey = (place: OriginPlace): string => place;
 
 /**
  * `enter`: opens a place, and says which row of the rail is then open. `toOpen`: another value each time the
- * remote is to go to that row, from the sheet of the filters (./filters-sheet.tsx).
+ * remote is to go to that row, from the sheet of the filters (./filters-sheet.tsx). `folds`: on the TV.
  */
 export function createPlaces(
   names: OriginNames,
   visit: OriginRailVisit,
   enter: (place: OriginPlace) => string,
   toOpen: ReadableStore<unknown>,
+  folds: boolean,
 ): Places {
-  const isUnfolded = writable(false);
+  const isUnfolded = writable(!folds);
   const rail = derived([visit.state], ([now]): OriginRail | null =>
     now.s === 'ready' ? now.rail : null,
   );
@@ -126,7 +128,10 @@ export function createPlaces(
                 open={isOpen}
                 under={isCountry(item)}
                 expanded={
-                  item === 'ar' && now.countries.length > 0 && (isOpen || unfolds(now, item))
+                  folds &&
+                  item === 'ar' &&
+                  now.countries.length > 0 &&
+                  (isOpen || unfolds(now, item))
                     ? now.isUnfolded
                     : undefined
                 }
@@ -150,14 +155,14 @@ export function createPlaces(
         entryIndex: () => Math.max(0, lines.indexOf(listed.get().open ?? 'all')),
         onPress(place, { from, leave, isArrow }) {
           const now = listed.get();
-          if (!isArrow && unfolds(now, place)) {
+          if (folds && !isArrow && unfolds(now, place)) {
             isUnfolded.set(true);
             setTo(now.countries[0] ?? null);
           } else if (place === now.open) leave(from.id);
           else leave(enter(place));
         },
         onAway(place) {
-          if (!isUnfolded.get() || (place !== 'ar' && !isCountry(place))) return;
+          if (!folds || !isUnfolded.get() || (place !== 'ar' && !isCountry(place))) return;
           setTo('ar');
           isUnfolded.set(false);
         },
@@ -169,7 +174,7 @@ export function createPlaces(
         onKey(event, index) {
           const opens = onKey(event, index);
           // It opens on the open one: a country shows with the others.
-          if (opens) isUnfolded.set(isCountry(listed.get().open ?? 'all'));
+          if (opens && folds) isUnfolded.set(isCountry(listed.get().open ?? 'all'));
           return opens;
         },
       };
