@@ -291,6 +291,14 @@
   margin-inline-start: var(--space-2);
 }
 
+/* One line of it: where "Tous les comptes" has no room, its first word stands alone, and the others go on
+   under it, out of sight. The key's name says them all. */
+.accountsAll {
+  overflow: hidden;
+  block-size: var(--type-body-lg-line);
+  text-align: start;
+}
+
 /* On the icon's corner, on the dark of its own (05 §2.3, §4.4). */
 .mark {
   position: absolute;

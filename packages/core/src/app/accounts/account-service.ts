@@ -7,13 +7,20 @@
 //   waits for the part holds its place.
 // - A part that doesn't load fails that change as any other failure does, before it has touched
 //   anything, and the next change asks for it again.
-import type { OperationId } from '../../domain/index.ts';
+// - One that hasn't come 10 s after the press fails that change the same way, so what waits behind it
+//   in the queue, a switch of account too, goes on. The change given up is never made late. A browser
+//   doesn't ask twice for a file it still waits for: the next press has it once it comes, asks again
+//   once it is refused, and until then gives up after 10 s too.
+import { fail, type OperationId } from '../../domain/index.ts';
 import type { AccountChanges } from './account-changes.ts';
 import { maskHost } from './countdown.ts';
 import { failAs } from './rules.ts';
 import type { AccountServicesDeps, SessionCore } from './session-service.ts';
 import { sourceOf } from './sources.ts';
-import type { AccountService } from './types.ts';
+import type { AccountService, KeptAccounts } from './types.ts';
+
+/** How long a press waits for its part: as long as an account check waits for the provider (03 §6.2). */
+const PART_TIMEOUT_MS = 10_000;
 
 const noop = (): void => undefined;
 
@@ -38,13 +45,26 @@ export function createAccountService(
       throw caught;
     }));
   const changes = (op: OperationId): Promise<AccountChanges> =>
-    load().catch((caught: unknown) => {
-      throw failAs(caught, op);
+    new Promise((resolve, reject) => {
+      const stop = deps.clock.after(PART_TIMEOUT_MS, () => {
+        reject(fail('UNKNOWN', op));
+      });
+      load()
+        .finally(stop)
+        .then(resolve, (caught: unknown) => {
+          reject(failAs(caught, op));
+        });
     });
 
-  /** One change in the queue. */
-  const change = <T>(op: OperationId, run: (made: AccountChanges) => Promise<T>): Promise<T> =>
-    state.serial(async () => run(await changes(op)));
+  /**
+   * One change in the queue. Its wait for the part starts at the press, not at its turn: the waits of
+   * several presses don't add up in front of what comes behind them.
+   */
+  const change = <T>(op: OperationId, run: (made: AccountChanges) => Promise<T>): Promise<T> => {
+    const part = changes(op);
+    part.catch(noop); // Said at its turn.
+    return state.serial(async () => run(await part));
+  };
 
   return {
     loadChanges: () => load().then(noop, noop),
@@ -71,18 +91,18 @@ export function createAccountService(
       save: (draft, status, nickname) =>
         change('save-account', (made) => made.save(draft, status, nickname)),
       replace: (id, draft, o) => change('replace-account', (made) => made.replace(id, draft, o)),
-      keepAll: (items) =>
-        state.serial(async () => {
-          let made: AccountChanges;
-          try {
-            made = await changes('save-account');
-          } catch (caught) {
-            // It never rejects for an account: none of them is kept.
+      keepAll(items) {
+        const part = changes('save-account').then(
+          (made) => () => made.keepAll(items),
+          // It never rejects for an account: none of them is kept.
+          (caught: unknown) => (): Promise<KeptAccounts> => {
             const { error } = failAs(caught, 'save-account');
-            return { kept: items.map(() => ({ ok: false, error })), opened: null, openError: null };
-          }
-          return made.keepAll(items);
-        }),
+            const kept = items.map(() => ({ ok: false, error }) as const);
+            return Promise.resolve({ kept, opened: null, openError: null });
+          },
+        );
+        return state.serial(async () => (await part)());
+      },
       join: (write) => change('import', (made) => made.join(write)),
       rename: (id, nickname) => change('rename-account', (made) => made.rename(id, nickname)),
       remove: (id) => change('remove-account', (made) => made.remove(id)),

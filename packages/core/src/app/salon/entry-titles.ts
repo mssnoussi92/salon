@@ -56,6 +56,7 @@ import { createSmartList, type SmartList } from '../smart/smart-list.ts';
 import type { SmartCards, SmartPages, SmartVisit } from '../smart/types.ts';
 import type { TitleCard } from '../sources/cards/types.ts';
 import { categoriesShown } from '../sources/shown.ts';
+import { joinsCopies } from '../sources/taking-part.ts';
 import type {
   AccountItem,
   CategoryGroup,
@@ -152,7 +153,12 @@ export function createSalonEntryTitles(deps: SalonEntryTitlesDeps): SalonEntryTi
   const same = { lists: both(), answers: both() };
   const answers = createEntryAnswers(deps, same, pages.answerMs);
   const inTime = createAsksInTime(deps);
-  const byLists = createSalonTitles({ ...deps, sameListsOf: same.lists });
+  const joins = joinsCopies(view);
+  const byLists = createSalonTitles({
+    ...deps,
+    view: { together: joins },
+    sameListsOf: same.lists,
+  });
   const serverOf = ({ accountId }: AccountItem): string | undefined =>
     account(accountId)?.sourceKey;
   const takePart = askedAccounts(deps);
@@ -212,7 +218,7 @@ export function createSalonEntryTitles(deps: SalonEntryTitlesDeps): SalonEntryTi
       return createSmartList({
         deps: {
           ...{ accounts, account, languages, clock, log },
-          view: isTop ? { ...view, together: ALWAYS } : view,
+          view: { ...view, together: isTop ? ALWAYS : joins },
           indexes: {
             plan: writable([]),
             refOf: () => null,

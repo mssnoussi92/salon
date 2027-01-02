@@ -65,8 +65,6 @@ interface Words {
   readonly availableIn: Readonly<Record<'ar' | 'fr', string>>;
   /** An entry that has nothing with the filters. */
   readonly nothing: (entry: string) => string;
-  /** The rail's last line, to the provider's categories: in the rail, where their name has no room. */
-  readonly provider: string;
   /** Off the TV: takes them all off, beside the sheet's title. */
   readonly clearAll: string;
   /** And one of them: what its chip is called. */
@@ -119,7 +117,6 @@ const EN: Words = {
   allGenres: 'All genres',
   availableIn: { ar: 'In Arabic', fr: 'In French' },
   nothing: (entry) => `Nothing in ${entry} with these filters.`,
-  provider: 'From the provider',
   clearAll: 'Clear',
   remove: (filter) => `Remove the filter ${filter}`,
   see: {
@@ -174,7 +171,6 @@ const FR: Words = {
   allGenres: 'Tous les genres',
   availableIn: { ar: 'En arabe', fr: 'En français' },
   nothing: (entry) => `Rien dans ${entry} avec ces filtres.`,
-  provider: 'Du fournisseur',
   clearAll: 'Effacer',
   remove: (filter) => `Retirer le filtre ${filter}`,
   see: {

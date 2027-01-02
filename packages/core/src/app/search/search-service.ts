@@ -18,6 +18,7 @@ import {
 } from '../../domain/index.ts';
 import { writable, type Unsubscribe } from '../../ports/index.ts';
 import { createAccountSearch, type AccountAnswer, type Searched } from './account-search.ts';
+import { joinsCopies } from '../sources/taking-part.ts';
 import { cardsOf, onlyWith, placed } from './cards.ts';
 import { coverageOf, scopeLineOf } from './coverage.ts';
 import { createIndexSearch, type IndexSearch } from './index-search.ts';
@@ -80,6 +81,7 @@ function openVisit(
   const over = new AbortController();
   const accounts = createAccountSearch(deps, limits, index, over.signal);
 
+  const joins = joinsCopies(view);
   /** Who is searched, in the accounts' order, and what tells one such list from another. */
   let searched: readonly Searched[] = [];
   let searchedKey = '';
@@ -298,7 +300,7 @@ function openVisit(
         await nextTask();
         if (!isRunning(mine)) return;
         // Channels as Live TV has them, films and series as the view has them (DESIGN.md §6).
-        const together = kind === 'live' ? live.enabled.get() : view.together.get();
+        const together = kind === 'live' ? live.enabled.get() : joins.get();
         const found = answers.map((answer) => answer[kind]);
         best[kind] = cardsOf(kind, found, { together, limit: limits.perKind });
       }

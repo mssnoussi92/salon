@@ -26,7 +26,7 @@ import type { AccountView, Countdown } from '../accounts/types.ts';
 import { failAs } from '../accounts/rules.ts';
 import type { LIBRARY_STORES } from '../library/library-db.ts';
 import { ACCOUNTS_VIEW_SETTING, DEFAULT_ACCOUNTS_VIEW } from './limits.ts';
-import { takingPartOf } from './taking-part.ts';
+import { areTogether, takingPartOf } from './taking-part.ts';
 import {
   ACCOUNTS_VIEWS,
   type AccountsExpiry,
@@ -139,8 +139,8 @@ export function createAccountsView(deps: AccountsViewDeps): AccountsViewHandle {
 
   const takingPart = derived([session.accounts], ([views]) => takingPartOf(views), sameIds);
   const together = derived(
-    [view, takingPart],
-    ([shown, ids]) => shown === 'all' && ids.length >= 2,
+    [view, takingPart, session.accounts],
+    ([shown, ids, views]) => shown === 'all' && areTogether(views, ids),
   );
   const expiry = derived(
     [session.accounts, takingPart],

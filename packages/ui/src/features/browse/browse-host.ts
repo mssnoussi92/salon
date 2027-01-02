@@ -9,12 +9,14 @@
 //   home server has sorted them (./origins-stage.ts; UI-22), with one saved account too: without it, one
 //   account's screen is the provider's, as before.
 // - Under All accounts with two or more saved accounts and one alone taking part, `from` names the account
-//   whose films or series these are, as Live TV's.
+//   whose films or series these are, as Live TV's. That one isn't always the account in use: when the
+//   account in use has ended, the lists are those of the accounts together, with the one that is left.
 import type { SalonRow } from '@salon/core/app';
-import type { SalonView } from '@salon/core/domain';
+import type { AccountId, SalonView } from '@salon/core/domain';
 import { derived, writable, type ReadableStore } from '@salon/core/ports';
 import { ACCOUNT_PARAM } from '../../shell/account-routes.ts';
 import type { AppContext, RouteParams, ScreenModel } from '../../shell/types.ts';
+import { fromWhom } from '../live/from-whom.ts';
 import type { LiveEntry, OtherList } from '../live/live-view.ts';
 import { createBrowseModel } from './browse-model.ts';
 import type { BrowseModel } from './browse-view.ts';
@@ -34,12 +36,12 @@ export interface BrowseSalon {
 
 export interface BrowseHost extends ScreenModel {
   readonly browse: ReadableStore<BrowseModel>;
-  /** The account in use's nickname for "From “‹nickname›”"; null: no line. */
+  /** Whose films or series these are, for "From “‹nickname›”"; null: no line. */
   readonly from: ReadableStore<string | null>;
 }
 
 const NO_NAME: ReadableStore<string | null> = writable(null);
-const NOBODY: ReadableStore<readonly unknown[]> = writable([]);
+const NOBODY: ReadableStore<readonly AccountId[]> = writable([]);
 
 /** `origins`, `page`: by language and by year; `opening`: nobody knows yet whether it is that one. */
 type ListName = Exclude<OriginsNow, 'today'> | 'salon' | 'together' | 'one';
@@ -192,13 +194,7 @@ export function createBrowseHost(
         ? NO_NAME
         : derived(
             [browse, shared.view, saved.list, takingPart],
-            ([{ across }, view, all, taking]) => {
-              const isOne =
-                across === undefined || (across.salon !== undefined && taking.length < 2);
-              return isOne && view === 'all' && all.length >= 2
-                ? (all.find((account) => account.isActive)?.nickname ?? null)
-                : null;
-            },
+            ([{ across }, view, all, taking]) => fromWhom(across === undefined, view, all, taking),
           ),
     // An entry of the other kind of screen is not found, so it opens on its first.
     snapshot: () => (now === 'opening' ? returned : browse.get().snapshot?.()),

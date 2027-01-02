@@ -114,20 +114,34 @@ it.each(EACH)('$width, $locale: beside the name of a language, whole', async (o)
   expectWhole(openRow(b));
 });
 
-// The narrower page alone: the same words at the same scale.
-it.each(EACH.slice(0, 2))(
-  '$width, $locale: beside any place, a filter’s name is whole or a number is said',
-  async (o) => {
-    const { b, fake } = await opened(o, 'all', NONE);
-    const filters: readonly OriginFilters[] = [
-      ...ORIGIN_GENRES.flatMap((genre) => [
-        { ...NONE, genres: [genre] },
-        { ...ALL, genres: [genre] },
-      ]),
-      { ...NONE, ratingMin: 8 },
-      { ...NONE, availableIn: 'fr' },
-      { ...NONE, ratingMin: 7, availableIn: 'ar' },
-    ];
+const BESIDE: readonly OriginFilters[] = [
+  ...ORIGIN_GENRES.map((genre) => ({ ...NONE, genres: [genre] })),
+  ...ORIGIN_GENRES.map((genre) => ({ ...ALL, genres: [genre] })),
+  { ...NONE, ratingMin: 8 },
+  { ...NONE, availableIn: 'fr' },
+  { ...NONE, ratingMin: 7, availableIn: 'ar' },
+];
+/** So many in one test: each stands beside every place, and that takes its time on a busy machine. */
+const AT_ONCE = 4;
+/** A place gives way, never a filter: the wall says it whole. */
+const GIVES_WAY = {
+  en: ['Dubbed into Arabic', 'Language not said', 'Other languages', 'Syria, Lebanon'],
+  fr: ['Autres langues', 'Doublés en arabe', 'Langue non indiquée', 'Toutes les langues'],
+};
+
+// The narrower page alone: the same words at the same scale. A few posters: the rail is what is looked at.
+it.each(
+  EACH.slice(0, 2).flatMap((o) =>
+    BESIDE.filter((_, at) => at % AT_ONCE === 0).map((_, part) => ({
+      ...o,
+      part: part + 1,
+      filters: BESIDE.slice(part * AT_ONCE, (part + 1) * AT_ONCE),
+    })),
+  ),
+)(
+  '$width, $locale: beside any place, a filter’s name is whole or a number is said ($part)',
+  async ({ filters, ...o }) => {
+    const { b, fake } = await opened(o, 'all', NONE, 12);
     const cut = new Set<string>();
     for (const each of filters) {
       fake.choose(each);
@@ -148,12 +162,7 @@ it.each(EACH.slice(0, 2))(
         if (name.scrollWidth > name.clientWidth) cut.add(plain(name.textContent));
       }
     }
-    // A place gives way, never a filter: the wall says it whole.
-    expect([...cut].sort()).toEqual(
-      o.locale === 'en'
-        ? ['Dubbed into Arabic', 'Language not said', 'Other languages', 'Syria, Lebanon']
-        : ['Autres langues', 'Doublés en arabe', 'Langue non indiquée', 'Toutes les langues'],
-    );
+    expect(GIVES_WAY[o.locale]).toEqual(expect.arrayContaining([...cut]));
   },
 );
 

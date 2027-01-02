@@ -9,6 +9,7 @@ import android.media.AudioManager.AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK
 import android.os.Looper
 import java.time.Duration
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertSame
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -281,6 +282,20 @@ class SoundTest {
         ours.play()
         third.listener.onAudioFocusChange(AUDIOFOCUS_LOSS)
         heard("c plays", "c waits")
+    }
+
+    @Test
+    fun `a refused ask is given back as well, and the one before it stays`() {
+        val context = RuntimeEnvironment.getApplication()
+        val phone = shadowOf(context.getSystemService(AudioManager::class.java))
+        val speaker = PhoneSpeaker(context, { said += "heard $it" }, {})
+        assertEquals(Answer.YES, speaker.ask())
+        val first = phone.lastAudioFocusRequest
+        phone.setNextFocusRequestResponse(AudioManager.AUDIOFOCUS_REQUEST_FAILED)
+        assertEquals(Answer.NO, speaker.ask())
+        assertSame(phone.lastAudioFocusRequest.audioFocusRequest, phone.lastAbandonedAudioFocusRequest)
+        first.listener.onAudioFocusChange(AUDIOFOCUS_LOSS)
+        heard("heard $AUDIOFOCUS_LOSS")
     }
 
     /** With Android's own classes, as Robolectric has them. */

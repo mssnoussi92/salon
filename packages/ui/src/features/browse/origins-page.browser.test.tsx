@@ -230,8 +230,11 @@ it.each(LAPTOPS)(
     const { b } = await opened(o);
     await tap(byId('/filters'));
     const last = choices().slice(-1)[0];
-    for (let i = 0; i < 20 && document.activeElement !== last; i += 1) {
-      b.press('down');
+    for (let i = 0; i < 30 && document.activeElement !== last; i += 1) {
+      const from = document.activeElement;
+      b.press('right');
+      // The end of its line.
+      if (document.activeElement === from) b.press('down');
       await atRest();
       expect(document.querySelector('[data-more]')).toBeNull();
     }

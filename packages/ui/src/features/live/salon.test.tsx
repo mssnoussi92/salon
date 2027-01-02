@@ -137,7 +137,7 @@ describe('the rail', () => {
     expect(l.button('Arabe · Généralistes').getAttribute('aria-current')).toBe('true');
     await click(l.button('Égypte'));
     expect(l.heading()).toBe('Arabe · Généralistes · Égypte · 2 chaînes');
-    expect(l.button(liveFr['live.salon.to.provider'])).toBeDefined();
+    expect(l.button(liveFr['live.salon.to.provider.short'])).toBeDefined();
   });
 });
 
@@ -146,7 +146,7 @@ describe('what a row says (PR 7)', () => {
     const salon = answered();
     salon.setChannels('live/ar/sport', channelsOf(ROWS, { read: 1, lists: 3, rest: 'coming' }));
     const l = await start(salon);
-    const last = liveEn['live.salon.to.provider'];
+    const last = liveEn['live.salon.to.provider.short'];
     expect(railWords(l)).toEqual([
       'Arabic | General | 6',
       'Egypt',

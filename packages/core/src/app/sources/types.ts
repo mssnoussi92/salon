@@ -419,9 +419,10 @@ export interface AccountsView {
    */
   readonly takingPart: ReadableStore<readonly AccountId[]>;
   /**
-   * The screens show the taking-part accounts together: the view `all` and two or more taking part
-   * (§4.1, §9.7, §10.1). False: the account in use's screens, exactly as before ADR-0020; always
-   * with one saved account.
+   * The screens show the accounts that take part: the view `all`, and two or more of them, or one alone
+   * while the account in use has ended (§4.1, §9.7, §10.1; ./taking-part.ts `areTogether`). False: the
+   * account in use's screens, exactly as before ADR-0020; always with one saved account. Whether copies
+   * are joined on one card is `joinsCopies`'.
    */
   readonly together: ReadableStore<boolean>;
   /** §9.6: the header chip and Home's banners under "All accounts". */
@@ -599,8 +600,9 @@ export interface GroupedLiveSetting {
   /** The setting itself (Settings → Accounts, shown with two or more saved accounts): on by default. */
   readonly setting: ReadableStore<boolean>;
   /**
-   * Live TV is grouped (ADR-0020 §4.1): AccountsView's `together` (the view `all`, two or more
-   * accounts taking part) and the setting on. Otherwise Live TV is CatalogueService's.
+   * Live TV is grouped (ADR-0020 §4.1): AccountsView's `together` and the setting on. The setting says
+   * nothing while one account alone takes part: there, another one than the account in use, which has
+   * ended, has its channels here. Otherwise Live TV is CatalogueService's.
    */
   readonly enabled: ReadableStore<boolean>;
   /**
@@ -624,7 +626,7 @@ export interface GroupedLiveSetting {
 
 export interface GroupedLiveSettingDeps {
   /** AccountsView (CORE-19e). */
-  readonly view: Pick<AccountsView, 'together'>;
+  readonly view: Pick<AccountsView, 'together' | 'takingPart'>;
   /** SessionService.accounts: the account in use. */
   readonly accounts: ReadableStore<readonly AccountView[]>;
   /** `salon-library`, for the `live.allAccounts` Setting record. */

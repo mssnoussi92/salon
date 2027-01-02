@@ -37,13 +37,6 @@ export interface OriginRows {
 
 /** `withFilters`: on the TV. Elsewhere the filters have a key of their own, away from the rail. */
 export function createOriginRows(names: OriginNames, withFilters: boolean): OriginRows {
-  const toProvider: SalonRailEntry = {
-    ...TO_PROVIDER,
-    salon: {
-      ...TO_PROVIDER.salon,
-      name: (t, inRail) => (inRail ? names.say().provider : t('live.salon.to.provider')),
-    },
-  };
   let filters: OriginFilters | null = null;
   let plain = new WeakMap<OriginEntry, SalonRailEntry>();
   /** The same at the head of its place. */
@@ -127,7 +120,7 @@ export function createOriginRows(names: OriginNames, withFilters: boolean): Orig
         ...(top === null ? [] : [of(top, false)]),
         ...(withFilters ? [filtersRow(rail)] : []),
         ...entries.map((entry, at) => of(entry, at === 0)),
-        toProvider,
+        TO_PROVIDER,
       ];
     },
   };

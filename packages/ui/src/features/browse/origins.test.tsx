@@ -67,7 +67,7 @@ const of = (
 ): OriginFilters => ({ genres, ratingMin, availableIn });
 /** The rail's last line, which has no room there for its name. */
 const WAY = 'From the provider';
-/** Its name, where it has room: the wall, a screen reader, today's rail. */
+/** Its name, where it has room: the wall, a screen reader. */
 const WHOLE = liveEn['live.salon.to.provider'];
 const BACK = liveEn['live.salon.to.salon'];
 
@@ -1237,7 +1237,7 @@ describe('what is missing (B9)', () => {
     const b = await start(fake);
     fake.set({ s: 'today', isAway: false });
     await settle();
-    expect(written(b)).toEqual(['Films 2026', 'ArabicAction', WHOLE]);
+    expect(written(b)).toEqual(['Films 2026', 'ArabicAction', WAY]);
     expect(b.heading()).toBe('Films 2026 · 80 films');
     expect(isOnPoster(b)).toBe(true);
     expect(main(b)).not.toContain('The years come back');

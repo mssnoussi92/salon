@@ -160,7 +160,7 @@ describe('the rail', () => {
     expect(b.button('Films 2026').getAttribute('aria-current')).toBe('true');
     await click(b.button('Arabe · Action'));
     expect(b.heading()).toBe('Arabe · Action · 30 films');
-    expect(b.button(liveFr['live.salon.to.provider'])).toBeDefined();
+    expect(b.button(liveFr['live.salon.to.provider.short'])).toBeDefined();
     stopBrowses();
     const fold = await start(answered(), { uiMode: 'touch', viewport: FOLD });
     const key = [...fold.host.querySelectorAll('button')].find((each) =>
