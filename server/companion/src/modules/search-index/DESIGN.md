@@ -259,7 +259,7 @@ Eight characters of the ID, enough to follow one index and not enough to ask for
 | Its words | 16; the others are left out | Each costs a pass over the catalogue's distinct words. On the laptop, in the large catalogue: 16 words 0.16 to 0.18 s, 34 words 0.3 s, 5,000 words 2 s. A pasted sentence finds what its first words find |
 | The body | 64 KB, or 413 | Hidden categories: the largest account measured has 458, 5 KB with IDs of 7 digits. There is room for 6,500 |
 | Results | 50 of each kind, and 50 KB | The largest answer of the benchmark has 42 KB. Past 50, each kind loses its last titles, and a title that has no room alone is left out |
-| Requests | 600 a minute from one device | Two searches a second in 5 accounts |
+| Requests | 1,800 a minute from one device | 90 letters a minute in 20 accounts; it was 600, or 30 letters, which a person types (`CMP-08`) |
 
 **One request searches one index.** A device with five accounts sends five requests at once. A search holds the event loop while it matches, 7 to 11 ms at the median; between two of them the handoff and the states get their turn. All five answers were there within 44 to 76 ms (P95). One request for five indexes would save nothing but HTTP, and would keep the first account's results until the last one's are there.
 
@@ -301,7 +301,7 @@ Eight characters of the ID, enough to follow one index and not enough to ask for
 | Search, P95 | 11, 10 | 13; busy 76 | 15, 14 | 14; busy 90 |
 | The file, in MB | 3.8 | 3.9 | 4.4 | 4.6 |
 
-- **A device that closes its request** has the search done for nothing. It costs some milliseconds, and the limit of 600 a minute bounds it.
+- **A device that closes its request** has the search done for nothing. It costs some milliseconds, and the limit of 1,800 a minute bounds it.
 - UNVERIFIED: all of it on CT 110, and with a real catalogue (`CMP-04`).
 
 **The last tens of MB of the peak** (`CHORE-CMP-20`). The peak is the moment when the longest list, 24 MB of films, is there as a text and parsed. Two things beside it weren't needed:
@@ -478,6 +478,7 @@ The other rows are as before, and so is the file's format. On CI's machine (`QA-
 | Above idle, twenty indexes open | 72, 73 MB | 63, 65 MB |
 
 - **The first letter, 1 s after Search opened: 154 ms** until the last account's answer, 157 at the longest of three starts, and 26 for the first account (the same day, on a quiet machine; 473 and 70 ms in the same run when nothing had been opened). Search asks each index for a text without a word as it opens (S26 of `core/app/search`): it finds nothing, and the index is open then. All twenty took 313 ms. While a build leaves room for one index, such a question opens none: each would push the last one out (S20).
+- **1,800 searches a minute from one device, all of them used:** 8.8 s of the minute for twenty accounts, 4.9 ms each, and 12.7 s of work for the two cores, which have 120. With thirty such accounts, which don't fit in the 50 MB, 26 s and 40.5 s (*measured* there, one run of each, without a pause between two letters). The 600 of before took about 21 s with twenty accounts, when each letter opened the files (35 ms each, by the table above). Past the limit a search gets 429, and the opened categories of that account answer on the device.
 - **Where the time went:** the words of twenty indexes did not fit in the 50 MB, so each letter opened all the files again, and each opening had its collection of 41 ms: 0.8 s of a letter. Matching was 50 ms of it.
 - **What is done:** the words as letters, so that they fit; one look at a row for the longest word that it must have, before the others are weighed; the tags from the file; the lists of an index unzipped side by side; the two bullets above on the collection and on two requests.
 - **Nothing else changed:** 16,860 answers of the code before and after are the same to the byte, on five of these indexes: names, parts of names, mistakes, Arabic spellings, letters at random, hidden lists, six filters of films and series.
