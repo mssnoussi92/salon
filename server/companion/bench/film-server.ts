@@ -16,8 +16,7 @@ const { port } = await startPanel(
   (req, res) => {
     const { pathname, searchParams } = new URL(req.url ?? '', 'https://tmdb.example');
     const title = searchParams.get('query') ?? '-';
-    const year =
-      searchParams.get('primary_release_year') ?? searchParams.get('first_air_date_year');
+    const year = searchParams.get('primary_release_year') ?? searchParams.get('year');
     const date = `${year ?? '2020'}-01-02`;
     const film = {
       ...{ ...facts, title, original_title: title, release_date: date },

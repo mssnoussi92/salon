@@ -1,8 +1,10 @@
 // What leaves the house about a title, and in which language it is looked for (CMP-06; US-73 AC2).
 // Every title is invented.
-import type { ItemSummary, LangTag } from '@salon/core/domain';
+import type { ItemSummary, LangTag, SmartKind } from '@salon/core/domain';
 import { describe, expect, it } from 'vitest';
-import { questionsOf } from './question.ts';
+import type { Listed } from '../search-index/fill-file.ts';
+import { keyOf } from './cache.ts';
+import { isNameAlone, questionsOf, type TmdbQuestion } from './question.ts';
 
 const item = (title: string, extra: Partial<ItemSummary> = {}): ItemSummary => ({
   kind: 'movie',
@@ -41,7 +43,7 @@ describe('what is asked', () => {
     expect(byNumber?.by).toEqual({ number: 5 });
     expect([byName]).toEqual(allAsked('Le Phare Gris', { year: 2021 }));
     expect(others).toEqual([]);
-    // Without a year its name could be that of several films.
+    // Without a year its name could be that of several films, and its lists say nothing here.
     expect(allAsked('Le Phare Gris', { tmdbId: 5 })).toHaveLength(1);
   });
 
@@ -90,6 +92,60 @@ describe('what is asked', () => {
     expect(allAsked('FHD', { year: 2021 })).toEqual([]);
     expect(allAsked('Phare '.repeat(60), { year: 2021 })).toEqual([]);
     expect(allAsked('Phare', { kind: 'live', tmdbId: 5 })).toEqual([]);
+  });
+});
+
+describe('the name alone (K15)', () => {
+  const listOf = (said: Partial<Listed['said']>): Listed => ({
+    ...{ said: { groups: [], places: [], notIn: [], ...said }, years: 0 },
+  });
+  const french = listOf({ groups: ['fr'] });
+  const all = (title: string, extra: Partial<ItemSummary> = {}, listed = french) =>
+    questionsOf(item(title, extra), ['fr'], listed);
+
+  it('is asked with what its lists say, which isn’t sent nor kept', () => {
+    const [question, ...others] = all('Le Phare Gris');
+    expect(others).toEqual([]);
+    expect(question).toEqual({
+      ...{ kind: 'movie', words: 'le phare gris', listed: french },
+      by: { text: 'Le Phare Gris', languages: ['fr-FR'] },
+    });
+    const [other] = all('Le Phare Gris', {}, listOf({ notIn: ['ar'] }));
+    expect(keyOf(other as TmdbQuestion)).toBe(keyOf(question as TmdbQuestion));
+  });
+
+  it('comes after a number, and never beside a year', () => {
+    expect(all('Le Phare Gris', { tmdbId: 5 }).map(isNameAlone)).toEqual([false, true]);
+    expect(all('Le Phare Gris', { tmdbId: 5, year: 2021 }).map(isNameAlone)).toEqual([
+      ...[false, false],
+    ]);
+  });
+
+  it('has to say enough, and so do its lists', () => {
+    expect(all('Phare')).toEqual([]);
+    expect(all('Le Phare 2')).toEqual([]);
+    expect(all('Le Phare Gris', {}, listOf({}))).toEqual([]);
+    expect(all('Le Phare Gris', {}, listOf({ notIn: ['ar'] }))).toHaveLength(1);
+  });
+
+  it('is one question for all the seasons of a series, and one for each part of a film', () => {
+    const keys = (kind: SmartKind, ...titles: string[]) =>
+      new Set(titles.flatMap((title) => all(title, { kind }).map(keyOf))).size;
+    const seasons = ['منارة الضباب', 'مسلسل منارة الضباب الموسم الثاني', 'منارة الضباب 3'];
+    expect(keys('series', ...seasons)).toBe(1);
+    expect(keys('movie', ...['منارة الضباب', 'منارة الضباب ج2', 'منارة الضباب 2'])).toBe(2);
+  });
+});
+
+it('with a year the words stay as they were, and what is searched is the bare name (K17)', () => {
+  const show = { kind: 'series', year: 2021 } as const;
+  const [question] = allAsked('مسلسل منارة الضباب الموسم الثاني', show);
+  expect(question).toMatchObject({
+    words: 'مسلسل مناره الضباب الموسم الثاني',
+    by: { text: 'منارة الضباب' },
+  });
+  expect(asked('Larkhollow S02', show)).toMatchObject({
+    ...{ words: 'larkhollow s02', by: { text: 'Larkhollow' } },
   });
 });
 

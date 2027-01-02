@@ -159,6 +159,7 @@ import {
   type AccountSession,
   type AddressBar,
   type CreateFocusEngine,
+  type DeviceReport,
   type DiagnosticsPageDeps,
   type FocusEngine,
   type HomeServerAddress,
@@ -259,6 +260,8 @@ export interface AppParts {
   readonly companionHttp?: HttpTransport;
   /** The Android app's (android/start.ts): the home server's address, typed by the person (AND-03). */
   readonly homeServer?: HomeServerAddress;
+  /** The Android app's: Diagnostics' device report, from what the app says of the device (AND-06). */
+  readonly deviceReport?: DeviceReport;
 }
 
 export interface App {
@@ -1055,6 +1058,9 @@ export async function startApp(browser: Browser, parts: AppParts): Promise<App |
               keyTest = listener;
             },
             report: async () => {
+              if (import.meta.env.SALON_ANDROID && parts.deviceReport !== undefined) {
+                return parts.deviceReport;
+              }
               const { readDeviceReport } = await import('./device-report.ts');
               const { window, navigator } = browser;
               return readDeviceReport({ device, profile, clock, window, navigator });

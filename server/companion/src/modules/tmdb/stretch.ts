@@ -19,7 +19,7 @@ import {
 } from '../search-index/fill-file.ts';
 import type { FileProblem } from '../search-index/types.ts';
 import type { Unbroken } from '../search-index/worker-end.ts';
-import { answerTo } from './answer.ts';
+import { agreed, answerTo } from './answer.ts';
 import { keyOf, openTmdbCache } from './cache.ts';
 import { GAP_MS, pause, type TmdbClient, type TmdbFailure } from './client.ts';
 import { checkGenres } from './genres.ts';
@@ -93,7 +93,9 @@ export interface StretchCounts extends LackCounts, RankCounts {
   ownNumber: number;
   byTitle: number;
   matched: number;
-  /** By title: those that took a second search, in French. */
+  /** By title: nothing sure, because TMDB has more than one that it may be. */
+  several: number;
+  /** By title: those that took more than one search: in French, another page, in another spelling. */
   secondLanguage: number;
   /** By title: films asked about once more, for their countries. */
   forCountry: number;
@@ -169,6 +171,7 @@ export async function runStretch(order: StretchOrder, deps: StretchDeps): Promis
     ownNumber: 0,
     byTitle: 0,
     matched: 0,
+    several: 0,
     secondLanguage: 0,
     forCountry: 0,
     afterNumber: 0,
@@ -185,7 +188,7 @@ export async function runStretch(order: StretchOrder, deps: StretchDeps): Promis
     const isAgainTime = isNight(now());
     const known = (title: FileTitle): Filling | undefined => {
       if (!isAskable(title)) return undefined;
-      const questions = questionsOf(title.item, title.categoryTags);
+      const questions = questionsOf(title.item, title.categoryTags, title.listed);
       const { facts, next } = answerTo(questions, cache);
       if (plan !== undefined && next !== undefined && (next.why !== 'again' || isAgainTime)) {
         const key = keyOf(next.question);
@@ -255,8 +258,10 @@ export async function runStretch(order: StretchOrder, deps: StretchDeps): Promis
     }
     failuresInRow = 0;
     waitsInRow = 0;
-    const facts = answer.value;
-    cache.set(question, facts);
+    const said = answer.value;
+    cache.set(question, said);
+    const facts = said === 'several' ? null : agreed(question, said);
+    if (said === 'several') counts.several += 1;
     const isByNumber = 'number' in question.by;
     counts.asked += 1;
     counts[`${rank}Asked`] += 1;

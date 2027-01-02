@@ -3,7 +3,11 @@ package household.salon.app
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
+import android.os.Bundle
+import android.os.ParcelFileDescriptor
 import android.os.SystemClock
+import android.system.ErrnoException
+import android.system.Os
 import android.util.Log
 import android.view.View
 import android.view.View.MeasureSpec.EXACTLY
@@ -15,6 +19,9 @@ import androidx.lifecycle.Lifecycle
 import androidx.media3.common.text.Cue
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import java.io.File
+import java.io.IOException
+import java.net.InetSocketAddress
 import kotlin.math.abs
 import org.json.JSONObject
 import org.junit.After
@@ -22,29 +29,48 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeFalse
+import org.junit.Assume.assumeTrue
 import org.junit.Before
+import org.junit.Rule
 import org.junit.Test
+import org.junit.rules.TestName
 import org.junit.runner.RunWith
 
 /** The player and its lock, with a provider on this emulator: what it counts is what counts. */
 @RunWith(AndroidJUnit4::class)
 class PlayerTest : InTheApp() {
-    /**
-     * The 50 ms hide an old connection that the app would close just after it has opened the next one. The
-     * exact order is held by `WireTest` alone, on a computer, between two loads and inside one.
-     */
-    private val panel = Panel(goodbyeMs = 50) { name ->
+    private val panel = Panel(callersPorts = ::openPorts) { name ->
         // The repository keeps `.ts` files under another name.
         val stored = name.replace(Regex("\\.ts$"), ".mpegts")
         InstrumentationRegistry.getInstrumentation().context.assets.open(stored).use { it.readBytes() }
     }
     private var id = 10
 
+    @get:Rule
+    val test = TestName()
+
+    /** The app and its tests are one process: the app's end of a line, while it is open, is open here. */
+    private fun openPorts(): Set<Int> = File("/proc/self/fd").list().orEmpty().mapNotNull { number ->
+        try {
+            ParcelFileDescriptor.fromFd(number.toInt()).use { (Os.getsockname(it.fileDescriptor) as? InetSocketAddress)?.port }
+        } catch (_: IOException) {
+            null // Closed meanwhile.
+        } catch (_: ErrnoException) {
+            null // Not a socket.
+        }
+    }.toSet()
+
     @Before
     fun greet() = openAndGreet()
 
     @After
-    fun closePanel() = panel.close()
+    fun closePanel() {
+        // In the run's output, green or not.
+        InstrumentationRegistry.getInstrumentation().sendStatus(2, Bundle().apply { putString("lines", "${test.methodName}: ${panel.story}") })
+        panel.close()
+        // Rule 4: a stream's line is closed before the next stream asks for one.
+        assertEquals(emptyList<String>(), panel.heldByTwo)
+    }
 
     private fun load(seq: Int, way: String, mode: String = "vod", more: String = "") {
         val container = way.substringAfterLast('.')
@@ -63,6 +89,7 @@ class PlayerTest : InTheApp() {
         if (panel.most > 1) Thread.sleep(2000)
         assertEquals("${panel.overlaps}", 1, panel.most)
     }
+    private fun areBarsThere() = look { ViewCompat.getRootWindowInsets(it.stage)?.isVisible(WindowInsetsCompat.Type.statusBars()) } == true
     private fun isScreenKeptOn() = look { it.window.attributes.flags and FLAG_KEEP_SCREEN_ON != 0 }
 
     @Test
@@ -126,6 +153,19 @@ class PlayerTest : InTheApp() {
             val seq = word.substringAfterLast(' ').toInt()
             assertEquals("$said", (1 until seq).toSet(), ends.filter { it.index < at }.map { it.value.substringAfterLast(' ').toInt() }.toSet())
         }
+    }
+
+    /** As channels are, in HLS: each has several lines open, and the next one waits for the end of all. */
+    @Test
+    fun fromPlaylistToPlaylistTheOldOneIsClosedFirst() {
+        for (seq in 1..9) {
+            load(seq, "hls-$seq/master.m3u8", "live")
+            // Some play, some are gone while their parts are on their way.
+            if (seq % 3 == 0) playing(seq) else Thread.sleep(seq * 50L)
+        }
+        tell("release", seq = 9)
+        eventually("the last is released") { heard().endsWith("player.released 9") }
+        assertEquals(0, panel.open)
     }
 
     @Test
@@ -214,9 +254,12 @@ class PlayerTest : InTheApp() {
     fun aServerThatHangsIsLeftAtOnce() {
         load(1, "hang/film.mkv")
         eventually("it is asked") { panel.asked.size == 1 }
+        val port = panel.callers.single()
+        assertTrue("a line that is open is seen here", port in openPorts())
         val from = SystemClock.elapsedRealtime()
         tell("release")
         eventually("released") { heard() == "player.released 1" }
+        assertFalse("and one that is closed is not", port in openPorts())
         assertTrue(SystemClock.elapsedRealtime() - from < 1500)
         assertEquals(0, panel.open)
     }
@@ -350,27 +393,57 @@ class PlayerTest : InTheApp() {
     @Test
     fun aPhonesBarsAreAwayWhileAFilmHasTheWindow() {
         assumeFalse(look { Facts.isTv(it) })
-        fun areThere() = look { ViewCompat.getRootWindowInsets(it.stage)?.isVisible(WindowInsetsCompat.Type.statusBars()) } == true
         fun place(rect: String) =
             say("{ type: 'player.layout', id: ${id++}, rect: $rect, fit: 'contain', subtitles: { lift: 30, size: 100 } }")
         place("null")
-        eventually("the bars") { areThere() }
+        eventually("the bars") { areBarsThere() }
         channel(1)
         playing(1)
-        eventually("the bars are away") { !areThere() }
+        eventually("the bars are away") { !areBarsThere() }
         channel(2)
         eventually("the next channel") {
-            assertFalse("they blink", areThere())
+            assertFalse("they blink", areBarsThere())
             heard().contains("player.playing 2")
         }
         place("{ x: 0, y: 200, w: 640, h: 360 }")
-        eventually("the film has a part of the page") { areThere() }
+        eventually("the film has a part of the page") { areBarsThere() }
         place("null")
-        eventually("the film has it all again") { !areThere() }
+        eventually("the film has it all again") { !areBarsThere() }
         tell("release", seq = 2)
-        eventually("the film is over") { areThere() }
+        eventually("the film is over") { areBarsThere() }
+
+        // On the player's screen another stream may be on its way: a cut's waits, a busy account.
+        js("location.hash = '#/play/live/3'; 0")
+        channel(3)
+        playing(3)
+        tell("release", seq = 3)
+        eventually("between two streams") { heard().endsWith("player.released 3") }
+        Thread.sleep(Bars.BACK_AFTER_MS * 3)
+        assertFalse("they come between two streams", areBarsThere())
+        js("location.hash = '#/live'; 0")
+        eventually("the person has left the player") { areBarsThere() }
         // What they cover was said at the hello: it is the same with and without them.
         assertFalse(heard(), heard().contains("insets"))
+    }
+
+    /** A phone without keys: the edge's swipe is Back at once, though the bars are away. */
+    @Test
+    fun oneSwipeIsBackOverAFilmAndTheBarsGoAgain() {
+        assumeFalse(look { Facts.isTv(it) })
+        // android.yml turns Android 16's gestures on.
+        assumeTrue(shell("settings get secure navigation_mode").trim() == "2")
+        val (wide, high) = look { it.window.decorView.run { width to height } }
+        load(1, "movie/vod-long.mp4")
+        playing(1)
+        eventually("the bars are away") { !areBarsThere() }
+        shell("input swipe 1 ${high / 2} ${wide / 2} ${high / 2} 200")
+        eventually("the page hears Back") { heard().split(",").contains("back") }
+        // It shows them too; the app doesn't wait its 4 s then.
+        eventually("they go with Back", 2) { !areBarsThere() }
+
+        shell("input swipe ${wide / 2} 1 ${wide / 2} ${high / 2} 200")
+        eventually("a swipe from the top shows them") { areBarsThere() }
+        eventually("they go again") { !areBarsThere() }
     }
 
     @Test

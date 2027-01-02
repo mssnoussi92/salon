@@ -1,6 +1,6 @@
-// What TMDB is asked about a title (CMP-06; US-73 AC1, AC2; docs/briefs/CMP-06.md §3): pure. The
-// words of the title, its year or its TMDB number, and the language to answer in: nothing else of it
-// leaves the house, not its category, its account or its provider.
+// What TMDB is asked about a title (CMP-06, CMP-08; US-73 AC1, AC2; docs/briefs/CMP-06.md §3, CMP-08.md
+// §3.1): pure. The words of the title, its year or its TMDB number, and the language to answer in:
+// nothing else of it leaves the house, not its category, its account or its provider.
 import {
   foldWords,
   titleFactsOf,
@@ -10,6 +10,8 @@ import {
   type SmartKind,
 } from '@salon/core/domain';
 import { yearByte } from '../search-index/facts.ts';
+import type { Listed } from '../search-index/fill-file.ts';
+import { bareOf, isArabic, saysEnough, type BareTitle } from './title-words.ts';
 
 /**
  * The languages that a title is looked for in: those of the household. TMDB's search looks at every
@@ -33,7 +35,24 @@ export interface TmdbQuestion {
     | { readonly number: number }
     /** `text`: the title without its year, codes and quality marks. `languages`: one after the other. */
     | { readonly text: string; readonly languages: readonly TmdbLanguage[] };
+  /**
+   * With a name alone, and with a series' name: what this copy's lists say, which a film of that name
+   * has to agree with, and a series that began in another year (answer.ts). Never asked, and no part of
+   * what the answer is kept by: that is the same for all.
+   */
+  readonly listed?: Listed;
 }
+
+/** Neither a year nor a number says which film of that name it is. */
+export const isNameAlone = ({ by, year }: TmdbQuestion): boolean =>
+  'text' in by && year === undefined;
+
+/**
+ * By a name and a year, where the match was stricter until `CMP-08`'s last step: a name in Arabic
+ * letters, and a series. A "nothing" from before is asked once more (cache.ts).
+ */
+export const isWiderNow = ({ by, year, kind, words }: TmdbQuestion): boolean =>
+  'text' in by && year !== undefined && (kind === 'series' || isArabic(words));
 
 /**
  * The one quality mark that is a word of titles too: a list's `The Backup Plan` isn't `The Plan` of
@@ -50,8 +69,6 @@ export function withoutYear(words: readonly string[], year: number | undefined):
 /** Longer is no title, and an address has a limit too. */
 const MOST_LETTERS = 250;
 
-const ARABIC_LETTER = /[\u0620-\u064A\u066E-\u06D3]/;
-
 /**
  * How the language of a title is known, in this order:
  *
@@ -62,7 +79,7 @@ const ARABIC_LETTER = /[\u0620-\u064A\u066E-\u06D3]/;
  * 3. Neither, or both: not known. English first, then French (look-up.ts says when).
  */
 function languagesOf(title: string, tags: readonly LangTag[]): readonly TmdbLanguage[] {
-  if (ARABIC_LETTER.test(title)) return ['ar-SA'];
+  if (isArabic(title)) return ['ar-SA'];
   const isFrench = tags.includes('fr');
   if (isFrench !== tags.includes('en')) return [isFrench ? 'fr-FR' : 'en-US'];
   return ['en-US', 'fr-FR'];
@@ -82,16 +99,22 @@ function textOf(title: string, words: string): string {
     .join(' ');
 }
 
+/** Whether the lists say anything that a film can agree with. */
+const isSaid = ({ said }: Listed): boolean => said.groups.length + said.notIn.length > 0;
+
 /**
- * What can be asked about a title, in this order: by the provider's number, then by its name, which
- * needs a year, since nothing else would say which film of that title it is. The second is for a
- * number that TMDB doesn't confirm (answer.ts), and is the same question as that of a copy without
- * one. None: no word of the title is left, or it has neither a number nor a year. `categoryTags`: of
- * its categories.
+ * What can be asked about a title, in this order: by the provider's number, then by its name, with its
+ * year when it has one. The second is for a number that TMDB doesn't confirm (answer.ts), and is the
+ * same question as that of a copy without one. Without a year the name has to say enough, and the lists
+ * something (`listed`; absent, such a title isn't looked for). None: no word of the title is left, or
+ * nothing would say which film it is. `categoryTags`: of its categories.
+ *
+ * What is searched is the bare name (title-words.ts): TMDB has no title with a season's number.
  */
 export function questionsOf(
   item: CardItem & Pick<ItemSummary, 'tmdbId'>,
   categoryTags: readonly LangTag[],
+  listed?: Listed,
 ): readonly TmdbQuestion[] {
   const { kind, title, tmdbId } = item;
   if (kind !== 'movie' && kind !== 'series') return [];
@@ -108,9 +131,20 @@ export function questionsOf(
     ...(year === undefined ? {} : { year }),
   };
   const byNumber = tmdbId === undefined ? [] : [{ ...asked, by: { number: tmdbId } }];
-  const text = textOf(title, words);
-  if (year === undefined || text.length > MOST_LETTERS) return byNumber;
-  return [...byNumber, { ...asked, by: { text, languages: languagesOf(text, facts.langFacts) } }];
+  const bare = bareOf(words.split(' '), kind);
+  const text = textOf(title, bare.words.join(' '));
+  if (text.length > MOST_LETTERS) return byNumber;
+  const by = { text, languages: languagesOf(text, facts.langFacts) };
+  if (year !== undefined) {
+    const ofSeries = kind === 'series' && listed !== undefined ? { listed } : {};
+    return [...byNumber, { ...asked, by, ...ofSeries }];
+  }
+  if (listed === undefined || !isSaid(listed) || !saysEnough(bare.words)) return byNumber;
+  const nameOf = (title: BareTitle): string =>
+    [...title.words, ...(title.part > 1 ? [String(title.part)] : [])].join(' ');
+  const [name, also] = [nameOf(bare), nameOf(bareOf(whole, kind))];
+  const alone = { kind, words: name, ...(also === name ? {} : { alsoWords: also }) };
+  return [...byNumber, { ...alone, by, listed }];
 }
 
 /**

@@ -8,7 +8,7 @@
 | Reviewer | A different agent for each; the TL for the contract |
 | Design PR first? | Yes, this one: ADR-0024 §1.1 to §1.3, §2, §6.1, §9, §9.1 (AM-77) and this brief |
 | Brief written by, date | BE-2, 2027-01-01; to be reviewed by the TL |
-| Status | In progress (PR 1, the design: #269; PR 2, the cache, the match, the order: #270; a cut of the internet no longer ends the pass: #276; PR 3, the index files and the measure: #277; PR 4, the contract: #280; PR 5, the companion's answers: in review) |
+| Status | In progress (PR 1, the design: #269; PR 2, the cache, the match, the order: #270; a cut of the internet no longer ends the pass: #276; PR 3, the index files and the measure: #277; PR 4, the contract: #280; PR 5, the companion's answers: #284; PR 8, names alone and Arabic names: in review) |
 
 ## 1. Goal
 Arabic films are where Arabic films are looked for, whatever list a provider puts them in, and one finds them by year (OD-34 point 4). The film database says it title by title; the provider's list decides only where the database doesn't know. The server goes first: it needs 20 to 26 hours of slow requests before a screen has anything to show.
@@ -34,6 +34,13 @@ Arabic films are where Arabic films are looked for, whatever list a provider put
 - **K13** A fact is asked again from day 150 on, at night, **and stays in the files until day 170,** its group and its score with it: the nights that ask again must not come with an empty Top 500. Then the title has the fallback. So that none is in a file for 180 days, a file with TMDB's facts is written again after 8 days (29 until then), and removed when that hasn't worked for 10. *(The orchestrator's decision, from the review of PR 3.)*
 - **K14** The measure prints, by kind, how many titles are in each group, region and year or decade, TMDB's and the lists' apart; and, to judge the rules by, the Arabic titles that a Gulf country beside another Arab one took out of Khaliji, and those of an Arab country beside one outside the table of regions; and how many numbers were confirmed with the year beside, and how many of these are to be asked once more (K6). No title, list, account or host; a number under 10 is `<10`, others to the ten.
 
+*Names alone, and Arabic names (PR 8, §3.1)*
+- **K15** A title without a year, and without a number that TMDB confirms, is looked for by its name when the name has two words that tell something and its lists say where its films are from, or aren't. It is found when TMDB has one single title of that name and the lists may hold it. Its year is TMDB's.
+- **K16** An Arabic name is the same whatever its hamzas, its articles and its spaces; an exact one goes first when there is a year. One more search, by the words that have one spelling: when nothing was found, and always for a name alone. What found nothing by the match of before is asked once more.
+- **K17** A season or a part is no word of a series' name; of a film's, its part is one more word. A series is also found by the year of one of its episodes, when its lists may hold it.
+- **K18** The order: what K16 asks once more after all others, or with those of 2020 and later when it is one; then the names alone, those of Arabic lists first. One in 64 of these goes before everything else. After a number that says nothing, a name alone waits for that turn.
+- **K19** The measure counts them apart, films and series, all and those of Arabic lists: asked, sure, of another language or year than its lists say, several, none, waiting, and the two that are never asked; and how many of the sure ones are Arabic with a country.
+
 ## 3. Contracts and types
 **The requests** (TMDB's API version 3; its public documentation, read on 2027-01-01). Those of `CMP-06` §3, with these fields more:
 
@@ -53,7 +60,7 @@ Arabic films are where Arabic films are looked for, whatever list a provider put
 | 8 | 2 | The day, since 1970 |
 | 10 | 2 | Genres, a bit each |
 | 12 | 1 | 1 found; 2 nothing sure; 3 found by its number, of the year beside, by the rule of PR 3 (PR 2 reads it as "nothing sure") |
-| 13 | 1 | The year, since 1899 |
+| 13 | 1 | The year, since 1899; of a "nothing sure", why (§3.1) |
 | 14 | 2 | The rating, in thousandths, as TMDB gives it |
 | 16 | 2 | Votes, 65,535 at most |
 | 18 | 2 | The original language, two letters |
@@ -79,6 +86,43 @@ interface Shelves { isSorted: boolean; builtAt: number; filledAt?: number; shelv
 - **S2** An index that isn't sorted answers by the names of its lists. **S3** The mock's answers hold S1 and S2 (`app/salon/shelves.spec.test.ts`); the server's do too, against 400 invented titles and every entry of their rail (`search-index/shelves.test.ts`, S5).
 - Three changes to what PR 1 proposed: `unsaid` and `undated`, without which the entries "Language not said" and "Year not known" couldn't be opened; no end at 500 on the server, since an index counts copies; `languages`, `scored` and `markedAdult`, for the other entries of the rail without a second question.
 
+### 3.1 A title that has only a name, and Arabic names *(PR 8; AM-81)*
+**Why** (the first measure, three hours into the long pass): 46,450 of 298,890 films and 25,920 of 111,510 series have neither a year nor a number, of which 18,110 and 10,250 are of Arabic lists; 21,330 of the 25,680 films under Arabic have no country. And TMDB is sure of 49 % of the films and 43 % of the series in Arabic letters, against 77 and 72 %.
+
+**When a name alone says which film it is.** Three things, all of them:
+1. *It says enough:* two words or more that tell something. Not numbers, nor small words, nor words of under three letters (two in Arabic). `The Fog` isn't asked.
+2. *TMDB has one of that name,* among all its films, or all its series: the original title, or the one in the title's language. Two, in any two years: none. Up to three pages of results are read; more are "several".
+3. *Its language agrees with the lists* (`mayHold`, ADR-0024 §1.1's reading of their names):
+
+| What the lists say | What they may hold |
+|---|---|
+| A language or a people (`AR \| ACTION`, `AR \| Turkish`) | Films of that one alone |
+| A country too (`AR \| Egyptian`) | Not those of another Arab country alone; one without a country, yes |
+| French (`FR \| ACTION`) | French ones, and English ones: that is what one hears there |
+| Only dubbed (`AR \| DUBBED`) | All but Arabic ones; dubbed into French, all but French ones too |
+| Only subtitled (`AR \| Subtitled`, `FR \| VOSTFR`) | All but Arabic and French ones |
+| Only foreign (`أفلام أجنبية`) | All but Arabic ones |
+| Nothing | Not asked: nothing would say that it is another film |
+
+A list that says a year (`FILMS 2024`) holds that one and the one beside. **What agrees is asked at each reading of the cache, not kept:** one answer serves the copies of every list, and another rule costs no request.
+
+**Arabic names** are compared exactly first, as until now, then by a looser key that is the match's alone (`tmdb/title-words.ts`; ADR-0019 §7's folding, which the indexes are made by, stays): without articles (`و` and `عبد` before them too), ؤ ئ ء as و, ي and nothing, `ڤ پ چ گ` as ف ب ج ك, and no spaces. Before that, what only a list writes goes: `فيلم`, `مسلسل`, `برنامج`, `مسرحية` in front, `كامل` at the end, `الموسم الثاني`, `م2`, `S02`, `Season 2` of a series. `الجزء الثاني`, `ج2` and `2` are the same part of a film.
+
+**What is asked of TMDB:** the bare name, in the list's own letters. Nothing in its documentation says whether its search knows أ from ا (UNVERIFIED), so an Arabic name is looked for once more by the words that have one spelling: without a hamza or a first ا, and without a last ة ه ى ي. Without any such word, by the longest start of one. With a year, only when nothing came. **A name alone always,** even when a film came: `أسرار الميناء` of 1961 and `اسرار الميناء` of 2015 are two, and the one that came would stay for 150 days. When that second search has too many pages, or no word says enough to make one, the answer is "several".
+
+A series is searched by `year`, which also looks at its episodes, where `first_air_date_year` only knew the first one: lists have the season's year. One that began in that year goes before one that only went on. That one has nothing but its name and an episode of that year, so its language must agree with the lists too, as a name alone's (asked at each reading, like that one).
+
+**What it costs.** All of it UNVERIFIED until the measure has counted:
+
+| | Titles, at most | Requests each | Hours, at 4 a second |
+|---|---|---|---|
+| Names alone | 72,370, less the short ones and those whose lists say nothing | 2 for most of the 28,360 of Arabic lists, 1 to 2 for the others | 7 to 10 |
+| Asked once more: Arabic names and series that found nothing | about 46,000 if the whole pass had run by the old match; fewer the earlier this is released | 1 to 2 | 3 to 6 |
+
+`titles.bin` grows by 2.3 MB at most. The names alone come after everything that has a year or a number, so about a day after the release; the one in 64 that goes first takes some ten minutes, and **the measure of the next morning speaks for it alone.**
+
+**`titles.bin`:** byte 13 of a "nothing sure", where a found one has its year, says why: 1 none, 2 several, 0 by the match of before. The release before reads all three as "nothing", so it may come back.
+
 ## 4. Doc sections that apply
 ADR-0024 §1.1 to §1.3, §6.1, §9, §9.1; `CMP-06` §3, §5; `server/companion/src/modules/search-index/DESIGN.md` §5, §7; ADR-0011 decision 6.
 
@@ -92,6 +136,7 @@ ADR-0024 §1.1 to §1.3, §6.1, §9, §9.1; `CMP-06` §3, §5; `server/companion
 | 5 | The companion's two routes, `titleOrigins: true`, the benchmark | L4 | 4 |
 | 6 | The device's service: entries, filters, the Top 500 over several accounts, the rail of today when `isSorted` is false | L3 | 4 |
 | 7 | 05's rules for this rail with pictures: 05 §4.7.1. Then the screens, the TV first: [`UI-22`](UI-22.md) | L6, L5 | 6 |
+| **8** | **Names alone, Arabic names (§3.1):** K15 to K19. Before 6 and 7, so that the long pass asks by it | L3, L4, BE-2 | 5 |
 
 ## 6. Dependencies
 `CMP-06` (merged), the key on the home server (there since 2026-12-25). No new dependency, no change of the firewall or of the server's files: `salon-tmdb-key --remove` and the backup's exceptions work on the whole folder.

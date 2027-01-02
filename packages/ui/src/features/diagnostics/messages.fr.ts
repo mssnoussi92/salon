@@ -14,6 +14,16 @@ export const diagnosticsFr = {
   'diagnostics.fact.engine': 'Moteur',
   'diagnostics.fact.browser': import.meta.env.SALON_ANDROID ? 'Nom de la page' : 'Navigateur',
   'diagnostics.fact.screen': 'Écran',
+  'diagnostics.fact.android': 'Application Android',
+  'diagnostics.fact.pictures': 'Images par le matériel',
+  'diagnostics.fact.sound': 'Son décodé ici',
+  'diagnostics.fact.sound.out': 'Son envoyé sans décodage',
+  'diagnostics.android': (version: string, code: string, level: string) =>
+    `${version} (${code}) · API Android ${level}`,
+  'diagnostics.android.memory': (gigabytes: string) => `${gigabytes} Go de mémoire`,
+  'diagnostics.android.lowram': 'peu de mémoire, selon Android',
+  'diagnostics.codec.height': (codec: string, height: string) => `${codec} ${height}p`,
+  'diagnostics.codecs.none': 'Aucun',
   'diagnostics.fact.player': 'Dernier lecteur',
   'diagnostics.fact.plays': 'Lectures',
   'diagnostics.fact.storage': 'Journaux gardés',
@@ -54,13 +64,15 @@ export const diagnosticsFr = {
   'diagnostics.storage.dropped': (count: string) => `${count} perdus`,
 
   'diagnostics.formats': import.meta.env.SALON_ANDROID
-    ? 'Ce que la page de l’application dit savoir lire'
+    ? 'Ce que cet appareil sait lire'
     : 'Ce que ce navigateur dit savoir lire',
   'diagnostics.format.live': import.meta.env.SALON_ANDROID
-    ? 'TV en direct, page'
+    ? 'TV en direct'
     : 'TV en direct, navigateur',
   'diagnostics.format.live.hlsjs': 'TV en direct, hls.js',
-  'diagnostics.format.live.hevc': 'TV en direct en HEVC, hls.js',
+  'diagnostics.format.live.hevc': import.meta.env.SALON_ANDROID
+    ? 'TV en direct en HEVC'
+    : 'TV en direct en HEVC, hls.js',
   'diagnostics.format.h264': 'Film HD, H.264',
   'diagnostics.format.h264.uhd': 'Film 4K, H.264',
   'diagnostics.format.hevc': 'Film HD, HEVC',

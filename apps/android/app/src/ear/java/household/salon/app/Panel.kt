@@ -14,18 +14,19 @@ import kotlin.concurrent.thread
  * A provider that stands in for the real ones, on the tests' own loopback: it sends a login's address
  * elsewhere with a token, as they do, and counts who is connected. Under `/<way>/USER/PASS/`:
  * - `movie/<file>`: the file, whole or in parts; `live/<file>`: the file, then silence, never an end;
- * - `hls/<file>`: a playlist and what it names; `plain/<file>`: whole, whatever part is asked for;
+ * - `hls/<file>`: a playlist and what it names (`hls-2/…`, another one); `plain/<file>`: whole, whatever part is asked for;
  * - `say-<status>/…`, `hang/…` (no answer), `words/…` (a 200 with a page in it);
  * - `keep/<file>`: as `movie`, but the line that sends elsewhere stays until the player leaves it;
  * - `cut/<file>`: breaks in the middle, once; `cuts/<file>`: there, and at once each time after.
  * `/player_api.php?…` gets what [api] says. A `live` playlist is one of `hls`.
  *
- * [goodbyeMs]: how late the goodbye of a caller may be when the next one comes. None on a computer, where
- * `WireTest` holds the app to its order. A busy emulator was seen to bring one 4 to 8 ms late.
+ * [callersPorts]: the ports of the lines that the caller's own process has open. On a busy emulator a goodbye
+ * was seen missing for 4 to 17 ms after the next caller; a test that runs in that process can look at its
+ * end of the line instead. Without it, what is seen from here counts.
  */
 internal class Panel(
     private val api: (String) -> String? = { null },
-    private val goodbyeMs: Int = 0,
+    private val callersPorts: (() -> Set<Int>)? = null,
     private val file: (String) -> ByteArray,
 ) : AutoCloseable {
     private val door = ServerSocket(0, 50, InetAddress.getByName("127.0.0.1"))
@@ -39,16 +40,43 @@ internal class Panel(
     private val there: List<Call> get() = calls.filter { !it.isAnswered && !isOver(it.socket) }
     val open: Int get() = there.size
 
+    /** The port of each one who is there. */
+    val callers: List<Int> get() = there.map { it.socket.port }
+
     /** The most there were at one time, looked at as each one comes. */
     @Volatile var most = 0
         private set
 
     /** Who was still there when another one came, and for how long after: for a test that fails. */
     val overlaps = CopyOnWriteArrayList<String>()
+
+    /** How often one came after another, with a look at the caller's own ports. */
+    @Volatile private var looks = 0
+
+    /** The lines that the caller still had open then, each with the one that came: `old > new`. */
+    private val held = CopyOnWriteArrayList<String>()
+
+    /** Those of two streams. A playlist's own parts may come side by side: they are one load. */
+    val heldByTwo: List<String> get() = held.filterNot { pair ->
+        val (old, new) = pair.split(" > ").map { it.substringBefore('/') }
+        old == new && old.startsWith("hls")
+    }
+
+    /** How many had left when the next one came, and their goodbye hadn't arrived. */
+    @Volatile private var lateGoodbyes = 0
+
+    /** Everyone who came so far, by the caller's port. */
+    private val earlier = mutableMapOf<Int, Call>()
+
+    /** For the run's log. */
+    val story: String get() = "$looks times one line after another: an older one still held ${held.size} times $held, its goodbye late $lateGoodbyes times"
     private val cutOnce = CopyOnWriteArrayList<String>()
 
     private class Call(val socket: Socket) {
         @Volatile var asks = "nothing yet"
+
+        /** `<way>/<file>`, by either way in. */
+        val name: String get() = asks.substringBefore('?').replace(Regex("^/(t/)?([^/]+)(/SALONUSER/SALONPASS)?/"), "$2/")
 
         /** All is said, and we are closing it ourselves: nobody watches anything on it. */
         @Volatile var isAnswered = false
@@ -60,8 +88,15 @@ internal class Panel(
                 val call = Call(runCatching { door.accept() }.getOrNull() ?: break)
                 val came = System.nanoTime()
                 // The one before has said goodbye before this one came, or it hasn't.
-                var before = there
-                while (before.isNotEmpty() && System.nanoTime() - came < goodbyeMs * 1_000_000) before = there
+                val seen = there
+                val ports = callersPorts?.invoke()
+                val before = seen.filter { ports == null || it.socket.port in ports }
+                lateGoodbyes += seen.size - before.size
+                // Not the last one alone: a playlist may have two lines open when the next stream comes.
+                if (ports != null && earlier.isNotEmpty()) looks += 1
+                earlier -= call.socket.port
+                val stillOpen = if (ports == null) emptyList() else earlier.filterKeys { it in ports }.values.toList()
+                earlier[call.socket.port] = call
                 most = maxOf(most, before.size + 1)
                 // Read before anyone looks at it: [isOver] is for what comes after a request.
                 val lines = try {
@@ -74,6 +109,7 @@ internal class Panel(
                 }
                 calls += call
                 call.asks = lines.first().substringAfter(' ').substringBefore(" HTTP")
+                held += stillOpen.map { "${it.name} > ${call.name}" }
                 if (before.isNotEmpty()) explain(call, before, came)
                 thread(isDaemon = true) {
                     try {

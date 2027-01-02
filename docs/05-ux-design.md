@@ -2695,6 +2695,13 @@ On the web the page comes from the home server, so there is nothing to ask. The 
 
 **One line more when the home server uses the film database** (`CMP-06`), last of the facts and in the text report: "Film database" (FR "Base de films"), then "The home server has its key", "Its key is missing on the home server" or "It refuses the home server's key". No line without a companion, with the film database off, or while the answer is on its way: nothing waits for it.
 
+**In the Android app** (`AND-06`) the page plays nothing, so it isn't asked what it plays. The formats are what the app said of the device at the start, under "What this device plays" (FR "Ce que cet appareil sait lire"): 13 lines, without hls.js's, and "Not known" for what the app can't tell (HEVC in 10 bits, an AVI file, on a phone a picture without a decoder in hardware). Four more facts come after the screen's:
+- **Android app:** its version and number, the API level, the memory, and "short of memory, says Android" when it does.
+- **Pictures in hardware:** each codec with its tallest picture, "HEVC 2160p · MPEG-2 1080p".
+- **Sound decoded here**, then **Sound sent undecoded**, to a soundbar or a TV that takes it as it is, or "None".
+
+One Down on the TV still has them and the formats on one screen. Nothing there names a person, an account or this one device.
+
 ```text
 ┌─ TV · Diagnostics (v0.1) ────────────────────────────────────────────────────────────────────────┐
 │                                                                     ╔══════════════════════════╗ │

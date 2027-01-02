@@ -23,6 +23,7 @@ import {
   type IndexId,
   type ItemSummary,
   type LangTag,
+  type ListOrigin,
   type Origin,
   type Result,
   type SmartKind,
@@ -73,6 +74,14 @@ export interface Filling extends Facts {
   readonly score?: number;
 }
 
+/** What the names of a title's lists say of it: where it was made, and when. */
+export interface Listed {
+  /** With what the title's own marks say. */
+  readonly said: ListOrigin;
+  /** As `yearByte` has it, of a film alone; 0: none, or several. */
+  readonly years: number;
+}
+
 /** A film or a series of the file. */
 export interface FileTitle {
   readonly item: ItemSummary;
@@ -82,6 +91,7 @@ export interface FileTitle {
   readonly isAdult: boolean;
   /** What the title and the names of its lists say, without the film database; 0: nothing. */
   readonly own: Facts;
+  readonly listed: Listed;
 }
 
 /** Numbers for the log (docs/briefs/CMP-06.md §11). */
@@ -212,7 +222,10 @@ export async function fillIndexFile(
         // The film database's year goes before the one in a list's name (ADR-0024 §1.2), so that one
         // may not be in the file.
         const itsYear = yearByte(item.year);
-        const years = itsYear || listFactsOf(kind, item).years;
+        const listYear = listFactsOf(kind, item).years;
+        const years = itsYear || listYear;
+        const tags = someOf(LANG_TAGS, languages[row] as number);
+        const said = listOriginOf(kind, item, tags);
         const own: Facts = { ratings: factOf('ratings'), years, genres: factOf('genres') };
         const tmdbId = numbers[row] as number;
         counts.titles += 1;
@@ -224,6 +237,7 @@ export async function fillIndexFile(
           item: tmdbId > 0 ? { ...item, tmdbId } : item,
           ...aboutCategories(item),
           own,
+          listed: { said, years: listYear },
         });
         let newMark = 0;
         for (const list of LISTS) {
@@ -236,8 +250,7 @@ export async function fillIndexFile(
           lists[list][row] = its || own[list];
         }
         const { origin = NO_ORIGIN, score = 0 } = found ?? {};
-        const tags = someOf(LANG_TAGS, languages[row] as number);
-        const made = originBits(originFrom(origin, listOriginOf(kind, item, tags)));
+        const made = originBits(originFrom(origin, said));
         if (origin.groups.length > 0) newMark |= ITS_ORIGIN;
         if (score !== 0) newMark |= ITS_SCORE;
         // Another mark: a fact that is there now, or one that nobody knows any more.

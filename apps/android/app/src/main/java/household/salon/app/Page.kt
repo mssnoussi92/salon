@@ -30,6 +30,7 @@ internal class Page(
     var place: String,
     private val bridge: Bridge,
     private val network: Network,
+    private val onPlace: (String) -> Unit,
     private val onLost: (Page) -> Unit,
 ) {
     val web = WebView(context)
@@ -99,7 +100,9 @@ internal class Page(
         override fun onPageStarted(view: WebView, url: String, favicon: Bitmap?) = bridge.started()
 
         override fun doUpdateVisitedHistory(view: WebView, url: String, isReload: Boolean) {
-            if (isPage(Uri.parse(url))) place = placeOf(url)
+            if (!isPage(Uri.parse(url))) return
+            place = placeOf(url)
+            onPlace(place)
         }
 
         override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean {

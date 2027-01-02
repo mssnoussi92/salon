@@ -9,7 +9,7 @@ import type {
   KeyInput,
   PerfEvent,
 } from '@salon/core/app';
-import type { FormatLine } from '@salon/core/capabilities';
+import type { FormatLine, NativeReportFacts } from '@salon/core/capabilities';
 import type { DeviceInfo, LogEntry } from '@salon/core/ports';
 
 /** The data versions the root knows (07 §8.2: each bumped with its evidence). */
@@ -20,12 +20,17 @@ export interface DiagnosticsRules {
   readonly keys: number;
 }
 
-/** What this browser answers when it is asked (US-52b): the root reads it as the page opens. */
+/**
+ * What this browser answers when it is asked (US-52b): the root reads it as the page opens. In the
+ * Android app, what the app said of the device (AND-06): the page plays nothing there.
+ */
 export interface DeviceReport {
   /** The formats it says it plays, beside the capability table where the two differ. */
   readonly formats: readonly FormatLine[];
   /** Absent: this browser doesn't say. */
   readonly touch?: boolean;
+  /** The Android app's only. */
+  readonly native?: NativeReportFacts;
 }
 
 /** What `diagnosticsPage` takes: CORE-14's service and the facts only the root has. */

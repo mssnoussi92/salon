@@ -52,6 +52,7 @@ import {
   POSITIONS_AT,
   sum,
 } from '../src/modules/search-index/index-file.ts';
+import type { Listed } from '../src/modules/search-index/fill-file.ts';
 import { listFactsAmong } from '../src/modules/search-index/list-facts.ts';
 import {
   FILLED,
@@ -61,10 +62,16 @@ import {
   type ItemRow,
 } from '../src/modules/search-index/rows.ts';
 import { listOriginsAmong, originBits } from '../src/modules/search-index/title-origins.ts';
-import { answerTo } from '../src/modules/tmdb/answer.ts';
+import { agreed, answerTo } from '../src/modules/tmdb/answer.ts';
 import { CACHE_FILES, openTmdbCache, type TmdbCache } from '../src/modules/tmdb/cache.ts';
 import type { TmdbFacts } from '../src/modules/tmdb/look-up.ts';
-import { isOfYearBeside, questionsOf, type TmdbQuestion } from '../src/modules/tmdb/question.ts';
+import {
+  isNameAlone,
+  isOfYearBeside,
+  questionsOf,
+  type TmdbQuestion,
+} from '../src/modules/tmdb/question.ts';
+import { bareOf, closeKeyOf, saysEnough } from '../src/modules/tmdb/title-words.ts';
 
 /** As fill-file.ts writes them in `FILLED`; tmdb-share.test.ts compares them with a file it filled. */
 const FILLED_GENRE = 4;
@@ -95,6 +102,19 @@ const markBit = (tag: LangTag): number => 1 << (FIRST_MARK + LANG_TAGS.indexOf(t
 /** Confirmed by its number, of the year beside the title's: by the rule of today, or not yet. */
 const BESIDE = 1 << (FIRST_MARK + LANG_TAGS.length);
 const BESIDE_BEFORE = BESIDE << 1;
+/** Nothing by its name and its year when the match was stricter, and not asked again yet. */
+const WIDENED = BESIDE << 2;
+
+/** What came of a title by its name alone (CMP-08, K19), the best first: that of a title's best copy. */
+const ALONE = [
+  ...(['sure', 'disagrees', 'several', 'none', 'waiting', 'short', 'unsaid'] as const),
+] as const;
+type Alone = (typeof ALONE)[number];
+/** Beside the place in `ALONE`. */
+const IN_ARABIC_LIST = 1 << 3;
+const WITH_ARAB_COUNTRY = 1 << 4;
+const IS_SERIES = 1 << 5;
+const IN_LATIN = 1 << 6;
 
 /** How many have exactly these bits. */
 type Tally = Map<number, number>;
@@ -127,13 +147,20 @@ interface Measured {
   readonly titles: Map<number, number>;
   readonly origins: Map<number, number>;
   readonly years: Map<number, number>;
+  /** Only the titles that have nothing but a name, by a hash of it without what a list adds. */
+  readonly alone: Map<number, number>;
   readonly copies: Tally;
   adult: number;
 }
 const nothingYet = (): Measured => ({
   ...{ titles: new Map(), origins: new Map(), years: new Map(), copies: new Map() },
+  alone: new Map(),
   adult: 0,
 });
+function addAlone(to: Measured, key: number, bits: number): void {
+  const before = to.alone.get(key) ?? bits;
+  to.alone.set(key, Math.min(bits & 7, before & 7) | ((bits | before) & ~7));
+}
 function addTitle(to: Measured, key: number, bits: number, { origin, year }: Made): void {
   to.titles.set(key, (to.titles.get(key) ?? 0) | bits);
   to.origins.set(key, (to.origins.get(key) ?? 0) | origin);
@@ -171,14 +198,20 @@ function yearIn(own: number, facts: TmdbFacts | null | undefined, list: number):
 }
 
 /** None too for a name that hides the provider's host, as in stretch.ts. */
-function askable(item: ItemSummary, tags: readonly LangTag[]): readonly TmdbQuestion[] {
+function askable(
+  item: ItemSummary,
+  tags: readonly LangTag[],
+  listed: Listed,
+): readonly TmdbQuestion[] {
   const isHidden = item.name.includes(SOURCE_HOST) || item.title.includes(SOURCE_HOST);
-  return isHidden ? [] : questionsOf(item, tags);
+  return isHidden ? [] : questionsOf(item, tags, listed);
 }
 
 /** Whatever its age: one of more than 150 days is still there. */
 const factsIn = (questions: readonly TmdbQuestion[], cache: TmdbCache): TmdbFacts | undefined =>
-  questions.map((question) => cache.get(question)?.facts).find((facts) => !!facts) ?? undefined;
+  questions
+    .map((question) => agreed(question, cache.get(question)?.facts ?? null))
+    .find((facts) => facts !== null) ?? undefined;
 
 type Answer = NonNullable<ReturnType<TmdbCache['get']>>;
 /** Of a question by the provider's number. */
@@ -205,7 +238,27 @@ function stateOf(
   if (facts) return BIT.sure | number | (facts.genres === 0 ? 0 : BIT.tmdbGenre);
   const { next } = answerTo(questions, cache);
   // A number that isn't confirmed is followed by the name.
-  return number | (next === undefined || next.why === 'again' ? BIT.nothing : BIT.waiting);
+  if (next === undefined || next.why === 'again') return number | BIT.nothing;
+  return number | BIT.waiting | (next.why === 'widened' ? WIDENED : 0);
+}
+
+/** Of a title without a year whose number, if it has one, isn't confirmed; undefined for any other. */
+function aloneOf(
+  kind: SmartKind,
+  words: readonly string[],
+  questions: readonly TmdbQuestion[],
+  cache: TmdbCache,
+): Alone | undefined {
+  const isNumberOpen = questions.some(
+    (one) => 'number' in one.by && cache.get(one)?.facts !== null,
+  );
+  if (isNumberOpen) return undefined;
+  const question = questions.find(isNameAlone);
+  if (question === undefined) return saysEnough(bareOf(words, kind).words) ? 'unsaid' : 'short';
+  const answer = cache.get(question);
+  if (answer === undefined) return 'waiting';
+  if (answer.facts !== null) return agreed(question, answer.facts) ? 'sure' : 'disagrees';
+  return answer.isSeveral ? 'several' : 'none';
 }
 
 function hashOf(item: ItemSummary, words: string, year: number | undefined): number {
@@ -295,9 +348,11 @@ async function measureFile(path: string, cache: TmdbCache): Promise<Measured | u
         const listYear = listFactsOf(kind, item).years;
         const hasYear = ownYear + listYear > 0;
         const hasGenre = has(genres.readUInt16LE(row * 2), FILLED_GENRE);
-        const questions = askable(item, tags);
-        const [question] = questions;
-        // The question has them already, and reading a name is nearly all the time this takes.
+        const said = listOriginOf(kind, item, someOf(LANG_TAGS, languages[row] as number));
+        const questions = askable(item, tags, { said, years: listYear });
+        // The question has them already, and reading a name is nearly all the time this takes. That of
+        // a name alone has fewer words.
+        const question = questions.find((one) => !isNameAlone(one));
         const named = question === undefined ? titleFactsOf(item, tags) : null;
         const words = question?.words ?? named?.key ?? item.title;
         const year = question?.year ?? named?.year;
@@ -317,9 +372,20 @@ async function measureFile(path: string, cache: TmdbCache): Promise<Measured | u
         if (tmdbId > 0) bits |= BIT.numbered;
 
         addTo(own.copies, bits);
-        const lists = listOriginOf(kind, item, someOf(LANG_TAGS, languages[row] as number));
-        const made = { origin: originIn(facts, lists), year: yearIn(ownYear, facts, listYear) };
+        const made = { origin: originIn(facts, said), year: yearIn(ownYear, facts, listYear) };
         addTitle(own, hashOf(item, words, year), bits, made);
+
+        const all = words.split(' ');
+        const alone = year === undefined ? aloneOf(kind, all, questions, cache) : undefined;
+        if (alone === undefined) continue;
+        const { groups = [] } = facts ? originOf(facts.language, facts.countries) : {};
+        const hasArabCountry = facts?.countries.some((one) => arabPlaceOf(one) !== undefined);
+        const flags =
+          (said.groups.includes('ar') ? IN_ARABIC_LIST : 0) |
+          (groups.includes('ar') && hasArabCountry === true ? WITH_ARAB_COUNTRY : 0) |
+          (kind === 'series' ? IS_SERIES : 0) |
+          ((bits & BIT.latin) === 0 ? 0 : IN_LATIN);
+        addAlone(own, hashOf(item, closeKeyOf(all, kind), undefined), ALONE.indexOf(alone) | flags);
       }
     }
     check(at === titles, 'the titles do not add up');
@@ -419,7 +485,41 @@ function tableOf(name: string, tally: Tally): readonly string[] {
     ...rows,
     `provider's TMDB numbers: confirmed ${of(has(BIT.numberSure))}, not confirmed ${of((bits) => has(BIT.numberNothing)(bits) && lacks(BIT.numberSure)(bits))}, not asked ${of((bits) => has(BIT.numbered)(bits) && lacks(BIT.numberSure | BIT.numberNothing)(bits))}`,
     `confirmed, of the year before or after the title's: ${of(has(BESIDE | BESIDE_BEFORE))}, of these to be asked once more ${of(has(BESIDE_BEFORE))}`,
+    `nothing by a name and a year, to be asked once more by the wider match: ${of((bits) => has(WIDENED)(bits) && lacks(BIT.sure)(bits))}`,
     `theme "others": a genre from the provider ${repaired(has(BIT.ownGenre))}, from TMDB alone ${repaired((bits) => lacks(BIT.ownGenre)(bits) && has(BIT.tmdbGenre)(bits))}, no genre though asked ${repaired((bits) => bare(bits) && has(BIT.sure | BIT.nothing)(bits))}, no genre and never asked ${repaired((bits) => bare(bits) && lacks(BIT.sure | BIT.nothing)(bits))}`,
+  ];
+}
+
+/** K19: what the search by a name alone is worth. */
+function aloneTable(name: string, alone: ReadonlyMap<number, number>, isSeries: boolean) {
+  const tally: Tally = new Map();
+  for (const bits of alone.values()) if (has(IS_SERIES)(bits) === isSeries) addTo(tally, bits);
+  const groups: readonly (readonly [string, Test])[] = [
+    ['all', () => true],
+    ['of an Arabic list', has(IN_ARABIC_LIST)],
+  ];
+  const isForeignName = (bits: number): boolean =>
+    ALONE[bits & 7] === 'disagrees' && has(IN_ARABIC_LIST)(bits) && has(IN_LATIN)(bits);
+  return [
+    '',
+    `== ${name} that have only a name, equal ones counted once`,
+    lineOf([
+      ...['', 'titles', 'asked', 'sure', 'sure/asked'],
+      ...['disagrees', 'several', 'none', 'waiting', 'short name', 'no list'],
+    ]),
+    ...groups.map(([group, isIn]) => {
+      const counts = ALONE.map((_, at) =>
+        countIn(tally, (bits) => isIn(bits) && (bits & 7) === at),
+      );
+      const [sure = 0, ...others] = counts;
+      const unsure = others.slice(0, 3);
+      return lineOf([
+        ...[group, sumOf(counts), sumOf([sure, ...unsure]), shown(sure)],
+        ...[shareOf(sure, sum(unsure)), ...others.map(shown)],
+      ]);
+    }),
+    `sure, in Arabic, and with an Arab country: ${shown(countIn(tally, has(WITH_ARAB_COUNTRY)))}`,
+    `disagrees, of an Arabic list and in Latin letters: ${shown(countIn(tally, isForeignName))}`,
   ];
 }
 
@@ -548,8 +648,9 @@ const LOGGED = [
   ...['titles', 'withNumber', 'noGenre', 'noYear', 'noRating', 'filled', 'requests', 'asked'],
   ...['byNumber', 'ownNumber', 'byTitle', 'matched', 'secondLanguage', 'forCountry'],
   ...['afterNumber', 'foundAfterNumber', 'recentAsked', 'recentFound', 'unconfirmedAsked'],
-  ...['unconfirmedFound', 'othersAsked', 'othersFound', 'againAsked', 'againFound'],
-  ...['failed', 'left'],
+  ...['unconfirmedFound', 'othersAsked', 'othersFound', 'widenedAsked', 'widenedFound'],
+  ...['sampleAsked', 'sampleFound', 'nameAloneAsked', 'nameAloneFound', 'several'],
+  ...['againAsked', 'againFound', 'failed', 'left'],
 ];
 const MOST_LOG_LINES = 60;
 
@@ -587,17 +688,22 @@ const LEGEND = [
   'yr+genre  the year and the genre are there without TMDB (a list may say them: "Comedies 2026")',
   'sure      TMDB knows the title for sure; nothing: it was asked, and nothing is sure',
   'waiting   can be asked, not asked yet; complete: never asked, nothing was missing',
-  'cannot    never asked: neither a year nor a number, or no word left of the name',
+  'cannot    never asked: neither a year nor a number, and a name or lists that say too little',
   'A title is in the row of each mark that one of its copies has.',
   'by TMDB   the group, or the country, that TMDB says; by lists: TMDB is not sure of the title, or was',
   '          not asked yet, and the names of its lists say it. A title may be in two rows',
+  'Only a name: no year, and no number that TMDB confirms. One title of that name in all of TMDB is sure',
+  'when the lists may hold it; "disagrees": they say another language, country or year; "several": TMDB',
+  'has more than one of that name; "short name": under two words that tell something; "no list": its lists',
+  'say nothing that a film can agree with. These last two are never asked.',
 ];
 const WARNING = [
   '',
   '== What these numbers cannot say',
   '- While the long pass runs, titles of 2020 and later are asked first: "sure/asked" is then no share',
   '  of the whole catalogue.',
-  '- Without a number, only a title with a year is asked: a film without one counts under "cannot".',
+  '- Titles that have only a name are asked last of all. One in 64 of them goes first, whichever it is:',
+  '  until the others have their turn, "sure/asked" in their tables is that of this sample.',
   '- "nothing" is also a film that TMDB has twice, or under another year: not only one it lacks.',
   '- A title whose TMDB number from the provider is wrong is then looked for by its name: until that is',
   '  done it is "waiting", and "not confirmed" says how many there are.',
@@ -660,6 +766,7 @@ async function run([dir, cacheFile]: readonly string[]): Promise<readonly string
       const [origin = 0, year = 0] = [own.origins.get(key), own.years.get(key)];
       addTitle(all, key, bits, { origin, year });
     }
+    for (const [key, bits] of own.alone) addAlone(all, key, bits);
   }
   const titles: Tally = new Map();
   for (const bits of all.titles.values()) addTo(titles, bits);
@@ -682,6 +789,8 @@ async function run([dir, cacheFile]: readonly string[]): Promise<readonly string
     ...tableOf('SERIES, every copy', kindOf(all.copies, true)),
     ...madeTables('FILMS', countMade(all, false, thisYear)),
     ...madeTables('SERIES', countMade(all, true, thisYear)),
+    ...aloneTable('FILMS', all.alone, false),
+    ...aloneTable('SERIES', all.alone, true),
     ...logLinesOf(logGiven()),
     ...WARNING,
   ];
