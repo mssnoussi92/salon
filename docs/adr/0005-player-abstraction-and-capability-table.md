@@ -68,3 +68,4 @@
 |---|---|---|
 | 2026-12-07 | Status set to Accepted. LG browser format support marked UNVERIFIED until G0-1, and LG rules may not be `verified` before then. New decision 7: track preferences (FR → AR → EN audio; AR → FR → EN subtitles), applied after load per engine, with category language tags as the hint. Capability profiles also carry device limits and the data runtime. Release names (v0.1, Later). | CTO C-13, m-7, m-11, M-4; OD-01; OD-03; ADR-0019 |
 | 2026-12-25 | Media3 comes now, in the Android app: `presentation` gains `underlay`, `VideoHost` may stand for a rectangle, and the lease has a second lock in the app. `PlayerEngine` doesn't change. Closes AR17. | `AND-01`; OD-22; ADR-0021; AM-47 |
+| 2027-01-02 | `PlayerEngine.load` may open paused: the picture without the sound, until `play()`. An engine that can't, as the web's today, starts playing, and the controller pauses it at the first picture as before. | `AND-04`; ADR-0021 §5; AM-85 |

@@ -1,12 +1,12 @@
 {
-  "about": "The SalonNative bridge, protocol 1 (packages/core/src/ports/native.ts; ADR-0021 section 5). One valid sample of each message at least, and messages that must be refused with the code beside them. The TypeScript tests and the Kotlin tests both read this file: a sample changes with the contract only. 'text' is a message as it arrives; 'message' is the same as an object.",
-  "protocol": 1,
+  "about": "The SalonNative bridge, protocol 2 (packages/core/src/ports/native.ts; ADR-0021 section 5). One valid sample of each message at least, and messages that must be refused with the code beside them. The TypeScript tests and the Kotlin tests both read this file: a sample changes with the contract only. 'text' is a message as it arrives; 'message' is the same as an object.",
+  "protocol": 2,
   "page": {
     "valid": [
       {
         "type": "hello",
         "id": 1,
-        "protocol": { "oldest": 1, "newest": 1 },
+        "protocol": { "oldest": 1, "newest": 2 },
         "buildId": "20270101-0000-abcdef0"
       },
       {
@@ -35,6 +35,16 @@
       { "type": "player.selectText", "id": 9, "seq": 2, "track": "text:0" },
       { "type": "player.selectText", "id": 10, "seq": 2, "track": null },
       { "type": "player.release", "id": 11, "seq": 2 },
+      {
+        "type": "player.load",
+        "id": 46,
+        "seq": 3,
+        "url": "http://provider.example:8080/movie/USER/PASS/202.mkv",
+        "mode": "vod",
+        "container": "mkv",
+        "startAtSec": 1312.5,
+        "paused": true
+      },
       {
         "type": "player.layout",
         "id": 12,
@@ -166,6 +176,21 @@
         "fields": ["url"]
       },
       {
+        "why": "a pause that is no yes or no",
+        "message": {
+          "type": "player.load",
+          "id": 47,
+          "seq": 3,
+          "url": "http://provider.example:8080/movie/USER/PASS/202.mkv",
+          "mode": "vod",
+          "container": "mkv",
+          "paused": "yes"
+        },
+        "to": 47,
+        "code": "invalid",
+        "fields": ["paused"]
+      },
+      {
         "why": "an intent",
         "message": {
           "type": "app.openExternal",
@@ -265,7 +290,7 @@
         "type": "hello.ok",
         "id": 1,
         "to": 1,
-        "protocol": { "oldest": 1, "newest": 1 },
+        "protocol": { "oldest": 1, "newest": 2 },
         "app": { "versionName": "1.0.0", "versionCode": 515000 },
         "sdkInt": 30,
         "ui": "tv",

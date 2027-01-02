@@ -85,6 +85,7 @@ const PAGE_SCHEMAS = {
     container: v.pipe(text(10), v.regex(/^[a-z0-9]*$/)),
     startAtSec: v.exactOptional(Seconds),
     muted: v.exactOptional(v.boolean()),
+    paused: v.exactOptional(v.boolean()),
   }),
   'player.play': message('player.play', seq),
   'player.pause': message('player.pause', seq),
