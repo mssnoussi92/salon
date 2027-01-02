@@ -38,6 +38,7 @@ import { EPG_DELAY_MS } from '../live/now-next.ts';
 import { playerEn } from './messages.en.ts';
 import { GUIDE_IDLE_MS } from './guide-model.ts';
 import styles from './player.module.css';
+import { ROUTE } from './test-support.tsx';
 
 let dom: Dom;
 beforeEach(() => {
@@ -147,6 +148,31 @@ describe('TV: the list over the video (US-21 AC1, AC2; 05 §4.11.3)', () => {
     expect(guideOpen(l)).toBe(false);
     // The controller adopts the same channel's context with no new stream.
     expect(lastPlayed(l)).toMatchObject({ item: { id: '2' } });
+  });
+
+  it.each([
+    ['paused by the platform, it plays', { paused: true, down: 0 }, 1],
+    ['playing, it is left alone', { paused: false, down: 0 }, 0],
+    ['another one: its own start, nothing to resume', { paused: true, down: 1 }, 0],
+  ])('OK on the channel already there: %s (AND-04)', async (_name, now, resumed) => {
+    const l = await watching();
+    await openList(l);
+    // As the controller: the channel already there takes the new context and stays as it is.
+    l.playback.play.mockImplementation((ctx) => {
+      const before = l.playback.state.get();
+      const same = before.s === 'playing' && before.ctx.itemKey === ctx.itemKey;
+      l.playback.state.set(
+        same ? { ...before, ctx } : { s: 'starting', ctx, route: ROUTE, since: 0 },
+      );
+      return Promise.resolve();
+    });
+    // A call, or another app that takes the sound, while the list is open.
+    sync(() => l.playback.playing({ paused: now.paused }));
+    for (let i = 0; i < now.down; i += 1) l.press('down');
+    l.press('ok');
+    expect(guideOpen(l)).toBe(false);
+    expect(l.playback.play).toHaveBeenCalledTimes(2);
+    expect(l.playback.togglePause).toHaveBeenCalledTimes(resumed);
   });
 
   it('Right on a row opens that channel’s sheet on its favourite; OK toggles it (US-25 AC1; J6)', async () => {

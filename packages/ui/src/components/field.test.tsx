@@ -76,6 +76,47 @@ describe('TextField', () => {
     expect(document.activeElement).toBe(inputOf(k));
   });
 
+  it.each(['down', 'up'] as const)(
+    'on a TV, %s leaves the field for the next one: its keyboard is closed, and no other opens (AND-04)',
+    (arrow) => {
+      // Android's keyboard, closed by Back, says nothing to the page: the caret stays in the input. An
+      // arrow left to the browser would then go to the next <input> and open its keyboard.
+      k = kit('en', 'tv');
+      const field = (id: string) => (
+        <TextField id={id} label={id} value="" onInput={() => undefined} />
+      );
+      k.show(
+        <>
+          {field('a')}
+          {field('b')}
+          {field('c')}
+        </>,
+      );
+      k.focus('b');
+      k.press('ok');
+      k.press('ok', 'up');
+      expect(document.activeElement?.tagName).toBe('INPUT');
+      expect(k.press('left')).toBe(false);
+      expect(k.press('right')).toBe(false);
+      expect(document.activeElement?.tagName).toBe('INPUT');
+      const there = arrow === 'down' ? 'c' : 'a';
+      expect(k.press(arrow)).toBe(true);
+      expect(k.focused()).toBe(there);
+      expect(document.activeElement).toBe(k.item(there));
+    },
+  );
+
+  it('on a TV, Down with nothing under the field ends editing, and the arrow is not the browser’s', () => {
+    k = kit('en', 'tv');
+    k.show(field());
+    k.focus('f');
+    k.press('ok');
+    k.press('ok', 'up');
+    k.press('down');
+    expect(k.focused()).toBe('f');
+    expect(document.activeElement).toBe(k.item('f'));
+  });
+
   it('Enter/Done ends editing and commits; the arrows then move between fields', () => {
     k = kit();
     const onCommit = vi.fn();
