@@ -258,6 +258,30 @@
   opacity: 0.4;
 }
 
+/* Two lines in the height of one (UI-22): what is under the name is small, and there is no air left. An
+   attribute, as for the open row below. */
+.category[data-lined] {
+  padding-block-start: 0;
+  padding-block-end: 0;
+}
+
+.small {
+  max-inline-size: 100%;
+  color: var(--color-text-tertiary);
+  font-size: var(--type-label-size);
+  font-weight: var(--font-weight-regular);
+  line-height: var(--type-label-line);
+}
+
+/* A sign in the dot's place, as wide as the dot and its room: the words stay in line with the others'. */
+.sign {
+  display: flex;
+  flex: none;
+  justify-content: center;
+  inline-size: var(--lamp-dot-size);
+  margin-inline-end: var(--space-3);
+}
+
 /* Where the languages end: a line over the row. */
 .category.ruled {
   background-image: linear-gradient(var(--color-line-subtle), var(--color-line-subtle));
@@ -276,6 +300,7 @@
 
 /* The selected one is drawn from aria-current, not a class: a row that re-renders on its own (a
    rail whose selection follows the focus) keeps the focus engine's class (US-19). */
+.category[data-on],
 .category[aria-current='true'] {
   color: var(--color-text-primary);
   font-weight: var(--font-weight-semibold);

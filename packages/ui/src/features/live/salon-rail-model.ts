@@ -81,8 +81,11 @@ export interface SalonRailHost {
   accounts(): readonly AccountId[];
   /** Null while nobody knows yet: the rail waits. */
   hasFavourites(): boolean | null;
-  /** The row is open from now, or none. It isn't on the rail yet when it has just opened. */
-  onOpen(row: SalonRailEntry | null): void;
+  /**
+   * The row is open from now, or none. It isn't on the rail yet when it has just opened. `isAnew`: the
+   * filters have changed, so its list is seen from the first.
+   */
+  onOpen(row: SalonRailEntry | null, isAnew?: boolean): void;
   /** The open entry with other lists. */
   onUpdate(row: SalonRailEntry, before: SalonRailEntry): void;
   /** What the open entry has is on screen: the focus on the rail may hold what comes. */

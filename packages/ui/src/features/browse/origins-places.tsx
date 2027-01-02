@@ -49,11 +49,15 @@ export interface Places {
 
 const placeKey = (place: OriginPlace): string => place;
 
-/** `enter`: opens a place, and says which row of the rail is then open. */
+/**
+ * `enter`: opens a place, and says which row of the rail is then open. `toOpen`: another value each time the
+ * remote is to go to that row, from the sheet of the filters (./filters-sheet.tsx).
+ */
 export function createPlaces(
   names: OriginNames,
   visit: OriginRailVisit,
   enter: (place: OriginPlace) => string,
+  toOpen: ReadableStore<unknown>,
 ): Places {
   const isUnfolded = writable(false);
   const rail = derived([visit.state], ([now]): OriginRail | null =>
@@ -90,6 +94,25 @@ export function createPlaces(
       /** The line to go to, once it is there. */
       const [to, setTo] = useState<OriginPlace | null>(null);
       const latest = useRef<(place: OriginPlace) => void>();
+      const asked = useStore(toOpen);
+      const done = useRef(asked);
+      const { model, shown } = host;
+      useLayoutEffect(() => {
+        if (done.current === asked) return undefined;
+        done.current = asked;
+        const open = model.selected.get()?.id;
+        const index = shown.findIndex(({ id }) => id === open);
+        if (index === -1) return undefined;
+        const go = (): void => engine.focus(scoped('rail'), { index });
+        go();
+        if (engine.focused.get()?.id === scoped('rail')) return undefined;
+        // The engine refuses it behind the sheet, which goes in this same turn.
+        const stop = engine.focused.subscribe(() => {
+          stop();
+          go();
+        });
+        return stop;
+      }, [asked, model, shown, engine, scoped]);
       const Tile = useMemo(
         () =>
           function Place({ item, control }: TileProps<OriginPlace>) {

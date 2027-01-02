@@ -109,6 +109,10 @@ export interface CategoryRowProps {
   readonly name: string;
   /** ★ for Favourites. */
   readonly icon?: IconName;
+  /** What stands where the others have their dot; lit, and the words semibold, while it is on (UI-22). */
+  readonly sign?: { readonly icon: IconName; readonly isOn: boolean } | undefined;
+  /** Under the name, in the row's own height; of the first of a group, beside the group's name (UI-22). */
+  readonly line?: string | undefined;
   /** The open category: the lamp's dot and `aria-current` (05 §2.8). */
   readonly selected?: boolean;
   /** A row under another one, set in: a country of the entry above (US-72). */
@@ -126,7 +130,10 @@ export interface CategoryRowProps {
 
 /** A category of the rail (05 §3.3: 64 TV px, one line). */
 export function CategoryRow(props: CategoryRowProps) {
+  const { head, line, sign, label } = props;
   const selected = props.selected === true;
+  const isHeaded = head !== undefined && head !== '';
+  const isLined = line !== undefined && !isHeaded;
   return (
     <button
       {...props.control}
@@ -135,21 +142,32 @@ export function CategoryRow(props: CategoryRowProps) {
         styles.row,
         styles.category,
         props.under === true && styles.under,
-        props.head !== undefined && (props.head === '' ? styles.ruled : styles.headed),
+        head !== undefined && (isHeaded ? styles.headed : styles.ruled),
         ...CONTROL,
       )}
       aria-current={selected ? 'true' : undefined}
+      data-lined={isLined ? '' : undefined}
+      data-on={sign?.isOn === true ? '' : undefined}
       aria-expanded={props.expanded}
-      aria-label={props.label}
+      aria-label={label === undefined || line === undefined ? label : `${label} · ${line}`}
       onClick={() => props.onSelect?.()}
     >
-      <span class={styles.lamp} aria-hidden="true" />
+      {sign === undefined ? (
+        <span class={styles.lamp} aria-hidden="true" />
+      ) : (
+        <span class={styles.sign}>
+          <Icon name={sign.icon} lit={sign.isOn} />
+        </span>
+      )}
       {props.icon !== undefined && <Icon name={props.icon} lit={selected} />}
       <span class={styles.words}>
-        {props.head !== undefined && props.head !== '' && (
-          <span class={styles.head}>{props.head}</span>
+        {isHeaded && (
+          <span class={styles.head}>
+            <span class={truncate}>{line === undefined ? head : `${head} · ${line}`}</span>
+          </span>
         )}
         <ProviderText text={props.name} as="span" class={cx(styles.line, truncate)} />
+        {isLined && <span class={cx(styles.small, truncate)}>{line}</span>}
       </span>
       {props.count !== undefined && (
         <span class={cx(styles.count, tabularNums)}>{props.count}</span>

@@ -2,9 +2,9 @@
 // catalogue of a language is in the first download whole, and only a TV with a home server draws this rail.
 // A language, a country or a theme that another list names already is the catalogue's. What a place and a row
 // are called is here too, whole and as the rail shortens it.
-import type { OriginEntry, OriginPlace } from '@salon/core/app';
+import type { OriginEntry, OriginFilters, OriginPlace } from '@salon/core/app';
 import type { I18n, Translator } from '../../i18n/types.ts';
-import { shortName } from '../live/salon-words.ts';
+import { shortName, themeName } from '../live/salon-words.ts';
 import type { BrowseKind } from './types.ts';
 
 /** A language, or a country of one. */
@@ -36,6 +36,23 @@ interface Words {
   readonly away: string;
   /** All years is longer than the device can hold. */
   readonly older: Readonly<Record<BrowseKind, string>>;
+  /** The row that opens the sheet, and the sheet. */
+  readonly filters: string;
+  /** What a screen reader says of that row while one is on. */
+  readonly filtersOn: (which: string) => string;
+  readonly clear: string;
+  readonly rating: string;
+  readonly ratingFrom: (least: number) => string;
+  readonly available: string;
+  /** Any rating, any language. */
+  readonly any: string;
+  readonly genre: string;
+  readonly allGenres: string;
+  /** "Available in" among the filters that are on, and alone on the row, which has no room for it. */
+  readonly availableIn: Readonly<Record<'ar' | 'fr', string>>;
+  readonly availableShort: Readonly<Record<'ar' | 'fr', string>>;
+  /** An entry that has nothing with the filters. */
+  readonly nothing: (entry: string) => string;
 }
 
 const EN: Words = {
@@ -69,6 +86,18 @@ const EN: Words = {
     movie: 'The older ones are under their years.',
     series: 'The older ones are under their years.',
   },
+  filters: 'Filters',
+  filtersOn: (which) => `Filters: ${which}`,
+  clear: 'Clear the filters',
+  rating: 'Rating',
+  ratingFrom: (least) => `${String(least)} and more`,
+  available: 'Available in',
+  any: 'All',
+  genre: 'Genre',
+  allGenres: 'All genres',
+  availableIn: { ar: 'Available in Arabic', fr: 'Available in French' },
+  availableShort: { ar: 'In Arabic', fr: 'In French' },
+  nothing: (entry) => `Nothing in ${entry} with these filters.`,
 };
 
 const FR: Words = {
@@ -102,7 +131,40 @@ const FR: Words = {
     movie: 'Les plus anciens sont rangés par année.',
     series: 'Les plus anciennes sont rangées par année.',
   },
+  filters: 'Filtres',
+  filtersOn: (which) => `Filtres\u202f: ${which}`,
+  clear: 'Effacer les filtres',
+  rating: 'Note',
+  ratingFrom: (least) => `${String(least)} et plus`,
+  available: 'Disponible en',
+  any: 'Toutes',
+  genre: 'Genre',
+  allGenres: 'Tous les genres',
+  availableIn: { ar: 'Disponible en arabe', fr: 'Disponible en français' },
+  availableShort: { ar: 'En arabe', fr: 'En français' },
+  nothing: (entry) => `Rien dans ${entry} avec ces filtres.`,
 };
+
+/** The filters that are on. */
+export interface FilterWords {
+  /** On the rail: the first of them, and how many more, "Comedy +1". */
+  readonly short: string;
+  /** On the wall: "Comedy, 7 and more, available in Arabic". */
+  readonly whole: string;
+}
+
+/** As it stands after another word: "Comedy, available in Arabic". */
+const inside = (words: string): string => words.charAt(0).toLowerCase() + words.slice(1);
+
+/** What one reads or hears takes the place of "available in" there. */
+export const isByLanguage = (place: OriginPlace): boolean => place === 'sub' || place === 'dub-ar';
+
+/** One of them rules the place. */
+export const isFiltered = (
+  { genres, ratingMin, availableIn }: OriginFilters,
+  place: OriginPlace,
+): boolean =>
+  genres.length > 0 || ratingMin !== null || (availableIn !== null && !isByLanguage(place));
 
 export interface OriginNames {
   /** The words of the interface's language of now. */
@@ -117,6 +179,14 @@ export interface OriginNames {
   readonly entry: (entry: OriginEntry, t: Translator['t']) => string;
   /** What the wall says of the countries of Arabic that OK shows. */
   readonly unfolds: (countries: readonly OriginPlace[], t: Translator['t']) => string;
+  /** The filters that rule a place; null: none is on there. */
+  readonly filters: (
+    filters: OriginFilters,
+    place: OriginPlace,
+    t: Translator['t'],
+  ) => FilterWords | null;
+  /** The name of the row that opens them: "Filters", "Comedy +1"; said whole when it isn't on the rail. */
+  readonly filtersRow: (on: FilterWords | null, inRail: boolean) => string;
 }
 
 export function createOriginNames(
@@ -180,6 +250,26 @@ export function createOriginNames(
         return of === 'ar/levant' ? words.levant : place(of, t);
       };
       return words.unfolds(countries.map(short).join(', '));
+    },
+    filters({ genres, ratingMin, availableIn }, of, t) {
+      const words = say();
+      const on = genres.map((genre) => themeName(t, kind, genre));
+      if (ratingMin !== null) on.push(words.ratingFrom(ratingMin));
+      const language = isByLanguage(of) ? null : availableIn;
+      if (language !== null) on.push(words.availableIn[language]);
+      const [first, ...others] = on;
+      if (first === undefined) return null;
+      const more = others.length === 0 ? '' : ` +${String(others.length)}`;
+      const isAlone = more === '' && language !== null;
+      return {
+        short: isAlone ? words.availableShort[language] : first + more,
+        whole: [first, ...others.map(inside)].join(', '),
+      };
+    },
+    filtersRow(on, inRail) {
+      const words = say();
+      if (on === null) return words.filters;
+      return inRail ? on.short : words.filtersOn(inside(on.whole));
     },
   };
 }

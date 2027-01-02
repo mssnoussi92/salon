@@ -115,11 +115,16 @@ export interface OriginsView {
     poster: number | undefined,
     language: number | undefined,
   ) => WallWords;
-  /**
-   * What it says in the grid's place in its own words: the home server is silent and the entry isn't
-   * loaded, or nothing is in it. Null: the words of every rail.
-   */
-  readonly missing: (what: 'away' | 'empty') => string | null;
+  /** OK held on a row (J13), a shortcut to the filters; false: on one that they don't rule. */
+  readonly hold: (entryId: string) => boolean;
+  /** In the grid's place, the home server is silent and the entry isn't loaded. */
+  readonly away: () => string;
+  /** Nothing is in the entry, in this rail's own words; null: in those of every rail. */
+  readonly empty: () => {
+    readonly text: string;
+    /** What to do about it: take the filters off. */
+    readonly action?: { readonly label: string; readonly onPress: () => void };
+  } | null;
 }
 
 export interface BrowseModel extends ScreenModel {

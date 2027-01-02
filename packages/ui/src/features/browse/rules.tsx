@@ -352,8 +352,8 @@ export function Panel(props: PanelProps) {
   );
 }
 
-/** The empty state's Try again, when an account is missing from what came. */
-const EMPTY_RETRY = 'retry';
+/** The empty state's key: Try again, when an account is missing from what came, or its rail's own. */
+const EMPTY_KEY = 'retry';
 
 /** An entry of Salon's own is without an account's titles: trying again may bring some. */
 function useWithout(model: BrowseModel): boolean {
@@ -369,14 +369,16 @@ function SalonEmpty({ model }: { readonly model: BrowseModel }) {
   // What the rail by language says of it changes with its answers.
   useStore(model.across?.salon?.reading ?? NO_READING);
   const year = /^movie\/[^/]+\/(\d{4})$/.exec(id)?.[1];
-  const retry = { id: EMPTY_RETRY, label: t('browse.retry'), onPress: () => model.retry() };
+  const own = model.origins?.empty();
+  const retry = { label: t('browse.retry'), onPress: () => model.retry() };
+  const action = own?.action ?? (isWithout ? retry : undefined);
   return (
     <EmptyState
       text={
-        model.origins?.missing('empty') ??
+        own?.text ??
         (year === undefined ? t('browse.salon.empty') : t('browse.salon.empty.year', year))
       }
-      {...(isWithout ? { action: retry } : {})}
+      {...(action === undefined ? {} : { action: { ...action, id: EMPTY_KEY } })}
     />
   );
 }
@@ -416,7 +418,7 @@ function PanelWords(props: PanelProps) {
         alert={isAway}
         title={title}
         sentence={
-          (isAway ? model.origins?.missing('away') : undefined) ??
+          (isAway ? model.origins?.away() : undefined) ??
           t(isAway ? 'browse.salon.away' : 'browse.failed.cancelled')
         }
         actions={[{ id: 'retry', label: t('browse.retry'), onPress: retry }]}
@@ -534,7 +536,7 @@ export function useMainEntry(model: BrowseModel): string | undefined {
   const gridId = useStore(model.gridId);
   const isWithout = useWithout(model);
   if (list.s === 'ready' && items.length > 0) return gridId;
-  if (list.s === 'ready' && isWithout) return EMPTY_RETRY;
+  if (list.s === 'ready' && (isWithout || model.origins?.empty()?.action)) return EMPTY_KEY;
   if (list.s === 'failed' || list.s === 'cancelled') return 'panel';
   return undefined;
 }
