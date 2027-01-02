@@ -29,7 +29,7 @@ What the companion does between "a device sends an account's login" and "a file 
 | `index-files.ts` | main | The folder: the finished files, and the clean-up | here, tested |
 | `fill-file.ts` | the film database's worker | Writes a finished file again, with TMDB's facts where a title says nothing (`CMP-06`), with where each was made and its score (`CMP-08`), and with the film that it was found as (`UI-23`) | here, tested |
 | `title-origins.ts` | both | Where a title was made, as two bytes, and what the names of its lists say of it; the filter that asks it | here, tested |
-| `title-film.ts` | both | Which film of TMDB's a title is: the hash that finds it in the file, and the question (`UI-23`). No route asks it yet | here, tested |
+| `title-film.ts` | both | Which film of TMDB's a title is: the hash that finds it in the file, and the question (`UI-23`), for the route of a title's actors | here, tested |
 | `residents.ts` | main | The indexes in memory: which stay, one file opened at a time (§12) | here, tested |
 | `lang-tags.ts` | both | The languages of a title, by its lists and its name; in an open index, from the file (§12) | here, tested |
 | `search.ts` | main | One search in one index: the contract's request in, its results out (§12) | here, tested |
@@ -50,6 +50,7 @@ The folder is `search-index` because `modules/index.ts` is the list of modules; 
 | `POST /api/v1/index/:indexId/search` with a `SearchRequest` | **200** `SearchResults`; **404** `not-found`: there is no index, so ask for a build. **400** `invalid-body` (§12) |
 | `POST /api/v1/index/:indexId/titles` with a `TitlesRequest` | **200** `TitlesPage`: at most 100 titles, how many there are, and `builtAt`. **404** `not-found`: there is no index, or one of format 1 (§5). **400** `invalid-body` (§12) |
 | `POST /api/v1/index/:indexId/shelves` with a `ShelvesRequest` | **200** `Shelves`: how many titles of a kind are in each group, region and year. **404** and **400** as for the titles (§12) |
+| `POST /api/v1/index/:indexId/cast` with a `CastRequest` | **200** `Cast`: who plays in one title, 20 at most. **404** and **400** as for the titles; **503** `film-database`, with `Retry-After` when it says how long (§12) |
 | `GET /api/v1/index/:indexId/categories/:kind/:categoryId/items?offset=0&limit=500` | **200** `CategoryItemsPage`: at most 500 titles, and how many the category has. **404** `not-found`: there is no index, or no such kind. **400** `invalid-body` (§12) |
 
 - **The ID is in the first answer.** It needs no request to the provider (§4), so the device can store it, close its screen and ask again tomorrow.
@@ -347,7 +348,7 @@ The other rows are as before, and so is the file's format. On CI's machine (`QA-
 
 - **What a household sees is the search's rule, by the same function** (`shownPlaces`, `core/search`): one category that isn't hidden is enough, adult titles only when asked for. Test P3 asks a search, the lists and this route the same thing.
 - **The limits are the search's:** a body of 64 KB, 50 KB for an answer. 1,800 requests a minute from one device, three times the search's and counted apart (below, at the twenty accounts). A page that is full loses its last titles, which the next one starts with; a title that has no room alone goes alone, so that a page always leads to the next.
-- **400 for a condition that this build doesn't know,** with its name: the schema is strict, as the filter is. **So it is for what only an actor's page asks** (`US-75`): the schema knows `where.person` and `order: 'year'` since `UI-23`'s PR 2, nothing answers them before its PR 4a, and `features.people` is false until then. `notAnsweredIn` (`titles.ts`) refuses them by name, before any index is opened.
+- **400 for a condition that this build doesn't know,** with its name: the schema is strict, as the filter is.
 - **An index of format 1** is opened, says that it has no facts, and gives 404. It isn't `broken`: it stays, and it isn't a use.
 - **Nothing is kept from one page to the next,** and the last page takes as long as the first.
 
@@ -491,6 +492,19 @@ The other rows are as before, and so is the file's format. On CI's machine (`QA-
 - **A household that doesn't fit** (about 23 such accounts and more, or one where a build runs on staging) opens files at each letter as before, in about 25 ms each.
 - **A search that the next letter overtook** is still answered: four of them at most are in the companion then, a few milliseconds each. The device stops waiting for them, and never shows one (S4 and S5 of `core/app/search`).
 - UNVERIFIED: all of it on CT 110, and with a real catalogue.
+
+**The actors** (`UI-23` PR 4a; `US-75`; ADR-0024 §9.2; `../people/`). Who plays in one title, and the titles with somebody. The film database is asked at that moment (`people.ts`), by a client of its own beside the one of the passes; the index says which film of its a title is, and which titles are somebody's.
+
+- **Never while an index is held.** Two requests at most are answered at a time (R2), and the film database may take its 10 s. So `cast` reads the title's number, lets the index go, and asks then; a question with `where.person` asks first, and opens the index with the list in its hands. So while the film database is silent, an account without an index has a 503 and not its 404. A test has a film database that never answers, and a search beside it.
+- **A title whose older match waits to be asked about again has its row,** as long as that match stands. `films` has the number of both and doesn't tell them apart. That match already says in which entries the title is, and its year and its genres; without it a row would go for weeks each time a title comes to its 150 days. The pass puts a wrong one right, and the row with it.
+- **`films` is read for each question,** and isn't kept with the open index: 2 to 8 ms, where keeping it would take 4 bytes a title of the 50 MB.
+- **`order: 'year'`** puts the titles in the order of the facts' years, as `top` does with the scores, but those without one stay, at the end: an actor's films are all asked for. Of one year, the newest added first.
+- **An index that no stretch has been through** answers `isSorted: false`, and nobody is asked. Without a year of its own or of its lists, a title has the film database's there.
+- **The ID of a person** is their number, enciphered (`person-id.ts`), with a key made from the one of the index IDs. One that doesn't read back is a 400 in a question of titles, because a 404 would say that there is no index; somebody whom the film database has no more gets an empty page.
+- **In memory alone:** 7 days, 4 MB, the longest unused first out (`kept.ts`). `/health` counts `peopleKb`. What a build does to it is below.
+- **The log** has `film database page question answered` or `… failed`, `module=people`, with `what` (`movie`, `series`, `person`), `ms` or the `code`: neither whom, nor a number of the film database's.
+
+@@MEMORY@@
 
 ## 13. The implementation of the builds
 

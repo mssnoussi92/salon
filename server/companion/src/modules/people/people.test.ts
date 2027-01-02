@@ -309,6 +309,24 @@ describe('A3 what is kept, and what is asked again', () => {
     await vi.waitFor(() => expect(server.asked).toHaveLength(2), SOON);
   });
 
+  it('the 10 s are for the whole answer, also when it takes two requests', async () => {
+    let answer = (): void => undefined;
+    const { people, server, clock } = await start({
+      answer: (req, res) => {
+        if (req.url?.includes('aggregate_credits') !== true) return;
+        answer = () => res.end(`"${'x'.repeat(2 * 1024 * 1024)}"`);
+      },
+    });
+    const asking = people.castOf('series', 1);
+    await vi.waitFor(() => expect(server.asked).toHaveLength(1), SOON);
+    clock.pass(QUESTION_MS - 1_000);
+    answer();
+    await vi.waitFor(() => expect(server.asked).toHaveLength(2), SOON);
+    // The second one alone would have ten more.
+    clock.pass(1_000);
+    expect(await asking).toEqual(silent());
+  });
+
   it('after a 429 nothing is asked for as long as it says, and what is kept still answers', async () => {
     let isBusy = false;
     const say = mockTmdb(TITLES, PEOPLE);

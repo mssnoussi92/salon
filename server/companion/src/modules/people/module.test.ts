@@ -10,30 +10,17 @@ import type { IndexId, ItemSummary, PersonId, SmartKind } from '@salon/core/doma
 import type { Cast, Person, TitlesPage, TitlesRequest } from '@salon/core/ports';
 import { CastSchema, parseWith, PersonSchema, TitlesPageSchema } from '@salon/core/schemas';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { loadConfig } from '../../config.ts';
-import { ask, STAGING_ENV, testApp, type TestApp } from '../../test-support.ts';
-import {
-  asFormat1,
-  category,
-  item,
-  putIndex,
-  searchFor,
-  sortIndex,
-  withoutFilledAt,
-} from '../search-index/index.test-support.ts';
+import { ask } from '../../test-support.ts';
+import { asFormat1, category, item, searchFor } from '../search-index/index.test-support.ts';
 import { indexFileOf } from '../search-index/index-file.ts';
-import { createIndexFiles } from '../search-index/index-files.ts';
 import { GAP_MS } from '../tmdb/client.ts';
 import {
   mockTmdb,
-  startMockTmdb,
-  testClock,
-  TOKEN,
   type Invented,
   type InventedPerson,
   type MockServer,
 } from '../tmdb/tmdb.test-support.ts';
-import { createPeople } from './people.ts';
+import { putTitles, startWithPeople, type WithPeople } from './people.test-support.ts';
 
 vi.setConfig({ testTimeout: 60_000 });
 const SOON = { timeout: 10_000 };
@@ -85,8 +72,8 @@ const FILM_OF: Readonly<Record<string, number>> = {
 let folder: string;
 let server: MockServer;
 let answer: RequestListener;
-let clock: ReturnType<typeof testClock>;
-let test: TestApp;
+let clock: WithPeople['clock'];
+let test: WithPeople;
 beforeEach(() => {
   folder = mkdtempSync(join(tmpdir(), 'salon-people-'));
   const say = mockTmdb(TITLES, PEOPLE);
@@ -96,8 +83,7 @@ beforeEach(() => {
   };
 });
 afterEach(async () => {
-  await test.app.close();
-  await server.close();
+  await test.close();
   rmSync(folder, { recursive: true, force: true });
 });
 
@@ -108,34 +94,15 @@ async function put({
   categories = CATEGORIES,
   isSorted = true,
 } = {}): Promise<void> {
-  const files = createIndexFiles({ dir: folder, budgetBytes: 1024 ** 2, now: () => 0 });
-  await putIndex(files, indexId, items, { categories, builtAt: BUILT_AT });
-  if (!isSorted) return;
-  await sortIndex(files, folder, indexId, ({ item: { id } }) => {
-    const its = FILM_OF[id];
-    return its === undefined ? undefined : { ratings: 0, years: 0, genres: 0, film: its };
-  });
-  withoutFilledAt(indexFileOf(folder, indexId));
+  const filmOf = isSorted ? FILM_OF : undefined;
+  await putTitles(folder, { indexId, items, categories, builtAt: BUILT_AT, filmOf });
 }
-
-/** The film database is asked by `people` alone: with SALON_TMDB off no pass starts beside it. */
 async function start(isOn = true): Promise<void> {
-  server = await startMockTmdb((req, res) => {
+  const now: RequestListener = (req, res) => {
     answer(req, res);
-  });
-  clock = testClock();
-  const config = loadConfig({ ...STAGING_ENV, SALON_INDEX_DIR: folder });
-  const none = (): void => undefined;
-  const key = {
-    ...{ state: () => 'present' as const, read: () => TOKEN },
-    ...{ refused: none, accepted: none },
   };
-  const people = createPeople({
-    ...{ key: isOn ? key : undefined, hasNotice: true, idKey: config.index.hmacKey, clock },
-    ...{ log: { info: none, warn: none }, agent: server.agent },
-  });
-  test = await testApp({ config, people });
-  await test.app.ready();
+  test = await startWithPeople(folder, now, { isOn });
+  ({ server, clock } = test);
 }
 
 const post = (path: string, payload: object, indexId = A) => {
@@ -330,7 +297,7 @@ describe('A6 the titles with somebody', () => {
     expect((await get(`people/${person}`)).statusCode).toBe(404);
   });
 
-  it('400 for an ID that nobody here gave, and 404 for an index that isn’t there, without asking', async () => {
+  it('400 for an ID that nobody here gave, and 404 for an index that isn’t there', async () => {
     await put();
     await start();
     const guessed = '0123456789abcdef'.repeat(2) as PersonId;
@@ -339,16 +306,16 @@ describe('A6 the titles with somebody', () => {
       400,
       { error: 'invalid-body', fields: ['where.person'] },
     ]);
+    expect(server.asked).toEqual([]);
     const person = await idOf('1');
     for (const indexId of [B, 'x' as IndexId]) {
       expect((await post('titles', withPerson(person), indexId)).statusCode).toBe(404);
     }
-    expect(server.asked).toHaveLength(1);
   });
 });
 
 describe('when the film database doesn’t answer', () => {
-  it('503 for each of the three, with how long to wait when it says so, and never an empty answer', async () => {
+  it('503 for whatever asks about somebody, with how long to wait when it says so, and never an empty answer', async () => {
     await put();
     await start();
     const person = await idOf('1');
@@ -356,6 +323,8 @@ describe('when the film database doesn’t answer', () => {
     const all = [
       () => post('cast', { kind: 'movie', itemId: '2' }),
       () => post('titles', withPerson(person)),
+      // It is asked before the index is: this one isn't there.
+      () => post('titles', withPerson(person), B),
       () => get(`people/${person}`),
     ];
     for (const one of all) {
@@ -392,7 +361,7 @@ describe('when the film database doesn’t answer', () => {
     const features = async () =>
       (await get('capabilities')).json<{ features: Record<string, boolean> }>().features;
     expect(await features()).toMatchObject({ people: true, titles: true });
-    await Promise.all([test.app.close(), server.close()]);
+    await test.close();
     await start(false);
     expect(await features()).toMatchObject({ people: false, titles: true });
     expect((await post('titles', withPerson(person))).statusCode).toBe(503);
