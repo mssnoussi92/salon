@@ -23,7 +23,9 @@ export function SoundLine(props: {
   const { t } = useTranslator();
   const { clock } = useApp();
   const tracks = useStore(model.tracks);
-  const { itemKey } = useStore(model.onScreen);
+  const film = useStore(model.onScreen);
+  // `onScreen` stays on the channel the player was opened with: a zap changes `channel` alone.
+  const itemKey = useStore(model.channel)?.itemKey ?? film.itemKey;
   const lost = 'soundLost' in tracks && view.s === 'playing';
   /** The item it was said of for its 8 s: a new try of the same one doesn't say it again. */
   const [said, setSaid] = useState<string | null>(null);

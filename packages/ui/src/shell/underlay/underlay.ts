@@ -34,7 +34,7 @@ export interface Underlay {
   readonly video: VideoSlot;
   /** The app's `insets`: the margins of every touch screen follow them (styles/tokens.css). */
   cover(edges: CoveredEdges): void;
-  /** What the app holds of the film (`player.time`), for the seek bar; undefined when it doesn't say. */
+  /** What the app holds of the film that plays, for the seek bar; undefined for none. */
   hold(range: { readonly fromSec: number; readonly toSec: number } | undefined): void;
   dispose(): void;
 }
@@ -52,8 +52,8 @@ const aboveTableRem = (root: HTMLElement): number => (root.dataset['ui'] === 'tv
 const FOOT_SHARE = 0.08;
 
 /**
- * The subtitles' letters: the app's usual ones are this share of the picture's height (Media3's
- * `DEFAULT_TEXT_SIZE_FRACTION`), and never smaller than the page's own text, `type-body`, 1 rem on touch. So
+ * The subtitles' letters: the app's usual ones are this share of the height that a 16:9 picture has in the
+ * place (Stage.kt `letters`; Media3's `DEFAULT_TEXT_SIZE_FRACTION`), and never smaller than the page's own text, `type-body`, 1 rem on touch. So
  * they grow on an upright phone alone, whose picture is a third of the screen; a TV's are 58 px of 1080.
  */
 const LETTERS_SHARE = 0.0533;
@@ -95,7 +95,8 @@ export function createUnderlay(place: (layout: PictureLayout) => void): Underlay
     const rem = parseFloat(getComputedStyle(root).fontSize);
     const lift =
       over > 0 ? pixels(over + aboveTableRem(root) * rem) : Math.round(rect.h * FOOT_SHARE);
-    const size = Math.ceil((100 * rem) / (LETTERS_SHARE * box.height));
+    const usual = LETTERS_SHARE * Math.min(box.height, (box.width * 9) / 16);
+    const size = Math.ceil((100 * rem) / usual);
     say(whole ? null : rect, Math.min(lift, rect.h), Math.max(100, Math.min(size, MOST)));
   };
   const later = (): void => {

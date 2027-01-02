@@ -11,9 +11,11 @@ import {
   CHANNEL,
   contextOf,
   FILM,
+  liveChannels,
   NO_TRACKS,
   startPlayer,
   stopPlayers,
+  zapContextOf,
   type Player,
   type PlayerOptions,
 } from './test-support.tsx';
@@ -92,6 +94,31 @@ describe('a sound that this device can’t play', () => {
     const p = await playing(item);
     p.act(() => p.playback.playing());
     expect(p.text()).toContain(words);
+  });
+
+  it('says it of each silent channel, for its own 8 s', async () => {
+    const p = await startPlayer({ uiMode: 'tv' });
+    await p.openContext(zapContextOf(liveChannels(4), 0));
+    const plays = (): void => {
+      p.act(() => p.playback.tracks.set(LOST));
+      p.act(() => p.playback.playing());
+    };
+    const words = (): boolean => p.text().includes(LIVE_WORDS);
+    plays();
+    p.act(() => p.clock.advance(8_000));
+    expect(words()).toBe(false);
+    for (let zap = 0; zap < 2; zap += 1) {
+      p.press('down');
+      p.act(() => p.playback.tracks.set(NO_TRACKS));
+      p.act(() => p.clock.advance(400));
+      expect(words()).toBe(false);
+      plays();
+      // The table goes 4 s after the zap: the words alone stay.
+      p.act(() => p.clock.advance(7_999));
+      expect(words()).toBe(true);
+      p.act(() => p.clock.advance(1));
+      expect(words()).toBe(false);
+    }
   });
 
   it('in French', async () => {

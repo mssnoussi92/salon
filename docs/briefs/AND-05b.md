@@ -22,16 +22,17 @@ Each is a check that passes or fails:
 | 2 | A stream whose every sound can't play says so in words, for a film, an episode and a channel, in English and French: 8 s from its picture, then with the controls. Never with the focus, never in a failure | unit |
 | 3 | It is said of that stream alone: the next one, or a sound that comes late, ends it | unit |
 | 4 | Subtitles are light words on a band of the night, as on the web | emulators, to the pixel |
-| 5 | Their letters are never smaller than the page's own text (16 px), and the app's usual size (5.33 % of the picture's height) where that is larger | unit |
-| 6 | The seek bar shows the part of the film that the app holds | unit |
+| 5 | Their letters are never smaller than the page's own text (16 px), and the app's usual size (5.33 % of the height of a 16:9 picture in the same place) where that is larger; the opened Fold's are the same in full screen | unit, on both sides |
+| 6 | The seek bar shows the part of the film that the app holds, and nothing of the film before | unit, and in the app's wiring |
 | 7 | The web: no new word and no new file in it; its first download and its CSS stay where they are | the two builds compared |
 | 8 | A key's value stands as far from its word in Arabic as in French (found here: it touched the word, on the web too) | browser |
 
 ## 3. Contracts and types
 **Protocol 1 stays as it is.** What this item settled inside it:
 - **`subtitles.size`** is 100 on a TV, a tablet and a phone on its side. Upright, a phone's picture is a third of the screen: the letters would be 11 to 12 px, so `size` makes them 16 (about 130 to 150). Limits: 100 to 300. There is no setting for it (`PLY-08`, Later).
+- **The app counts the letters from a 16:9 picture in the place** (`Stage.letters`), not from the place: the whole window of an opened Fold is twice as high as its picture. Not from the film's own shape either, so that a wide film's are as large as another's.
 - **The colours** are the app's own (`R.color.words`, `R.color.band`), equal to `--color-text-primary` and `--color-veil-mid`.
-- **`player.time.buffered`** goes to the seek bar through `PictureUnder.buffered`, which has the shape of a `<video>`'s.
+- **`player.time.buffered`** goes from the engine, which knows whose it is, to `PictureUnder.buffered`, which has the shape of a `<video>`'s.
 
 **`SoundLost`** (`core/app/playback`, `AND-04`) now stays on the controller's `tracks` for as long as the engine says it. The frozen `PlaybackTracks` has no field for it: the screen looks for it, as the classifier does for `SoundAlone`. Proposed as `PlaybackTracks.soundLost?` in the next contract PR.
 
@@ -51,8 +52,8 @@ Each is a check that passes or fails:
 ## 5. Files and lane
 - **New:** `features/player/sound-line.tsx`, `app-messages.en.ts`, `app-messages.fr.ts`, their test.
 - **Changed, L5 and L6:** `player-screen.tsx` (the line's place), `player-model.ts` (the loaded part), `table-keys.tsx` and its style (the value's gap), `shell/types.ts`, `shell/underlay/`, `i18n/en.ts`, `i18n/fr.ts`.
-- **Changed, L7:** `core/app/playback/tracks.ts` (one line), `Stage.kt`, `styles.xml`, `PlayerTest.kt`, `apps/web/src/android/platform.ts` (the loaded part).
-- **Must not touch:** the contract, the engine, Diagnostics (`AND-06`, at work).
+- **Changed, L7:** `core/app/playback/tracks.ts` (one line), `media3-engine.ts` (it says what is loaded), `Stage.kt`, `WordsTest.kt`, `styles.xml`, `PlayerTest.kt`, `apps/web/src/android/platform.ts` (the loaded part).
+- **Must not touch:** the contract, the rest of the engine, Diagnostics (`AND-06`, at work).
 
 ## 6. Dependencies
 `AND-04`, `AND-05a`, `UI-18`: all in `main`.

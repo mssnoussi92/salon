@@ -194,15 +194,25 @@ it('says where the picture is before any film, and keeps clear of what the app s
   expect(margin('top')).toBe('');
 });
 
-it('draws on the seek bar what the app holds of the film', async () => {
+it('draws on the seek bar what the app holds of this film, and nothing of the one before', async () => {
   const { native } = await start();
-  const under = app?.shell.context.video.under;
-  expect(under?.buffered.length).toBe(0);
+  const held = app?.shell.context.video.under?.buffered;
+  const time = (seq: number, toSec: number): void =>
+    native.say({ type: 'player.time', seq, sec: 10, buffered: { fromSec: 0, toSec } });
+  expect(held?.length).toBe(0);
   await app?.playback.play(film('1'));
-  const buffered = { fromSec: 0, toSec: 75 };
-  native.say({ type: 'player.time', seq: 1, sec: 10, durationSec: 5400, buffered });
-  await vi.waitFor(() => expect(under?.buffered.length).toBe(1));
-  expect(under?.buffered.end(0)).toBe(75);
+  time(1, 75);
+  await vi.waitFor(() => expect([held?.length, held?.end(0)]).toEqual([1, 75]));
+
+  await app?.playback.play(film('2'));
+  await vi.waitFor(() => expect(native.player.open?.seq).toBe(2));
+  expect(held?.length).toBe(0);
+  // A late word of the first film is not this one's.
+  time(1, 90);
+  time(2, 30);
+  await vi.waitFor(() => expect([held?.length, held?.end(0)]).toEqual([1, 30]));
+  await app?.playback.stop('back');
+  expect(held?.length).toBe(0);
   await app?.stop();
 });
 

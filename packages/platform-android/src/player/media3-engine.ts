@@ -54,6 +54,11 @@ export interface Media3EngineDeps {
   readonly bridge: Pick<NativeBridge, 'tell' | 'on' | 'warn'>;
   /** For the release's limit only. */
   readonly clock: Pick<Clock, 'after'>;
+  /**
+   * What the app holds of the film that plays, for the seek bar (AND-05b), before `timeupdate`. Undefined
+   * when the app doesn't say, and from the moment that a film is let go or another one is asked for.
+   */
+  readonly loaded?: (range: Heard<'player.time'>['buffered']) => void;
 }
 
 type About = Extract<AppMessage, { readonly seq: number }>;
@@ -124,6 +129,7 @@ class Media3Engine implements PlayerEngine {
     this.settle({ kind: 'aborted' });
     const { signal, startAtSec, muted } = options;
     if (signal.aborted) return Promise.reject(new EngineFailure({ kind: 'aborted' }));
+    this.deps.loaded?.(undefined);
     return new Promise<void>((resolve, reject) => {
       const seq = this.nextSeq();
       const onAbort = (): void => this.letGo();
@@ -274,9 +280,10 @@ class Media3Engine implements PlayerEngine {
       stream.pausing = false;
       this.listeners.emit('ended', undefined);
     });
-    hear('player.time', (stream, { sec, durationSec }) => {
+    hear('player.time', (stream, { sec, durationSec, buffered }) => {
       stream.sec = sec;
       stream.durationSec = durationSec;
+      this.deps.loaded?.(buffered);
       this.listeners.emit('timeupdate', sec);
     });
     hear('player.tracks', (stream, message) => {
@@ -319,6 +326,7 @@ class Media3Engine implements PlayerEngine {
     this.settle({ kind: 'aborted' });
     const { stream } = this;
     this.stream = null;
+    this.deps.loaded?.(undefined);
     if (stream !== null && this.open.has(stream.seq)) {
       this.deps.bridge.tell({ type: 'player.release', seq: stream.seq });
     }

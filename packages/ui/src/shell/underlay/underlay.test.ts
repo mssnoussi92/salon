@@ -152,9 +152,9 @@ describe("the picture's place", () => {
 });
 
 describe('the subtitles’ letters (AND-05b)', () => {
-  /** What the app makes of it, in CSS px: its usual letters are 5.33 % of the picture's height. */
-  const letters = (height: number): number => {
-    stage.box = { top: 0, left: 0, width: 400, height };
+  /** What the app makes of it, in CSS px: its usual letters are 5.33 % of a 16:9 picture's height. */
+  const letters = (height: number, width = (height * 16) / 9): number => {
+    stage.box = { top: 0, left: 0, width, height };
     show(true);
     frame();
     return (0.0533 * height * page.layout().subtitles.size) / 100;
@@ -169,6 +169,9 @@ describe('the subtitles’ letters (AND-05b)', () => {
       letters(height);
       expect(page.layout().subtitles.size).toBe(100);
     }
+    // That Fold in full screen: its window is higher, its picture isn't.
+    letters(1104, 884);
+    expect(page.layout().subtitles.size).toBe(100);
     // No taller than the contract lets them be.
     letters(40);
     expect(page.layout().subtitles.size).toBe(300);

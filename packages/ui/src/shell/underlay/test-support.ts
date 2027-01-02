@@ -32,7 +32,6 @@ export function pageOver(app: {
   native.onmessage = ({ data }) => {
     const message = JSON.parse(data) as AppMessage;
     if (message.type === 'insets') underlay.cover(message);
-    if (message.type === 'player.time') underlay.hold(message.buffered);
   };
   const layouts = (): PictureLayout[] =>
     app.heard.flatMap((message) =>
