@@ -92,7 +92,7 @@ export type ActorTitles =
    * - `untold`: one can't tell, and nothing is being sorted: "Nothing with ‹name› for now." alone.
    */
   | { readonly s: 'empty'; readonly why: 'none' | 'sorting' | 'untold' }
-  /** The address is nobody's, or the film database has them no more. No account was asked. */
+  /** Nobody is known by that address, or the film database has them no more: no account says anything. */
   | { readonly s: 'unknown' }
   /** Nobody could say anything: `ActorVisit.retry`. `accounts`: what they hide couldn't be read. */
   | {
@@ -137,7 +137,7 @@ export interface People {
   /**
    * The page of a film or a series opens. The people are there at once when they are in memory; else they
    * are asked for once the page has stood for half a second. `copies`: the title's, the one that the page
-   * shows first; the first whose account has an index is asked.
+   * shows first; the first whose account can tell says it.
    */
   castOf(kind: SmartKind, copies: readonly CopyOfTitle[]): CastVisit;
   /** An actor's page opens. Their name is there at once when a row had it. */
@@ -152,7 +152,7 @@ export interface PeopleLimits {
   readonly kept: number;
   /** Copies on the cards of the actors in memory, together: the device's guard (`maxCopiesOf`). */
   readonly maxCopies: number;
-  /** Questions about one actor on their way, over all the accounts. */
+  /** Questions about actors on their way, over all the accounts. */
   readonly atOnce: number;
   /** After the first answer, the others have this long to be shown with it. */
   readonly togetherMs: number;

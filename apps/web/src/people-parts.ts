@@ -11,7 +11,6 @@ import {
   type People,
   type PeopleDeps,
 } from '@salon/core/app';
-import type { GroupedParts, GroupedPartsDeps } from './grouped-live-parts.ts';
 
 /** The home server, as the search has it: its indexes, and the way to ask it. */
 export type PeopleHome = Pick<
@@ -20,7 +19,7 @@ export type PeopleHome = Pick<
 > & { readonly companion: IndexCallsDeps };
 
 export interface PeoplePartDeps extends Pick<
-  GroupedPartsDeps,
+  PeopleDeps,
   'accounts' | 'account' | 'view' | 'catalogues' | 'clock' | 'log'
 > {
   /** The device's byte guard for one list (`CapabilityProfile.limits`): it bounds their films too. */
@@ -29,7 +28,7 @@ export interface PeoplePartDeps extends Pick<
 
 export function createPeoplePart(
   deps: PeoplePartDeps,
-  { languages, turns }: Pick<GroupedParts, 'languages' | 'turns'>,
+  { languages, turns }: Pick<PeopleDeps, 'languages' | 'turns'>,
   home: PeopleHome,
 ): People {
   return createPeople({
