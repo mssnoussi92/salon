@@ -4,8 +4,8 @@
 //   matcher  the matcher's words, places and ranges, as JSON; then its lists of numbers, in the order
 //            of `membersOf`: `bareAt` a byte each, the others four, the smallest first;
 //   facts    a list of numbers for each name, in the order of the matcher's rows: a byte a title, the
-//            genres two (facts.ts). A file of format 1 has none, and is read all the same. Two more
-//            are for the film database alone, and no open index has them (fill-file.ts);
+//            genres two (facts.ts). A file of format 1 has none, and is read all the same. Others are
+//            the film database's (fill-file.ts): an open index keeps two of them, the rail's;
 //   items    the titles in the order they were added, ITEMS_PER_BLOCK to a member, a line of JSON each.
 //            They stay on the disk: what needs a title reads its block there.
 //
@@ -50,6 +50,8 @@ import {
   RULES,
   SCORES,
   type FileHeader,
+  type FILMS,
+  type IDS,
   type ItemRow,
 } from './rows.ts';
 import { railByNames, type RailFacts } from './title-origins.ts';
@@ -665,6 +667,13 @@ export interface TitlesIndex {
    * undefined: as `facts`.
    */
   readonly rail: () => RailFacts | undefined;
+  /**
+   * One of the lists that stay on the disk, in the order of `rows` (UI-23; title-film.ts). undefined: no
+   * stretch has written it into this file yet.
+   */
+  readonly numbersIn: (
+    list: typeof FILMS | typeof IDS,
+  ) => Promise<Result<Uint32Array | undefined, ReadProblem>>;
   /** The positions of a category's titles, in the provider's order (CMP-05). */
   readonly positionsIn: (kind: CatalogueKind, categoryId: string) => Uint32Array;
   /**
@@ -729,13 +738,18 @@ export async function openIndexFile(
   return opened.ok ? opened.value.withWords() : opened;
 }
 
+/** What an open index has of the lists beside the matcher. What stands after the last of them isn't read. */
+const KEPT_LISTS: readonly string[] = [...FACT_LISTS, ORIGINS, SCORES];
+
 async function titlesIn(file: FileHandle, path: string): Promise<TitlesIndex> {
   const { header, end } = await headerIn(file);
   const identity = await identityOf(file);
   const { live, movie, series } = header.counts;
   const count = live + movie + series;
   const factSizes = factSizesOf(header);
-  const members = await membersAt(file, end, [...header.matcher, ...factSizes]);
+  const names = Object.keys(header.facts ?? {});
+  const kept = names.findLastIndex((name) => KEPT_LISTS.includes(name)) + 1;
+  const members = await membersAt(file, end, [...header.matcher, ...factSizes.slice(0, kept)]);
   const factMembers = members.slice(MATCHER_MEMBERS);
   const [{ rows, bytes }, facts, sorted] = await Promise.all([
     titleRowsOf(members, count),
@@ -762,6 +776,13 @@ async function titlesIn(file: FileHandle, path: string): Promise<TitlesIndex> {
     rows,
     facts,
     rail: () => (rail ??= facts && railByNames(header.categories, rows, facts)),
+    async numbersIn(list) {
+      const place = names.indexOf(list);
+      if (place < 0) return { ok: true, value: undefined };
+      const from = end + sum(header.matcher) + sum(factSizes.slice(0, place));
+      const size = factSizes[place] as number;
+      return more(async (now) => listIn(await bytesAt(now, from, size), count));
+    },
     positionsIn: (kind, categoryId) => positionsIn(rows, kind, categoryId),
     langTagsOf: langTagsIn(header, rows.positions, facts),
     async itemsAt(positions) {

@@ -9,10 +9,17 @@ import { NO_ORIGIN, type IndexId, type ItemSummary } from '@salon/core/domain';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { yearByte } from '../search-index/facts.ts';
 import { FILL_AGAIN_MS } from '../search-index/fill-file.ts';
-import { category, item, pairsIn, putIndex } from '../search-index/index.test-support.ts';
+import {
+  category,
+  item,
+  pairsIn,
+  putIndex,
+  withoutLists,
+} from '../search-index/index.test-support.ts';
 import { indexFileOf, openIndexFile } from '../search-index/index-file.ts';
 import { createIndexFiles } from '../search-index/index-files.ts';
-import { ORIGINS, SCORES } from '../search-index/rows.ts';
+import { FILMS, IDS, ORIGINS, SCORES } from '../search-index/rows.ts';
+import { filmOf } from '../search-index/title-film.ts';
 import { originBits } from '../search-index/title-origins.ts';
 import type { IndexFiles } from '../search-index/types.ts';
 import { SERVES_DAYS } from './answer.ts';
@@ -322,6 +329,25 @@ describe('a stretch', () => {
     const bits = originBits({ groups: ['ar'], places: ['tunisia'] });
     expect(pairsIn(path, ORIGINS)).toEqual([bits]);
     expect(pairsIn(path, SCORES)).toEqual([685]);
+  });
+
+  it('puts the film that each title was found as in the file, from the cache without a request (UI-23 A1)', async () => {
+    await putIndex(files, A, [
+      film(1),
+      // Another film's number, so it is found by its name.
+      film(2, { tmdbId: 2_000_000_099 }),
+      item('movie', '3', 'Nobody Knows It', { tmdbId: 2_000_000_098, year: 2026 }),
+    ]);
+    await stretch(tmdb().client);
+    const path = indexFileOf(dir, A);
+    // As the release before left it: the next stretch, with no key and nothing new, writes them.
+    withoutLists(path, [FILMS, IDS]);
+    const { counts } = await stretch(undefined);
+    expect(counts).toMatchObject({ written: 1, requests: 0 });
+    const index = await openIndexFile(path);
+    if (!index.ok) throw new Error(index.error);
+    const found = await Promise.all(['1', '2', '3'].map((id) => filmOf(index.value, 'movie', id)));
+    expect(found.map((film) => film.ok && film.value)).toEqual([2_000_000_001, 2_000_000_002, 0]);
   });
 
   it('a name alone is asked once, after all others, and counts where the lists may hold it (K15, K18)', async () => {
