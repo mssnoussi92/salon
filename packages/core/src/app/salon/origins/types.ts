@@ -71,10 +71,13 @@ export interface OriginRail {
   readonly top: OriginEntry | null;
   /** The language or the country that is open. */
   readonly place: OriginPlace;
-  /** Its rows from All years on. Empty while the years of `sub` and `dub-ar` are asked for. */
+  /**
+   * Its rows, All years first. Those of `sub` and `dub-ar` are asked for when one opens them: until then
+   * there is All years alone. Never empty.
+   */
   readonly entries: readonly OriginEntry[];
-  /** The entry that is open: one of `entries`, or `top`. Null only while `entries` is empty. */
-  readonly open: OriginEntry | null;
+  /** The entry that is open: one of `entries`, or `top`. */
+  readonly open: OriginEntry;
   readonly filters: OriginFilters;
   /** What "Available in" offers, in the household's order. None in `sub` and `dub-ar`. */
   readonly availableIn: readonly ('ar' | 'fr')[];
@@ -104,7 +107,10 @@ export interface OriginRailVisit {
   readonly state: ReadableStore<OriginRailState>;
   /** The focus rests on this row, or it is open. It stays while it is held, also without a title. */
   hold(id: OriginEntryId): void;
-  /** Left's list: opens a place on the same row when it has it, else on All years (`OriginRail.open`). */
+  /**
+   * Left's list: opens a place of `places` on the same row when it is known to have it, else on All years.
+   * `OriginRail.open` says which, as soon as this returns.
+   */
   enter(place: OriginPlace): void;
   /** For the whole rail. Each index is asked once; the rows stay until all have answered. */
   filter(filters: OriginFilters): void;

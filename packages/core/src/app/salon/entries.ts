@@ -291,6 +291,35 @@ const isSameEntry = (a: SalonEntry, b: SalonEntry): boolean =>
   a.narrowBy.length === b.narrowBy.length &&
   a.narrowBy.every((row, at) => isSameGroup(row.lists, b.narrowBy[at]?.lists ?? null));
 
+/** What the lists' names say of these themes, folded or not (`SalonRails.saying`). */
+export function entriesSaying(
+  accounts: readonly SalonAccount[],
+  { kind, year }: Pick<RailOptions, 'kind' | 'year'>,
+  group: SalonGroup,
+  themes: readonly ThemeId[],
+): readonly SalonEntry[] {
+  const all = accounts.flatMap((account) => placedIn(account, SIGNAL_RULES));
+  return themes.flatMap((theme): SalonEntry[] => {
+    const lists = all.filter((list) => {
+      if (theme === 'adult' || list.isAdult) return theme === 'adult' && list.isAdult;
+      const isOfGroup = group === 'all' || list.groups.includes(group);
+      return isOfGroup && themesOf(kind, list.member.category).includes(theme);
+    });
+    if (lists.length === 0) return [];
+    const category = salonCategory(kind, group, theme);
+    const ordered = inOrder(group, lists);
+    return [
+      {
+        category,
+        lists: groupOf(category.id, ordered),
+        where: whereOfEntry(category, year),
+        narrowBy: rowsOf(category, ordered),
+        folded: [],
+      },
+    ];
+  });
+}
+
 /** Every entry: a language's first, then those of all together, and what isn't on the rail last. */
 export function entriesOf({ blocks, yearsByLanguage, adult }: RailEntries): readonly SalonEntry[] {
   const isAll = ({ group }: SalonBlock): boolean => group === 'all';

@@ -1,0 +1,213 @@
+// One account's index asked for its shelves (US-74; ADR-0024 §6.1), and what it said, kept in memory for
+// the service's life: nothing of the film database is on the device's disk (ADR-0024 §9). Main thread.
+//
+// - A kept answer holds for that account on that server, that index, and what its library shows now. What
+//   the film database has changed since isn't seen from here: each opening asks again, behind.
+// - Accounts of one server whose shelves were equal have the same lists, and are asked as one from then on.
+// - Logs carry codes and counts: no filter, no account, no index (rule 12).
+import {
+  fail,
+  toAppError,
+  type AccountId,
+  type Category,
+  type IndexId,
+  type SmartKind,
+} from '../../../domain/index.ts';
+import type { CompanionClient, ShelvesRequest } from '../../../ports/index.ts';
+import type { ContentLanguageState } from '../../languages/types.ts';
+import type { AccountIndexes, IndexRef } from '../../search/types.ts';
+import { isSameIndex } from '../../smart/account-titles.ts';
+import { categoriesShown, isAdult } from '../../sources/shown.ts';
+import { createSameLists } from '../same-lists.ts';
+import type { SalonRailsDeps } from '../rails.ts';
+import type { SalonRails } from '../types.ts';
+import { heldByIndex, type Held } from './held.ts';
+import type { RailWhere } from './places.ts';
+
+export interface ShelfQuestionsDeps extends Pick<
+  SalonRailsDeps,
+  'account' | 'languages' | 'clock' | 'log'
+> {
+  readonly rail: Pick<SalonRails, 'categories'>;
+  readonly indexes: Pick<AccountIndexes, 'refOf'>;
+  readonly capabilities: CompanionClient['capabilities'];
+  readonly index: Pick<CompanionClient['index'], 'shelves'>;
+  /** Its host or its user name was replaced since (`AccountServices.replacedSince`). */
+  readonly replacedSince: (id: AccountId, at: number) => boolean;
+  /** Known otherwise to have the same lists (`IndexEntries.haveSameLists`). */
+  readonly haveSameLists?: (a: AccountId, b: AccountId) => boolean;
+  readonly answerMs: number;
+  readonly keptForMs: number;
+}
+
+/** `none`: this index has none to give. `away`: nobody answers, or not now: no use to ask for others. */
+export type ShelfAnswer = Held | 'none' | 'away';
+
+export interface ShelfQuestions {
+  /** It has an index, the companion has the route, and its library's choices are known. */
+  canAsk(id: AccountId): boolean;
+  /** What it said to this question, while that still holds. */
+  known(id: AccountId, where: RailWhere): Held | undefined;
+  /** What the answers depend on, of these accounts: another text when one has to be asked again. */
+  basisOf(ids: readonly AccountId[]): string;
+  /** The one of `ids` that is asked for this account too: itself, or one with the same lists. */
+  askedFor(id: AccountId, ids: readonly AccountId[]): AccountId;
+  /** Never rejects, but once `signal` has aborted what it gives means nothing. */
+  ask(id: AccountId, where: RailWhere, signal: AbortSignal): Promise<ShelfAnswer>;
+}
+
+interface Kept {
+  readonly basis: string;
+  readonly held: Held;
+}
+
+/** Questions whose answers are kept: those of a few filters that were tried. */
+const QUESTIONS_KEPT = 8;
+
+/** Nothing of ours is there: no answer, or the web server's in its place. */
+const isNobody = (status: number | undefined): boolean =>
+  status === undefined || status === 502 || status === 504;
+
+export function createShelfQuestions(kind: SmartKind, deps: ShelfQuestionsDeps): ShelfQuestions {
+  const { rail, account, languages, indexes, clock, log } = deps;
+  /** By the question, the one asked last at the end; then by account. */
+  const answers = new Map<string, Map<AccountId, Kept>>();
+  /** The index of each account that answered 404. */
+  const lacking = new Map<AccountId, IndexRef>();
+  /** Who was sorted by the film database, when it last said. */
+  const sorted = new Set<AccountId>();
+  const same = createSameLists({
+    categories: rail.categories,
+    server: (id) => account(id)?.sourceKey,
+    replacedSince: deps.replacedSince,
+    clock,
+    keptForMs: deps.keptForMs,
+  });
+
+  const choicesOf = (id: AccountId): ContentLanguageState | undefined => {
+    const libraryKey = account(id)?.libraryKey;
+    const state = libraryKey && languages.of(libraryKey).state.get();
+    return state?.loaded === true ? state : undefined;
+  };
+  function refOf(id: AccountId): IndexRef | null {
+    if (deps.capabilities.get()?.features.titleOrigins !== true) return null;
+    const ref = indexes.refOf(id);
+    return ref !== null && isSameIndex(lacking.get(id), ref) ? null : ref;
+  }
+
+  type Shown = Omit<ShelvesRequest, 'kind' | 'where'>;
+  const shownOf = new Map<
+    AccountId,
+    { readonly of: readonly Category[]; readonly by: ContentLanguageState; readonly shown: Shown }
+  >();
+  /** What the household hides, and the adult lists, which have an entry of their own. */
+  function shownBy(id: AccountId, by: ContentLanguageState): Shown {
+    const of = rail.categories(id);
+    const before = shownOf.get(id);
+    if (before?.of === of && before.by === by) return before.shown;
+    const isShown = categoriesShown(by, kind, of);
+    const shown: Shown = {
+      excludeCategoryIds: of.filter((one) => !isShown(one) || isAdult(one)).map((one) => one.id),
+      includeAdultItems: false,
+      ...(by.showAdult ? { countMarkedAdult: true } : {}),
+    };
+    shownOf.set(id, { of, by, shown });
+    return shown;
+  }
+
+  /** Undefined: it can't be asked now. */
+  function basis(id: AccountId): string | undefined {
+    const ref = refOf(id);
+    const choices = choicesOf(id);
+    const one = account(id);
+    if (ref === null || choices === undefined || one === undefined) return undefined;
+    const from = [one.sourceKey, one.libraryKey, ref.indexId, ref.builtAt];
+    return JSON.stringify([from, shownBy(id, choices)]);
+  }
+
+  function keep(id: AccountId, where: RailWhere, kept: Kept): void {
+    const key = JSON.stringify(where);
+    const to = answers.get(key) ?? new Map<AccountId, Kept>();
+    answers.delete(key);
+    answers.set(key, to.set(id, kept));
+    for (const oldest of answers.keys()) if (answers.size > QUESTIONS_KEPT) answers.delete(oldest);
+  }
+
+  async function asked(indexId: IndexId, request: ShelvesRequest, signal: AbortSignal) {
+    const stop = new AbortController();
+    const abort = (): void => {
+      stop.abort();
+    };
+    signal.addEventListener('abort', abort);
+    const stopWaiting = clock.after(deps.answerMs, abort);
+    const silent = new Promise<never>((_, reject) => {
+      stop.signal.addEventListener('abort', () => {
+        reject(fail('COMPANION_UNAVAILABLE', 'search'));
+      });
+    });
+    try {
+      return await Promise.race([deps.index.shelves(indexId, request, stop.signal), silent]);
+    } finally {
+      stopWaiting();
+      signal.removeEventListener('abort', abort);
+    }
+  }
+
+  return {
+    canAsk: (id) => basis(id) !== undefined,
+    basisOf: (ids) => JSON.stringify(ids.map((id) => [id, basis(id) ?? null])),
+
+    known(id, where) {
+      const kept = answers.get(JSON.stringify(where))?.get(id);
+      return kept !== undefined && kept.basis === basis(id) ? kept.held : undefined;
+    },
+
+    askedFor(id, ids) {
+      const choices = choicesOf(id);
+      if (choices === undefined) return id;
+      const hides = JSON.stringify(shownBy(id, choices));
+      const those = ids.filter((one) => {
+        const theirs = one === id ? choices : choicesOf(one);
+        const isSame =
+          one === id ||
+          same.compare(one, id) === 'same' ||
+          (same.areCandidates(one, id) && deps.haveSameLists?.(one, id) === true);
+        return (
+          isSame &&
+          theirs !== undefined &&
+          refOf(one) !== null &&
+          JSON.stringify(shownBy(one, theirs)) === hides
+        );
+      });
+      // One that the film database has been through answers better for all.
+      return those.find((one) => sorted.has(one)) ?? those[0] ?? id;
+    },
+
+    async ask(id, where, signal) {
+      const ref = refOf(id);
+      const choices = choicesOf(id);
+      const from = basis(id);
+      if (ref === null || choices === undefined || from === undefined) return 'none';
+      const request: ShelvesRequest = { kind, where, ...shownBy(id, choices) };
+      try {
+        const said = await asked(ref.indexId, request, signal);
+        if (signal.aborted) return 'away';
+        // Equal shelves of one question, with their numbers: the same lists. Nothing found says nothing.
+        const text = JSON.stringify([said.isSorted, said.shelves, said.languages]);
+        const proof = said.shelves.length === 0 ? [] : [{ id: '', name: text }];
+        same.note(id, JSON.stringify(request), proof);
+        if (said.isSorted) sorted.add(id);
+        else sorted.delete(id);
+        const held = heldByIndex(said);
+        keep(id, where, { basis: from, held });
+        return held;
+      } catch (caught) {
+        if (signal.aborted) return 'away';
+        const { code, httpStatus: status, retryAfterMs } = toAppError(caught, 'search');
+        if (status === 404) lacking.set(id, ref);
+        log.warn('Salon’s rail by language: an index gave no shelves', { code, status, kind });
+        return isNobody(status) || retryAfterMs !== undefined ? 'away' : 'none';
+      }
+    },
+  };
+}

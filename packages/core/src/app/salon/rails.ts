@@ -42,11 +42,18 @@ import type { AccountCategories } from '../sources/grouping.ts';
 import { isAdult } from '../sources/shown.ts';
 import type { AccountsView, GroupedListsDeps } from '../sources/types.ts';
 import type { SalonChoicesSetting } from './choices.ts';
-import { arrangeRail, entriesOf, placedBySignal, type SalonAccount } from './entries.ts';
+import {
+  arrangeRail,
+  entriesOf,
+  entriesSaying,
+  placedBySignal,
+  type SalonAccount,
+} from './entries.ts';
 import { SALON_READING } from './limits.ts';
 import type {
   IndexEntries,
   ReadingLimits,
+  SalonEntry,
   SalonRail,
   SalonRails,
   SalonRailState,
@@ -265,6 +272,23 @@ export function createSalonRails(kind: CatalogueKind, deps: SalonRailsDeps): Sal
     follow();
   }
 
+  /** What the lists were last found to say, as long as the accounts' are the same. */
+  const saidOf = new Map<
+    string,
+    { readonly of: readonly SalonAccount[]; readonly entries: readonly SalonEntry[] }
+  >();
+  const saying: SalonRails['saying'] = (group, themes) => {
+    const accounts = asked.get().flatMap((id) => known(id) ?? []);
+    const key = `${group} ${themes.join()}`;
+    const before = saidOf.get(key);
+    const isSame =
+      before?.of.length === accounts.length && accounts.every((one, at) => one === before.of[at]);
+    if (isSame && before !== undefined) return before.entries;
+    const entries = entriesSaying(accounts, { kind, year: deps.year() }, group, themes);
+    saidOf.set(key, { of: accounts, entries });
+    return entries;
+  };
+
   const own: Pick<SalonRails, 'categories' | 'placed'> = {
     categories: (id) =>
       readFrom.get(id) === serverOf(id) ? (lists.last(id)?.data ?? NO_CATEGORIES) : NO_CATEGORIES,
@@ -276,7 +300,7 @@ export function createSalonRails(kind: CatalogueKind, deps: SalonRailsDeps): Sal
   const byIndex = deps.byIndex?.(own);
 
   // --- One visit --------------------------------------------------------------------------------
-  function visitOf(opened: SalonCategoryId | null): Visit {
+  function visitOf(opened: SalonCategoryId | null, isBehind: boolean): Visit {
     const state = writable<SalonRailState>({ s: 'loading' });
     const year = deps.year();
     let open = opened;
@@ -360,7 +384,7 @@ export function createSalonRails(kind: CatalogueKind, deps: SalonRailsDeps): Sal
       if (rail !== undefined && isSameRail(rail, next)) return;
       rail = next;
       state.set({ s: 'ready', rail });
-      if (isSettled && !hasAsked) askIndexes(rail);
+      if (isSettled && !hasAsked && !isBehind) askIndexes(rail);
     }
 
     /** Once the rail is settled: what they find is there at the next opening. */
@@ -500,8 +524,9 @@ export function createSalonRails(kind: CatalogueKind, deps: SalonRailsDeps): Sal
 
   return {
     kind,
-    open: (open = null) => visitOf(open),
+    open: (open = null, { isBehind = false } = {}) => visitOf(open, isBehind),
     ...own,
+    saying,
     dispose() {
       for (const visit of [...visits]) visit.close();
     },
