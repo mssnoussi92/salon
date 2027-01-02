@@ -19,6 +19,7 @@ import { NO_FILTERS, ORIGIN_GENRES, TOP_CARDS } from '@salon/core/app';
 import { salonCategoryOf, type ThemeId } from '@salon/core/domain';
 import { writable } from '@salon/core/ports';
 import { together } from './grouped.test-support.ts';
+import { isByLanguage } from './origins-words.ts';
 import { fakeSalonTitles, type FakeSalonTitles, type FilteredEntry } from './salon.test-support.ts';
 import { sync } from './test-support.tsx';
 import type { BrowseKind, OriginLists, SalonTitleLists } from './types.ts';
@@ -175,6 +176,8 @@ export function fakeOrigins(
       notes: [],
       ...o.facts,
       ...before,
+      // As the service: none in those two.
+      ...(isByLanguage(place) && { availableIn: [] }),
       filters,
       place,
       entries,

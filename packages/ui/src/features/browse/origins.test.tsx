@@ -900,17 +900,29 @@ describe('the filters (B5 to B7)', () => {
   });
 
   it.each(['sub', 'dub-ar'] as const)(
-    'in %s no “available in”, nor what it says',
+    'in %s no “available in”, nor what it says, but over the Top 500, which it rules there too',
     async (place) => {
-      const fake = answered({ facts: { filters: of([], null, 'ar') } });
+      const fake = answered({ facts: { filters: of([], null, 'ar'), availableIn: ['ar', 'fr'] } });
       leaves(fake, fake.id('ar', 'all'), 'ar', 12);
+      leaves(fake, fake.id('all', 'best'), 'ar', 12);
+      leaves(fake, fake.id(place, 'all'), 'ar', 12);
       const b = await start(fake);
       expect(written(b)[1]).toBe('In Arabic');
-      fake.set({ place, availableIn: [] });
+      fake.enter(place);
       await settle();
       expect(written(b)[1]).toBe('Filters');
-      await press(b, ...toFilters(1));
+      await press(b, 'up', 'ok');
       expect(sheet().slice(0, 2)).toEqual(['RatingAll', 'All genres (in use)']);
+      b.press('back');
+      await settle();
+      await press(b, 'up', 'up');
+      await rested(b);
+      expect(written(b).slice(0, 2)).toEqual(['Top 500In Arabic', 'In Arabic']);
+      await press(b, 'down', 'ok');
+      expect(sheet().slice(0, 3)).toEqual(['Clear the filters', 'RatingAll', 'Available inArabic']);
+      await press(b, 'up', 'ok');
+      expect(fake.filtered).toEqual([of([])]);
+      expect(written(b).slice(0, 2)).toEqual(['Top 500', 'Filters']);
     },
   );
 

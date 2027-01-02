@@ -45,8 +45,10 @@ function FiltersSheet(props: FiltersHost & { readonly close: () => void }) {
   // The rail can be decided anew behind the sheet, when who takes part changes: it says what it said.
   const last = useRef(props.rail);
   if (state.s === 'ready') last.current = state.rail;
-  const { filters, place, availableIn: offered } = last.current;
+  const { filters, open, availableIn: offered } = last.current;
   const { genres, ratingMin, availableIn } = filters;
+  // What is open, not the language: the Top 500 is of them all, and every filter rules it.
+  const { place } = open;
   const [canClear] = useState(() => isFiltered(filters, place));
 
   const choose = (next: OriginFilters): void => {

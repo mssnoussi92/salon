@@ -40,10 +40,10 @@ export function createOriginRows(names: OriginNames): OriginRows {
   let plain = new WeakMap<OriginEntry, SalonRailEntry>();
   /** The same at the head of its place. */
   let first = new WeakMap<OriginEntry, SalonRailEntry>();
-  /** The row of the filters, by the place that is open: not all of them rule each. */
+  /** The row of the filters, by the place of what is open: not all of them rule each. */
   let byPlace = new Map<OriginPlace, SalonRailEntry>();
 
-  function filtersRow({ filters: of, place }: OriginRail): SalonRailEntry {
+  function filtersRow({ filters: of, open: { place } }: OriginRail): SalonRailEntry {
     let row = byPlace.get(place);
     if (row === undefined) {
       row = {
