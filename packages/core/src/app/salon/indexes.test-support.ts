@@ -62,6 +62,14 @@ export interface IndexedOptions extends NonNullable<Parameters<typeof setupTitle
   readonly pages?: SalonEntryTitlesDeps['pages'];
 }
 
+/** A name is read once, as when a real index is built. */
+const titlesRead = new Map<string, ReturnType<typeof itemTitleOf>>();
+function titleOf(name: string): ReturnType<typeof itemTitleOf> {
+  const read = titlesRead.get(name) ?? itemTitleOf(name);
+  titlesRead.set(name, read);
+  return read;
+}
+
 /** The rating of a title, here from its name: "Example ★9 (2021)". */
 const ratingOf = (name: string): number => Number(/★(\d)/.exec(name)?.[1] ?? 0);
 
@@ -112,7 +120,9 @@ export async function setupIndexed(
   options: IndexedOptions = {},
 ) {
   const { indexed, capabilities = SALON, limits, pages, railAsks = false, ...others } = options;
-  const { sorted = [], ...rest } = others;
+  const { sorted: isThrough = [], ...rest } = others;
+  /** The film database can go through another one meanwhile. */
+  const sorted = [...isThrough];
   const have = new Set(indexed ?? Object.keys(panels).map(Number));
   const said = writable(capabilities);
   /** When an account's index was built: another one than 1. */
@@ -124,9 +134,12 @@ export async function setupIndexed(
     builtAt: 1,
     ...(sorted.includes(n) ? { filledAt: filled.get(n) ?? 2 } : {}),
   });
+  /** `TestGrouped.number` makes every account again to find one, and this is asked all the time. */
+  const numbers = new Map<AccountId, number>();
   const indexesOf = (t: TestGrouped) => ({
     refOf: (id: AccountId) => {
-      const n = t.number(id);
+      const n = numbers.get(id) ?? t.number(id);
+      numbers.set(id, n);
       return have.has(n) ? { indexId: indexOf(n), builtAt: built.get(n) ?? 1 } : null;
     },
   });
@@ -150,10 +163,29 @@ export async function setupIndexed(
   const questions: Question[] = [];
   const shelfQuestions: Question<ShelvesRequest>[] = [];
   /** How long each answer takes, and what it is instead of titles. */
-  const answer: { ms: (n: number) => number; status: (n: number) => number | undefined } = {
+  const answer: {
+    ms: (n: number) => number;
+    status: (n: number) => number | undefined;
+    /** Pages of titles that the home server takes in a minute, as it counts them; the next ones get 429. */
+    perMinute: number;
+    /** What it says with a 429. Default: what is left of its minute. */
+    retryAfterMs: (left: number) => number | undefined;
+  } = {
     ms: () => 20,
     status: () => undefined,
+    perMinute: Infinity,
+    retryAfterMs: (left) => left,
   };
+  /** The minute begins with its first question, as the home server's does. */
+  const minute = { until: 0, count: 0 };
+  /** The questions that were too many, by account. */
+  const refused: number[] = [];
+  function isTooMany(): boolean {
+    const now = t.clock.monotonic();
+    if (now >= minute.until) Object.assign(minute, { until: now + 60_000, count: 0 });
+    minute.count += 1;
+    return minute.count > answer.perMinute;
+  }
 
   /** One row a title, in the order of the lists. */
   function rowsOf(n: number, kind: SmartKind): readonly IndexRow[] {
@@ -163,15 +195,16 @@ export async function setupIndexed(
       const id = String(at + 1);
       const themes: readonly ThemeId[] = category?.about?.themes ?? [];
       const byName = themes.flatMap((theme): readonly GenreId[] => GENRES_OF[kind][theme] ?? []);
+      const saidByList = originOfList(name, kind);
       return list.map((one, place) => {
         const title =
           typeof one === 'string' ? { id: String((at + 1) * 1_000 + place + 1), name: one } : one;
-        const { year = itemTitleOf(title.name).year ?? category?.about?.years[0] } = title;
+        const { year = titleOf(title.name).year ?? category?.about?.years[0] } = title;
         const langTags: LangTag[] = [...(category?.langTags ?? []), ...(title.langTags ?? [])];
         const isSorted = sorted.includes(n);
         const { groups, places } = originFrom(
           (isSorted ? title.origin : undefined) ?? NO_ORIGIN,
-          originAmong([originOfList(name, kind)], langTags),
+          originAmong([saidByList], langTags),
         );
         return {
           category: id,
@@ -182,7 +215,7 @@ export async function setupIndexed(
           score: isSorted ? (title.score ?? 0) : 0,
           item: {
             ...{ kind, id: title.id, name: title.name },
-            ...itemTitleOf(title.name),
+            ...titleOf(title.name),
             addedAt: (title.added ?? 0) * DAY,
             categoryIds: [id],
             ...(title.adult === true ? { adult: true } : {}),
@@ -288,7 +321,17 @@ export async function setupIndexed(
     signal?: AbortSignal,
   ): Promise<TitlesPage> {
     questions.push({ n: Number(indexId.slice('index-'.length)), request });
-    return answered(indexId, signal, (n) => titlesOf(n, request));
+    const isRefused = isTooMany();
+    return answered(indexId, signal, (n) => {
+      if (!isRefused) return titlesOf(n, request);
+      refused.push(n);
+      const left = Math.ceil((minute.until - t.clock.monotonic()) / 1_000) * 1_000;
+      const retryAfterMs = answer.retryAfterMs(left);
+      throw fail('COMPANION_UNAVAILABLE', 'search', {
+        httpStatus: 429,
+        ...(retryAfterMs === undefined ? {} : { retryAfterMs }),
+      });
+    });
   }
 
   function shelves(
@@ -323,9 +366,11 @@ export async function setupIndexed(
     have,
     built,
     filled,
+    sorted,
     questions,
     shelfQuestions,
     answer,
+    refused,
     said,
     /** Whose index was asked since the last time, and from where: `1 0`. */
     askedIndexes: (): string[] =>

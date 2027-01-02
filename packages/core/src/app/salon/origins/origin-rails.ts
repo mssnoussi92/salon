@@ -25,7 +25,9 @@ import type { NamedList } from './held.ts';
 import { createListNames, type ListNamesDeps } from './list-names.ts';
 import {
   atOf,
+  filtersIn,
   hasFilter,
+  hasInRow,
   isByLanguage,
   isSameFilters,
   NO_FILTERS,
@@ -614,6 +616,14 @@ export function createOriginRails(kind: SmartKind, deps: OriginRailsDeps): Origi
     open: (at = null) => visitOf(at),
     haveSameLists: (a, b) => questions.haveSameLists(a, b),
     isSorted: (id) => questions.isSorted(id),
+    hasTitles(id, entry, where) {
+      const at = atOf(kind, entry);
+      const held = questions.sure(id, filtersIn(where));
+      if (at === undefined || held === undefined) return undefined;
+      // What one reads or hears is a question of its own, for all that it was asked of.
+      const here = held.places.get(isByLanguage(at.place) ? 'all' : at.place);
+      return here === undefined ? false : hasInRow(here, at.row);
+    },
     dispose() {
       for (const visit of [...visits]) visit.close();
       listNames.dispose();

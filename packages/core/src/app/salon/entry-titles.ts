@@ -70,6 +70,7 @@ import {
   type CountedGenres,
   type EntryAnswersDeps,
 } from './entry-answers.ts';
+import { createAsksInTime } from './asked-often.ts';
 import { SALON_READING } from './limits.ts';
 import { TOP_CARDS } from './origins/cards-of.ts';
 import { createSameLists, type SameLists } from './same-lists.ts';
@@ -149,6 +150,7 @@ export function createSalonEntryTitles(deps: SalonEntryTitlesDeps): SalonEntryTi
   });
   const same = { lists: both(), answers: both() };
   const answers = createEntryAnswers(deps, same, pages.answerMs);
+  const inTime = createAsksInTime(deps);
   const byLists = createSalonTitles({ ...deps, sameListsOf: same.lists });
   const serverOf = ({ accountId }: AccountItem): string | undefined =>
     account(accountId)?.sourceKey;
@@ -224,11 +226,16 @@ export function createSalonEntryTitles(deps: SalonEntryTitlesDeps): SalonEntryTi
           lacksFilters: () => false,
         },
         asked: derived([together], ([all]) => all.map((one) => one.first), sameList),
-        of: (one) =>
-          answers.of(togetherOf(one.id), what, (genres) => {
+        of: (one) => {
+          const asks = answers.of(togetherOf(one.id), what, (genres) => {
             counts.set(one.id, genres);
             countRows();
-          }),
+          });
+          return {
+            ...asks,
+            page: (offset, limit, signal) => inTime(() => asks.page(offset, limit, signal), signal),
+          };
+        },
         questionOf: (id) => JSON.stringify(togetherOf(id)),
         serverOf,
         // By rank, the first cards are right only once all have answered.
@@ -560,9 +567,12 @@ export function createSalonEntryTitles(deps: SalonEntryTitlesDeps): SalonEntryTi
     }
 
     // --- The visit ------------------------------------------------------------------------------
+    /** One that was asked stays, whatever the rail has learnt since: nothing is asked twice for it. */
+    const whoIsAsked = (): readonly AskedTogether[] => answers.whoIsAsked(what, together.get());
+
     /** Who is asked now. True: it isn't as before. */
     function gather(): boolean {
-      const now = answers.whoIsAsked(what);
+      const now = whoIsAsked();
       if (JSON.stringify(now) === JSON.stringify(together.get())) return false;
       withOthers = new WeakMap();
       together.set(now);
@@ -605,7 +615,7 @@ export function createSalonEntryTitles(deps: SalonEntryTitlesDeps): SalonEntryTi
     function askGenres(): void {
       const isLacking = what.countGenres === true && rowsUnder.length === 0;
       if (current === null || phase !== 'lists' || tail === undefined || !isLacking) return;
-      if (answers.whoIsAsked(what).length === 0) return;
+      if (whoIsAsked().length === 0) return;
       if (gather()) {
         // Each is asked again, for what it was asked before may not be the same.
         counts.clear();
@@ -649,7 +659,7 @@ export function createSalonEntryTitles(deps: SalonEntryTitlesDeps): SalonEntryTi
 
     /** Opened again, with the person about to be among the cards: what was hidden meanwhile is gone. */
     function comeBack(): void {
-      const now = answers.whoIsAsked(what);
+      const now = whoIsAsked();
       const lists = new Set(listsNow());
       if (!goesOn(now) || !leftLists.every((one) => lists.has(one))) stays = null;
       else if (hasJoined(now)) stay();
@@ -658,7 +668,7 @@ export function createSalonEntryTitles(deps: SalonEntryTitlesDeps): SalonEntryTi
     /** The rail has the entry anew, or what a library shows has changed. */
     function changed(): void {
       if (from !== undefined && phase !== 'asking' && phase !== 'index') {
-        const isJoin = hasJoined(answers.whoIsAsked(what));
+        const isJoin = hasJoined(whoIsAsked());
         if (isJoin) stay();
         if (isJoin && phase === 'lists') {
           // By where films were made only an index says it all: one that joins is asked.
@@ -679,7 +689,7 @@ export function createSalonEntryTitles(deps: SalonEntryTitlesDeps): SalonEntryTi
       }
       if (index === undefined) return;
       const before = together.get();
-      const now = answers.whoIsAsked(what);
+      const now = whoIsAsked();
       const isKept = before.every((one) =>
         now.some((next) => JSON.stringify(next) === JSON.stringify(one)),
       );

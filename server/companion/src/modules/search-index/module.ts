@@ -47,12 +47,13 @@ export const SEARCH_BODY_LIMIT = 64 * 1024;
  */
 export const SEARCHES_PER_MINUTE = 600;
 /**
- * The same for the pages of the smart categories: one of 500 cards is 5 of them in an account, and a
- * filter that is being made asks each account for its total at every change.
+ * The pages of a filter's titles, and the shelves of a rail, each counted by itself. A row that the
+ * focus rests on asks every account that has something in it: 40 rows in a minute are 880 pages with 22
+ * accounts, twice that with a second page of each. A page costs 5 to 30 ms (DESIGN.md §12).
  */
-export const TITLES_PER_MINUTE = 600;
-/** The longest list a device keeps is 189 pages (32 MB: core/data/index-pages.ts): three of them. */
-export const PAGES_PER_MINUTE = 600;
+export const TITLES_PER_MINUTE = 1_800;
+/** The longest list a device keeps is 189 pages (32 MB: core/data/index-pages.ts): nine of them. */
+export const PAGES_PER_MINUTE = 1_800;
 
 const MB = 1024 * 1024;
 

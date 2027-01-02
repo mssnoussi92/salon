@@ -29,7 +29,7 @@ CompanionClient['index']['items'](indexId, kind, categoryId, page: { offset; lim
 | 200 `{ "items": [{ …ItemSummary }], "total": 8021 }` | There is an index. A category it doesn't know has `total` 0; past the end `items` is empty |
 | 404 `not-found` | No index, or none that can be read, or no such kind |
 | 400 `invalid-body` with the fields' names | `offset` isn't a whole number from 0, or `limit` one from 1 to 500 |
-| 429 | More than 600 pages a minute from one device |
+| 429 | More than 1,800 pages a minute from one device (600 until `CMP-08` PR 6) |
 
 **New, not contracts:** `CategoryPageQuerySchema` (`core/schemas`), `createIndexPages` (`core/data`), `CatalogueRepositoryDeps.listRefused`, `ConnectDataWorkerOptions.indexOf`.
 

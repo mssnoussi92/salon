@@ -488,6 +488,7 @@ describe('whatever happens to an entry that is open', () => {
       const rail = await s.open(YEAR, 1_000);
       const silent = new Set<number>();
       s.answer.ms = (n) => (silent.has(n) ? 60_000 : 20 + upTo(600));
+      s.answer.retryAfterMs = () => 1_000 * (1 + upTo(3));
       const visit = showCards(s, rail);
       let held = 0;
       let last: readonly string[] = [];
@@ -505,7 +506,7 @@ describe('whatever happens to an entry that is open', () => {
       visit().state.subscribe(() => see('by itself'));
       see('first');
       for (let step = 0; step < 24; step += 1) {
-        const what = ['down', 'down', 'top', 'retry', 'silent', 'wait'][upTo(6)] ?? '';
+        const what = ['down', 'down', 'top', 'retry', 'silent', 'often', 'wait'][upTo(7)] ?? '';
         if (what === 'down') {
           held = Math.min(last.length, held + upTo(50));
           visit().hold(held);
@@ -518,11 +519,14 @@ describe('whatever happens to an entry that is open', () => {
         } else if (what === 'silent') {
           const n = [1, 3, 4][upTo(3)] ?? 1;
           if (!silent.delete(n)) silent.add(n);
+        } else if (what === 'often') {
+          s.answer.perMinute = s.answer.perMinute === Infinity ? upTo(4) : Infinity;
         }
         see(what);
         await passing(t, upTo(900));
       }
       silent.clear();
+      s.answer.perMinute = Infinity;
       await passing(t, 7_000);
       visit().retry();
       for (let count = 0; count <= 200; count += 40) {

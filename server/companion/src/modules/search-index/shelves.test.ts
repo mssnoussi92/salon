@@ -401,7 +401,7 @@ it('S8 `features.titleOrigins` is true, and a file of format 1 is no index here'
   expect((await post('search', {})).statusCode).toBe(400);
 });
 
-it('S9 refuses what it doesn’t know, and a body of more than 64 KB; 600 a minute, counted apart', async () => {
+it('S9 refuses what it doesn’t know, and a body of more than 64 KB; 1,800 a minute, counted apart', async () => {
   await put(FILMS, LISTS);
   await start();
   const wrong = await post('shelves', { ...railOf(), where: { yearFrom: 2026 } });
@@ -412,7 +412,7 @@ it('S9 refuses what it doesn’t know, and a body of more than 64 KB; 600 a minu
   const large = await post('shelves', { ...railOf(), more: 'x'.repeat(SEARCH_BODY_LIMIT) });
   expect(large.statusCode).toBe(413);
   await pageOf({});
-  expect(limitOf(await post('shelves', railOf()))).toEqual([TITLES_PER_MINUTE, 597]);
+  expect(limitOf(await post('shelves', railOf()))).toEqual([TITLES_PER_MINUTE, 1_797]);
 });
 
 it('S10 the log holds neither a filter, nor a list, nor a number of titles', async () => {

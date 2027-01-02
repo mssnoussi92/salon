@@ -67,28 +67,40 @@ export interface PlaceHeld {
 
 const yearsRow = (from: FilmYear, to: FilmYear = from): OriginRow => ({ by: 'years', from, to });
 
+/** Whether it has a title in the row. Undefined: only lists' names say. */
+export function hasInRow(
+  { years, undated, scored }: PlaceHeld,
+  row: OriginRow,
+): boolean | undefined {
+  if (row.by === 'all') return true;
+  if (row.by === 'best') return scored;
+  if (row.by === 'undated') return undated;
+  if (row.by === 'theme') return undefined;
+  const [from, to] = row.by === 'years' ? [row.from, row.to] : [0, row.year - 1];
+  return [...years].some((year) => from <= year && year <= to);
+}
+
 /** Its rows that have a title, from All years to Year not known. */
 export function rowsOf(
   place: OriginPlace,
-  { years, undated, scored }: PlaceHeld,
+  held: PlaceHeld,
   thisYear: FilmYear,
 ): readonly OriginRow[] {
-  const has = (from: FilmYear, to: FilmYear): boolean =>
-    [...years].some((year) => from <= year && year <= to);
   const single = Array.from({ length: Math.max(0, thisYear - FIRST_YEAR + 1) }, (_, n) =>
     yearsRow(thisYear - n),
   );
   const decades = Array.from({ length: (FIRST_YEAR - FIRST_DECADE) / 10 }, (_, n) =>
     yearsRow(FIRST_YEAR - 10 * (n + 1), FIRST_YEAR - 10 * n - 1),
   );
-  return [
+  const rows: readonly OriginRow[] = [
     { by: 'all' },
     // Of all languages it is the Top 500, which stands elsewhere.
-    ...(scored && place !== 'all' ? [{ by: 'best' } as const] : []),
-    ...[...single, ...decades].filter((row) => row.by === 'years' && has(row.from, row.to)),
-    ...(has(0, FIRST_DECADE - 1) ? [{ by: 'before', year: FIRST_DECADE } as const] : []),
-    ...(undated ? [{ by: 'undated' } as const] : []),
+    ...(place === 'all' ? [] : [{ by: 'best' } as const]),
+    ...[...single, ...decades],
+    { by: 'before', year: FIRST_DECADE },
+    { by: 'undated' },
   ];
+  return rows.filter((row) => hasInRow(held, row));
 }
 
 // --- IDs -----------------------------------------------------------------------------------------
@@ -152,6 +164,13 @@ export function whereOfFilters(
     ...(asked.length === 0 ? {} : { genres: [...new Set(asked)] }),
   };
 }
+
+/** The filters that an entry opens with: what its rail was asked, in the same words. */
+export const filtersIn = ({ ratingMin, languages, genres }: SmartWhere): RailWhere => ({
+  ...(ratingMin === undefined ? {} : { ratingMin }),
+  ...(languages === undefined ? {} : { languages }),
+  ...(genres === undefined ? {} : { genres }),
+});
 
 /** What opens the entry: the same question as its number of a shelf is the total of. */
 export function whereOfRow(

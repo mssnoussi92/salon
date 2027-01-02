@@ -9,8 +9,9 @@
 // - What comes is looked at again (`stillShown`): by the choices of that moment, and a title marked adult
 //   is in the adult entry alone.
 // - **An entry of the rail by where films were made** (US-74) is a question of its own, asked only while
-//   the companion says `titleOrigins`. Its answers say nothing here of whose lists are the same: two
-//   indexes of the same lists differ while the film database has been through one alone.
+//   the companion says `titleOrigins`, and only of the indexes that have something in it by what the rail
+//   was told. What they answer says nothing here of whose lists are the same: two indexes of the same
+//   lists differ while the film database has been through one alone.
 import {
   fail,
   toAppError,
@@ -33,6 +34,7 @@ import type { AccountIndexes, IndexRef } from '../search/types.ts';
 import { isSameIndex, type AccountPage, type AskedAccount } from '../smart/account-titles.ts';
 import { askedAccounts } from '../smart/household.ts';
 import type { AccountItem, AccountsView, CategoryGroup, TitleKind } from '../sources/types.ts';
+import { TOO_OFTEN } from './asked-often.ts';
 import { createIndexPages, type AsksPage } from './origins/index-pages.ts';
 import type { OriginRails } from './origins/types.ts';
 import { requestByOrigin, requestOf, type EntryQuestion, type EntryRequest } from './questions.ts';
@@ -51,7 +53,9 @@ export interface EntryAnswersDeps extends Pick<
   readonly capabilities: CompanionClient['capabilities'];
   readonly index: Pick<CompanionClient['index'], 'titles'>;
   /** What the rail by where films were made has learnt of the accounts (./origins). */
-  readonly origins?: Readonly<Record<TitleKind, Pick<OriginRails, 'haveSameLists' | 'isSorted'>>>;
+  readonly origins?: Readonly<
+    Record<TitleKind, Pick<OriginRails, 'haveSameLists' | 'isSorted' | 'hasTitles'>>
+  >;
 }
 
 export interface AsksWhat extends EntryQuestion {
@@ -80,8 +84,11 @@ export interface EntryAnswers {
   isThere(): boolean;
   /** A list or an answer that both gave was the same. */
   haveSameLists(kind: SmartKind, a: AccountId, b: AccountId): boolean;
-  /** Those that an index can answer for now, in the accounts' order. */
-  whoIsAsked(what: AsksWhat): readonly AskedTogether[];
+  /**
+   * Those that an index can answer for now, in the accounts' order. Not those that have nothing of it by
+   * the rail's answers, unless they are among `already`; when nobody has, the first one says so.
+   */
+  whoIsAsked(what: AsksWhat, already?: readonly AskedTogether[]): readonly AskedTogether[];
   /** The index that would be asked; null: none can answer. */
   refOf(together: AskedTogether): IndexRef | null;
   /**
@@ -140,11 +147,22 @@ export function createEntryAnswers(
     return same.answers[kind].compare(a, b) === 'same';
   }
 
+  /** By the rail: an index has answered for them, and none has a title of it. */
+  function haveNothing({ all }: AskedTogether, what: AsksWhat): boolean {
+    const { from, where, lists } = what;
+    // The rail has one by the names of its lists when its index didn't answer the last time.
+    const isNamed = lists?.members.some(({ accountId }) => all.includes(accountId)) === true;
+    if (from === undefined || isNamed) return false;
+    const rail = deps.origins?.[kindOf(what)];
+    const said = all.map((id) => rail?.hasTitles(id, from.id, where ?? {}));
+    return said.includes(false) && !said.includes(true);
+  }
+
   return {
     isThere,
     haveSameLists,
 
-    whoIsAsked(what) {
+    whoIsAsked(what, already = []) {
       const isByOrigin = what.from !== undefined;
       if (!isThere()) return [];
       if (isByOrigin && deps.capabilities.get()?.features.titleOrigins !== true) return [];
@@ -167,7 +185,11 @@ export function createEntryAnswers(
         if (known === undefined) all.push({ first: id, all: [id], request });
         else known.all.push(id);
       }
-      return all.filter((one) => one.all.some((id) => indexOf(id) !== null));
+      const able = all.filter((one) => one.all.some((id) => indexOf(id) !== null));
+      const worth = able.filter(
+        (one) => already.some(({ first }) => first === one.first) || !haveNothing(one, what),
+      );
+      return worth.length > 0 ? worth : able.slice(0, 1);
     },
 
     refOf({ all }) {
@@ -306,6 +328,8 @@ export function createEntryAnswers(
             } catch (caught) {
               if (signal.aborted) throw caught;
               error = toAppError(caught, 'search');
+              // It counts what the device asks, so the next one would be refused too.
+              if (error.httpStatus === TOO_OFTEN) throw caught;
             }
           }
           if (offset === 0 && what.countGenres === true) counted?.(null);
