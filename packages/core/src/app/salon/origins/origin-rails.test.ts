@@ -95,7 +95,9 @@ describe('the rail', () => {
     expect(rowsIn(visit)).toEqual(['all']);
     expect(railIn(visit)).toMatchObject({ isAsking: true, place: 'sub', availableIn: [] });
     await passing(t, 100);
-    expect(shelfQuestions.at(-1)?.request.where).toEqual({ languages: ['sub'] });
+    expect(shelfQuestions[shelfQuestions.length - 1]?.request.where).toEqual({
+      languages: ['sub'],
+    });
     expect(askedShelves()).toEqual([1]);
     expect(rowsIn(visit)).toEqual(['all', '2023']);
     expect(openIn(visit)).toBe('sub/all');

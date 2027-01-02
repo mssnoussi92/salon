@@ -4,12 +4,15 @@ Made for the screens of [05 §4.7.1](../../../../../../docs/05-ux-design.md) (`U
 
 ## 1. How a screen uses it
 ```ts
-const visit = originRails.movie.open(placeLeftLast);   // one a kind: createOriginRails('movie', deps)
+const { origins, titles, across } = await salonTitles(true); // the root's part; `true`: with one saved account too
+const visit = origins.rails.movie.open(placeLeftLast);
 visit.state;                                           // asking | today (+ isAway) | ready (+ rail)
 visit.hold(entry.id);  visit.enter('ar/egypt');  visit.filter({ ...NO_FILTERS, ratingMin: 7 });
-const cards = salonEntryTitles.open(rail.open.opens);  // the reader of US-72: same state, hold, settle, retry
-cardsOf(cards.state.get(), rail);                      // { count, isWhole }: "38 films", or "120 films and more"
+const cards = titles.open(rail.open.opens);            // the reader of US-72: same state, hold, settle, retry
+origins.cardsOf(cards.state.get(), rail);              // { count, isWhole }: "38 films", or "120 films and more"
 ```
+- **`ready` always has an open entry,** and `entries` is never empty. An entry that didn't change is the same object, and so is its `opens`. `hold`, `enter` and `filter` change the state before they return.
+- **Coming back to the section is an opening:** which rail it has is decided again. The filters are still on.
 - `today`: the screen opens `SalonRails` as before (with one saved account, the provider's categories), and nothing changes until the section is opened again.
 - **When `rail.open.opens` is another object, the screen gives it to the cards:** `update` when `place`, `row` and `filters` are the same (an account has joined), `open` else.
 - **The words are the screen's:** the service gives `place`, `row` and the filters as data, no name and no number beside a row. The row Filters, Favourites, the household's own filters (US-64) and Provider's categories are the screen's rows too.
@@ -18,8 +21,10 @@ cardsOf(cards.state.get(), rail);                      // { count, isWhole }: "3
 | At the opening | The state |
 |---|---|
 | The home server doesn't say `titleOrigins` | `today` at once |
-| It isn't known yet, or no account has an index | `today` at once; but `asking` on a device that had the years last time |
+| No account has an index | `today` at once |
+| What it offers isn't known yet | `today` at once; but `asking` on a device that had the years last time |
 | The answers of this session are there | `ready` at once, whole. Each index is asked again behind it, and what is new is for the next opening |
+| Nobody answered the last round | What was known before isn't shown: `asking`, for 1 s |
 | The last round found nothing sorted | `today` at once, asked again behind it |
 | Else | `asking` until one sorted index has answered (`ready`), all have without one (`today`), or 3 s have gone by (`today`; 1 s on a device that never had the years, or when nobody answered the last time) |
 
@@ -29,7 +34,10 @@ That this device had the years is one yes or no that it keeps over a start. Noth
 - One `shelves` an index, **four at once,** the search's own limit (`SEARCH_LIMITS.accountsAtOnce`), once that account's lists are known: without them nobody can say what it hides. Accounts of the same lists are asked once (§5.1 of the ADR); two that gave equal shelves to one question are such accounts.
 - **Without an index, a 404, a failure, or 3 s of silence:** the account joins by the names of its lists (`originOfList`, in a part that loads only then, 25 ms at a time). After a silence nobody else is asked in that round: it is one server.
 - By a name one knows the language, the countries, the years that it says, and the genre: so such an account has nothing under Best rated and Year not known, nothing with a rating asked, and its lists come after the others' titles.
-- At the opening rows only come, each in its place of the table. **After a change of filters they stay until all have answered,** then change once. What the household hides is asked again in the same way.
+- At the opening rows only come, each in its place of the table. The place and the row that the section opens with stay until all have answered; then one without a title gives way: to All years, or to the household's first language that has a title.
+- **Subtitled and Dubbed have a question of their own,** asked when one opens them: All years is there at once, the years come around it.
+- **After a change of filters they stay until all have answered,** then change once. What the household hides is asked again in the same way. When nobody answers, they stay for good, and `isAway` says so.
+- From a row that only lists' names make (Ramadan, 4K), a filter opens All years: no name says a rating.
 - A row that is held never leaves, and has `isEmpty` when nothing is in it.
 
 ## 4. The cards (the second pull request)
@@ -37,7 +45,7 @@ The reader of US-72 (`../entry-titles.ts`) with the question of the rail: no lis
 
 Two pages of two writings (`builtAt`, `filledAt`): that index is asked again from the start, as far as it had come; what it gave already is passed over and the rest goes to the end. The entry isn't whole meanwhile.
 
-`isWhole`: every page of every account that is asked was read, and nobody is there by names, unless it is All years without a filter, whose lists were all read.
+`isWhole`: every page of every account that is asked was read, and nobody is there by names, unless it is All years of all languages without a filter, whose lists were all read. So with such an account an entry is never whole, for good: what says that more is coming is `reading.rest === 'coming'`, not `isWhole`.
 
 ## 5. Tests
 *The rail (`origin-rails.test.ts`):*
@@ -52,6 +60,6 @@ Two pages of two writings (`builtAt`, `filledAt`): that index is asked again fro
 - what comes late adds rows and moves none; an answer of another writing is for the next opening
 - what the household hides is asked again; adult lists and marked titles are in the adult entry alone
 - no number of the home server's is in the state; nothing but a yes or no is stored (B11, B12)
-- twenty accounts: the time of our own code
+- twenty accounts, ten without an index: one question an index
 
 *The cards (`origin-titles.test.ts`):* each title once over the accounts; the Top 500 by its scores, 500 cards at most (B11); `isWhole` (B12); another writing between two pages; an index that is silent; the lists of an account without one; more than 2,000 cards.

@@ -8,6 +8,8 @@
 // languages shows and changes (US-68): one instance, so no two screens disagree. The zap lists Live
 // TV hands the player are kept with their rows in the root's `zap` (US-67b), for other sources and
 // the list over the video.
+// Films and series by language and by year (US-74) are there with one saved account too, for a screen
+// that asks for them (`salonTitles(true)`): it is the one that has the parts then, and no other changes.
 // Salon's own categories of Live TV (US-72) are a chunk beside it (./salon-live-parts.ts), over the same
 // parts, for every look; what the household chose about them is a third, which Settings has too.
 import type {
@@ -23,6 +25,7 @@ import type { GroupedParts, GroupedPartsDeps } from './grouped-live-parts.ts';
 import type { SalonChoicesPart } from './salon-choices.ts';
 import type { SalonLiveDeps, SalonLiveParts } from './salon-live-parts.ts';
 import type { SalonIndexes, SalonTitlesParts, SalonTitlesPartsDeps } from './salon-titles-parts.ts';
+import { createStoredSetting } from './stored-setting.ts';
 
 export interface GroupedLiveDeps extends GroupedPartsDeps {
   /** What Salon's own categories need besides. */
@@ -31,6 +34,8 @@ export interface GroupedLiveDeps extends GroupedPartsDeps {
     Pick<SalonTitlesPartsDeps, 'lifecycle'> & {
       /** The search's indexes, for films and series. Rejects when they didn't load. */
       readonly home: () => Promise<SalonIndexes>;
+      /** The home server knows where films were made (`features.titleOrigins`). */
+      readonly offersOrigins: () => boolean;
     };
   /** CORE-19d: whether Live TV is grouped now. */
   readonly setting: Pick<GroupedLiveSetting, 'enabled'>;
@@ -54,8 +59,11 @@ export interface GroupedLiveSlot {
     readonly load: () => Promise<GroupedParts | null>;
     readonly loaded: () => GroupedParts | null;
   } & AcrossAccounts;
-  /** Salon's own films and series: null as `live.salon`. Never rejects. */
-  readonly salonTitles: () => Promise<SalonTitleLists | null>;
+  /**
+   * Salon's own films and series: null as `live.salon`. `alsoForOne`: with one saved account too, once the
+   * home server knows where films were made, or did the last time. Never rejects.
+   */
+  readonly salonTitles: (alsoForOne?: boolean) => Promise<SalonTitlesParts | null>;
   /** Salon's own categories, as chosen. */
   readonly choices: {
     /** For Settings: null with one saved account, or when it didn't load. Never rejects. */
@@ -88,7 +96,7 @@ const loadSalonLive: LoadSalonLive = () => import('./salon-live-parts.ts');
 export type LoadSalonTitles = () => Promise<{
   readonly createSalonTitlesParts: (
     deps: SalonTitlesPartsDeps,
-    parts: Pick<GroupedParts, 'languages' | 'turns' | 'shareCards'>,
+    parts: GroupedParts,
     home: SalonIndexes,
   ) => SalonTitlesParts;
 }>;
@@ -114,13 +122,30 @@ export function createGroupedLiveSlot(
   let choosing: Promise<SalonChoicesPart | null> | null = null;
   let disposed = false;
   const several = (): boolean => deps.accounts.get().length >= 2;
+  /** Made for one saved account: for its films by language alone. */
+  let areOnes = false;
+  const years = createStoredSetting(
+    { db: deps.salon.db, clock: deps.clock, log: deps.log },
+    {
+      key: 'salon.years',
+      name: 'films by year',
+      initial: false,
+      is: (value): value is boolean => typeof value === 'boolean',
+    },
+  );
+  const loaded = (): GroupedParts | null => {
+    if (several()) areOnes = false;
+    return areOnes ? null : parts;
+  };
   /** The chunk's parts, made once; null with one saved account, or when it didn't load. */
-  function made(): Promise<GroupedParts | null> {
-    if (parts !== null) return Promise.resolve(parts);
-    if (disposed || !several()) return Promise.resolve(null);
+  const made = (): Promise<GroupedParts | null> =>
+    several() || loaded() !== null ? makeParts() : Promise.resolve(null);
+  function makeParts(): Promise<GroupedParts | null> {
+    if (parts !== null || disposed) return Promise.resolve(parts);
     making ??= load().then(
       (chunk) => {
         if (disposed) return null;
+        areOnes = !several();
         parts = chunk.createGroupedParts(deps);
         return parts;
       },
@@ -142,8 +167,10 @@ export function createGroupedLiveSlot(
     });
     return null;
   };
-  function choices(): Promise<SalonChoicesPart | null> {
-    if (disposed || !several()) return Promise.resolve(null);
+  const choices = (): Promise<SalonChoicesPart | null> =>
+    several() ? chosen() : Promise.resolve(null);
+  function chosen(): Promise<SalonChoicesPart | null> {
+    if (disposed) return Promise.resolve(null);
     choosing ??= loadChoices()
       .then((chunk) =>
         chunk.createSalonChoicesPart({ db: deps.salon.db, clock: deps.clock, log: deps.log }),
@@ -160,13 +187,17 @@ export function createGroupedLiveSlot(
   ) {
     let part: T | null = null;
     let makingPart: Promise<T | null> | null = null;
-    async function makePart(): Promise<T | null> {
-      const grouped = await made();
+    async function makePart(alsoForOne: boolean): Promise<T | null> {
+      if (alsoForOne && !several()) {
+        await years.load();
+        if (!deps.salon.offersOrigins() && !years.value.get()) return null;
+      }
+      const grouped = await (alsoForOne ? makeParts() : made());
       if (grouped === null) return null;
       try {
-        const [make, chosen] = await Promise.all([load(), choices()]);
-        if (chosen === null) return null;
-        const one = make(grouped, chosen);
+        const [make, choice] = await Promise.all([load(), chosen()]);
+        if (choice === null) return null;
+        const one = make(grouped, choice);
         if (disposed) {
           one.dispose();
           return null;
@@ -178,9 +209,10 @@ export function createGroupedLiveSlot(
       }
     }
     return {
-      get: (): Promise<T | null> => {
+      get: (alsoForOne = false): Promise<T | null> => {
+        if (!alsoForOne && !several() && loaded() === null) return Promise.resolve(null);
         if (part !== null) return Promise.resolve(part);
-        makingPart ??= makePart().finally(() => (makingPart = null));
+        makingPart ??= makePart(alsoForOne).finally(() => (makingPart = null));
         return makingPart;
       },
       dispose() {
@@ -195,9 +227,13 @@ export function createGroupedLiveSlot(
       createSalonLive({ ...deps, ...deps.salon, choices: chosen }, grouped);
   });
   const salonTitles = oneOfSalon(async () => {
-    const [chunk, home] = await Promise.all([loadTitles(), deps.salon.home()]);
+    const [chunk, home] = await Promise.all([loadTitles(), deps.salon.home(), years.load()]);
     return (grouped, chosen) =>
-      chunk.createSalonTitlesParts({ ...deps, ...deps.salon, choices: chosen }, grouped, home);
+      chunk.createSalonTitlesParts(
+        { ...deps, ...deps.salon, choices: chosen, hadYears: years },
+        grouped,
+        home,
+      );
   });
   return {
     live: {
@@ -206,11 +242,11 @@ export function createGroupedLiveSlot(
       several,
       zap: deps.zap,
       lists: () => made().then((each) => each?.live ?? null),
-      salon: salonLive.get,
+      salon: () => salonLive.get(),
     },
-    loaded: () => parts?.live ?? null,
+    loaded: () => loaded()?.live ?? null,
     languages: () => made().then((each) => each?.languages ?? null),
-    across: { load: made, loaded: () => parts, missing: () => parts === null && several() },
+    across: { load: made, loaded, missing: () => parts === null && several() },
     salonTitles: salonTitles.get,
     choices: { get: choices, reload: async () => (await choosing)?.load() },
     dispose() {
