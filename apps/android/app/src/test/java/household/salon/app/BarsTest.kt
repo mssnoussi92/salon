@@ -81,11 +81,21 @@ class BarsTest {
         assertEquals(listOf("away", "away"), said)
         bars.seen(false)
 
-        // Swiped back, and then the film ends: they stay.
+        // By the swipe that is Back: at once, and not again later.
+        bars.seen(true)
+        bars.back()
+        assertEquals(listOf("away", "away", "away"), said)
+        bars.seen(false)
+        bars.back()
+        pass(Bars.GO_AFTER_MS * 2)
+        assertEquals(listOf("away", "away", "away"), said)
+
+        // Shown by a swipe, and then the film ends: they stay.
         bars.seen(true)
         bars.closed()
         pass(Bars.GO_AFTER_MS * 2)
-        assertEquals(listOf("away", "away", "there"), said)
+        bars.back()
+        assertEquals(listOf("away", "away", "away", "there"), said)
     }
 
     @Test

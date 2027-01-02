@@ -372,7 +372,8 @@ class PlayerTest : InTheApp() {
         eventually("the bars are away") { !areBarsThere() }
         shell("input swipe 1 ${high / 2} ${wide / 2} ${high / 2} 200")
         eventually("the page hears Back") { heard().split(",").contains("back") }
-        assertFalse("the swipe shows the bars", areBarsThere())
+        // It shows them too; the app doesn't wait its 4 s then.
+        eventually("they go with Back", 2) { !areBarsThere() }
 
         shell("input swipe ${wide / 2} 1 ${wide / 2} ${high / 2} 200")
         eventually("a swipe from the top shows them") { areBarsThere() }

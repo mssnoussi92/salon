@@ -85,7 +85,10 @@ class MainActivity : ComponentActivity() {
         root.addView(stage)
         setContentView(root)
         ViewCompat.setOnApplyWindowInsetsListener(root) { _, all -> edges(all) }
-        onBackPressedDispatcher.addCallback(this) { if (!bridge.back()) finish() }
+        onBackPressedDispatcher.addCallback(this) {
+            bars.back()
+            if (!bridge.back()) finish()
+        }
     }
 
     override fun onStart() {

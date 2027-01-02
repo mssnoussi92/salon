@@ -54,6 +54,11 @@ internal class Bars(private val hide: (Boolean) -> Unit) {
         if (there) later.postDelayed(goAgain, GO_AFTER_MS)
     }
 
+    /** The swipe that is Back shows them as well (seen on Android 16): the film may go on, so away at once. */
+    fun back() {
+        if (there && away) hide(true)
+    }
+
     private fun set(now: Boolean) {
         if (now == away) return
         away = now
