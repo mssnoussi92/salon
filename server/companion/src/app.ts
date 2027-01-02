@@ -11,6 +11,8 @@ import { BODY_LIMIT, KEEP_ALIVE_MS, REQUESTS_PER_MINUTE, REQUEST_TIMEOUT_MS } fr
 import { RequestLog, loggerOptions, type LogSink } from './log.ts';
 import { MODULES } from './modules/index.ts';
 import type { CompanionModule, FeatureName, ModuleContext } from './modules/module.ts';
+import { createPeople, type People } from './modules/people/people.ts';
+import { systemClock } from './modules/search-index/clock.ts';
 import { compileSchema } from './schemas.ts';
 import { createTmdbKey } from './tmdb-key.ts';
 
@@ -29,6 +31,8 @@ export interface AppOptions {
   /** Defaults to every module of this build. */
   readonly modules?: readonly CompanionModule[];
   readonly now?: () => number;
+  /** A test's, which asks a server of its own. Default: the one that asks TMDB, when there is a key. */
+  readonly people?: People;
 }
 
 export async function createApp(options: AppOptions): Promise<FastifyInstance> {
@@ -87,7 +91,25 @@ export async function createApp(options: AppOptions): Promise<FastifyInstance> {
 
   const features = new Set<FeatureName>(modules.flatMap((module) => module.features ?? []));
   const tmdbKey = config.tmdb && createTmdbKey(config.tmdb.tokenFile);
-  const context: ModuleContext = { config, build, now, features, tmdbKey, counts: new Map() };
+  const peopleLog = app.log.child({ module: 'people' });
+  const {
+    people = createPeople({
+      key: tmdbKey,
+      hasNotice: build.hasTmdbNotice === true,
+      idKey: config.index.hmacKey,
+      clock: systemClock,
+      log: {
+        info: (message, fields) => {
+          peopleLog.info(fields ?? {}, message);
+        },
+        warn: (message, fields) => {
+          peopleLog.warn(fields ?? {}, message);
+        },
+      },
+    }),
+  } = options;
+  const counts = new Map<string, () => number>();
+  const context: ModuleContext = { config, build, now, features, tmdbKey, people, counts };
   for (const { name, routes } of modules) {
     app.register(
       (scope, _options, done) => {

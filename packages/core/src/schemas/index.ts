@@ -15,11 +15,16 @@ export {
   type BackupSourcePrefs,
 } from './backup.ts';
 export {
+  CastRequestSchema,
+  CastSchema,
   CategoryPageQuerySchema,
   HANDOFF_MAX_ACCOUNTS,
   HandoffEnvelopeSchema,
   IndexBuildRequestSchema,
   IndexStatusSchema,
+  PersonPhotoSchema,
+  PersonSchema,
+  PhotoQuerySchema,
   SEARCH_LIMITS,
   SearchRequestSchema,
   SearchResultsSchema,

@@ -809,6 +809,7 @@ function listSpec<T>(core: Core<T>, columns: number): FocusIndexedProps {
     onAction: core.action,
     reveal: core.reveal,
     ...(props.order === undefined ? {} : { order: props.order }),
+    ...(props.onHold === undefined ? {} : { onHold: props.onHold }),
     ...(core.secondId === undefined
       ? props.entryIndex === undefined
         ? {}

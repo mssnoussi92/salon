@@ -45,8 +45,6 @@ export interface Variant {
   /** Beside dist/web, and so never deployed: what each short class name stands for. */
   readonly classNames: string;
   readonly plugins?: readonly Plugin[];
-  /** The data worker's bundle has its own. */
-  readonly workerPlugins?: () => readonly Plugin[];
   readonly define?: (buildId: string) => Record<string, string>;
 }
 
@@ -61,6 +59,21 @@ const WEB: Variant = {
   // The literal drops what it guards: the web's files have nothing of the app's (ui/src/assets.d.ts).
   define: () => ({ 'import.meta.env.SALON_ANDROID': 'false' }),
 };
+
+/**
+ * Leaves hls.js's own worker (118 KB) out of a bundle. Vite writes the file for platform-web's
+ * `import … from 'hls.js/dist/hls.worker.js?url'` alone, whether or not the engine that has it stays:
+ * the data worker takes platform-web's `fetch` and no engine, and had a copy that nothing asked for.
+ */
+export function noHlsWorker(): Plugin {
+  const nothing = '\0salon:no-hls-worker';
+  return {
+    name: 'salon:no-hls-worker',
+    enforce: 'pre',
+    resolveId: (source) => (source === 'hls.js/dist/hls.worker.js?url' ? nothing : null),
+    load: (id) => (id === nothing ? "export default '';" : null),
+  };
+}
 
 export function appConfig(variant: Variant, { command }: ConfigEnv): UserConfig {
   // The buildId names the asset folder; the dev server needs none. The plugin adds the mode.
@@ -160,10 +173,7 @@ export function appConfig(variant: Variant, { command }: ConfigEnv): UserConfig 
     // B3: the data worker is a classic worker, one IIFE file (module workers need Chrome 80).
     worker: {
       format: 'iife',
-      plugins: () => [
-        ...(variant.workerPlugins?.() ?? []),
-        ...(stamp === undefined ? [] : [listed.worker()]),
-      ],
+      plugins: () => [noHlsWorker(), ...(stamp === undefined ? [] : [listed.worker()])],
       rolldownOptions: { checks },
     },
   };

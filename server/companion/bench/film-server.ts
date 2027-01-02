@@ -1,7 +1,8 @@
 // The stand-in for TMDB that the benchmark of a pass asks (CMP-06; film-pass.ts), in a process of its
 // own so that its memory isn't the companion's. It holds no film: whatever is searched for, there is
 // one of these words and that year. An answer is as large as docs/briefs/CMP-06.md §8 supposes for a
-// film with its translations, 60 KB of text (UNVERIFIED), of invented words.
+// film with its translations, 60 KB of text (UNVERIFIED), of invented words. Every film has twenty actors
+// (UI-23), and each of them three hundred films.
 import { gzipSync } from 'node:zlib';
 import { certificateFor, startPanel } from '../src/modules/search-index/outbound.test-support.ts';
 
@@ -10,6 +11,21 @@ const facts = {
   ...{ genres: [], genre_ids: [35], vote_average: 7.2, vote_count: 300 },
   ...{ original_language: 'en', origin_country: ['US'], production_countries: [], imdb_id: null },
 };
+
+/** Somebody with a name of two words, a role of two and a photo. */
+const actorOf = (id: number) => ({
+  ...{ id, name: `Actor Number${String(id)}`, adult: false },
+  profile_path: `/${String(id).padStart(27, 'p')}.jpg`,
+});
+const castOf = (film: number) =>
+  Array.from({ length: 20 }, (_, order) => ({
+    ...{ ...actorOf(film * 20 + order), order, character: `Somebody Number${String(order)}` },
+  }));
+/** By the numbers that film-pass.ts gives its films, so that each account has some of them. */
+const PLAYED_IN = Array.from({ length: 300 }, (_, at) => ({
+  ...{ id: 1 + (((70_001 + at * 211) * 7_919) % 1_400_000), genre_ids: [18] },
+  media_type: at % 7 === 0 ? 'tv' : 'movie',
+}));
 
 const tls = certificateFor('api.themoviedb.org');
 const { port } = await startPanel(
@@ -24,7 +40,14 @@ const { port } = await startPanel(
     };
     const id = Number(/\/(\d+)$/.exec(pathname)?.[1] ?? 1);
     const isSearch = pathname.includes('/search/');
-    const answer = isSearch ? { results: [{ ...film, id }], total_pages: 1 } : { ...film, id };
+    const [, whose] = /^\/3\/movie\/(\d+)\/credits$/.exec(pathname) ?? [];
+    const answer = isSearch
+      ? { results: [{ ...film, id }], total_pages: 1 }
+      : whose !== undefined
+        ? { cast: castOf(Number(whose)) }
+        : pathname.startsWith('/3/person/')
+          ? { ...actorOf(id), combined_credits: { cast: PLAYED_IN } }
+          : { ...film, id };
     res.setHeader('Content-Encoding', 'gzip').end(gzipSync(JSON.stringify(answer)));
   },
   { tls },

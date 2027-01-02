@@ -1,11 +1,14 @@
 // The search index over HTTP (CMP-03a, CMP-03b, CMP-05, US-64; ADR-0011 §1, §2, §7; US-37, US-26 AC5;
 // DESIGN.md §2, §12): a device sends an account's login once, and asks how the build goes; the login
 // ends with the build. Then it searches, a request for each account, asks for a smart category's
-// titles in the same way, and reads a category that is too large for it, a page at a time. Neither the
-// query nor a filter nor a title is logged.
+// titles in the same way, and reads a category that is too large for it, a page at a time. It may also
+// ask who plays in one title, and for the titles with one of them (UI-23; ADR-0024 §9.2). Neither the
+// query nor a filter nor a title nor a person is logged.
 import { rm } from 'node:fs/promises';
 import { CATALOGUE_KINDS, foldWords, parseIndexId, type Result } from '@salon/core/domain';
 import type {
+  Cast,
+  CastRequest,
   LogFields,
   SearchRequest,
   SearchResults,
@@ -13,6 +16,7 @@ import type {
   TitlesRequest,
 } from '@salon/core/ports';
 import {
+  CastRequestSchema,
   CategoryPageQuerySchema,
   IndexBuildRequestSchema,
   SearchRequestSchema,
@@ -20,8 +24,10 @@ import {
   TitlesRequestSchema,
 } from '@salon/core/schemas';
 import { splitXtreamAccount } from '@salon/core/sources/xtream';
+import type { FastifyReply } from 'fastify';
 import { ApiError } from '../../errors.ts';
 import type { CompanionModule } from '../module.ts';
+import { silence } from '../people/module.ts';
 import { createFilmDatabase, startAfterPause } from '../tmdb/index.ts';
 import { addressRuleOf } from './address.ts';
 import { createIndexBuilds } from './builds.ts';
@@ -32,6 +38,7 @@ import { createResidents, type IndexFor } from './residents.ts';
 import { createStartBuild } from './run-build.ts';
 import { searchIn } from './search.ts';
 import { shelvesIn } from './shelves.ts';
+import { filmOf } from './title-film.ts';
 import { titlesIn } from './titles.ts';
 import { createServerDays } from './server-days.ts';
 import type { BuildRequest, ReadProblem } from './types.ts';
@@ -48,10 +55,11 @@ const RETRY_AFTER_S = 15;
  */
 export const SEARCH_BODY_LIMIT = 64 * 1024;
 /**
- * A device searches each of its accounts: this is two searches a second in 5 of them, or one every
- * 2 s in all 20 it can have. A person types more slowly; a loop is stopped.
+ * A device searches each of its accounts at each letter: this is 90 letters a minute in 20 of them,
+ * faster than a person types one by one. Measured with letters, all of it takes 9 s of the minute. A long
+ * text that is pasted takes some five times as long as a letter (DESIGN.md §12). A loop is stopped.
  */
-export const SEARCHES_PER_MINUTE = 600;
+export const SEARCHES_PER_MINUTE = 1_800;
 /**
  * The pages of a filter's titles, and the shelves of a rail, each counted by itself. A row that the
  * focus rests on asks every account that has something in it: 40 rows in a minute are 880 pages with 22
@@ -75,7 +83,7 @@ interface OfCategory {
 export const index: CompanionModule = {
   name: 'index',
   features: ['searchIndex', 'titles', 'salonTitles', 'titleOrigins'],
-  routes(app, { config, build, now, counts, tmdbKey }) {
+  routes(app, { config, build, now, counts, tmdbKey, people }) {
     const { dir, budgetBytes, hmacKey } = config.index;
     const logOf = (module: string) => {
       const lineOf = (level: 'info' | 'warn') => (message: string, fields?: LogFields) => {
@@ -97,6 +105,9 @@ export const index: CompanionModule = {
       files,
       clock: { ...systemClock, now },
       log: logOf('tmdb'),
+      makeRoom: () => {
+        people.makeRoom();
+      },
     });
     // A build and a stretch of the film database are never in memory together.
     const startBuild = startAfterPause(
@@ -110,10 +121,12 @@ export const index: CompanionModule = {
       files,
       days: createServerDays({ dir, now, log }),
       startBuild(input, onStep) {
+        people.buildStarts();
         if (!isRoomy) residents.clear();
         return startBuild(input, onStep);
       },
       onOver: (built) => {
+        people.buildEnds();
         films.resume(built);
       },
       now,
@@ -147,6 +160,26 @@ export const index: CompanionModule = {
       if (indexId === null || answer === undefined) throw new ApiError(404, 'not-found');
       files.used(indexId);
       return answer;
+    }
+
+    /**
+     * What the person of `where` plays in. **Before any index is asked for:** the film database may take
+     * 10 s, and a question that waited for it among the indexes would hold every search and rail. So while
+     * it is silent the answer is 503, whatever the index is, also when there is none.
+     */
+    async function playedBy(
+      { kind, where }: TitlesRequest,
+      reply: FastifyReply,
+    ): Promise<ReadonlySet<number> | undefined> {
+      if (where?.person === undefined) return undefined;
+      const somebody = await people.personOf(where.person);
+      if (somebody.ok) return somebody.value.titles[kind];
+      const { error } = somebody;
+      if (error.code === 'silent') throw silence(reply, error);
+      // A 404 would say that the index isn't there.
+      if (error.code === 'not-ours') throw new ApiError(400, 'invalid-body', ['where.person']);
+      // No title has somebody who is gone: an empty page, and true.
+      return new Set();
     }
 
     /** The answer to a search without a word, from an index that stays closed. */
@@ -219,7 +252,10 @@ export const index: CompanionModule = {
         config: { rateLimit: { max: TITLES_PER_MINUTE, timeWindow: 60_000 } },
         schema: { body: TitlesRequestSchema },
       },
-      ({ params, body }) => answerFrom(params, 'titles', (index) => titlesIn(index, body)),
+      async ({ params, body }, reply) => {
+        const played = await playedBy(body, reply);
+        return answerFrom(params, 'titles', (index) => titlesIn(index, body, played));
+      },
     );
 
     app.post<OfIndex & { Body: ShelvesRequest }>(
@@ -230,6 +266,24 @@ export const index: CompanionModule = {
         schema: { body: ShelvesRequestSchema },
       },
       ({ params, body }) => answerFrom(params, 'titles', (index) => shelvesIn(index, body)),
+    );
+
+    app.post<OfIndex & { Body: CastRequest }>(
+      '/:indexId/cast',
+      { schema: { body: CastRequestSchema } },
+      async ({ params, body: { kind, itemId } }, reply): Promise<Cast> => {
+        // The index first, and let go: its answer takes a few ms, the film database's seconds.
+        const { film } = await answerFrom(params, 'titles', async (index) => {
+          if (index.facts === undefined) return { ok: true, value: undefined };
+          const found = await filmOf(index, kind, itemId);
+          return found.ok ? { ok: true, value: { film: found.value } } : found;
+        });
+        if (film === undefined) return { people: [], isSorted: false };
+        if (film === 0) return { people: [] };
+        const cast = await people.castOf(kind, film);
+        if (cast.ok) return { people: cast.value };
+        throw silence(reply, cast.error);
+      },
     );
 
     app.get<OfCategory>(

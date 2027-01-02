@@ -123,11 +123,12 @@ class Media3Engine implements PlayerEngine {
     options: {
       readonly startAtSec?: number;
       readonly muted?: boolean;
+      readonly paused?: boolean;
       readonly signal: AbortSignal;
     },
   ): Promise<void> {
     this.settle({ kind: 'aborted' });
-    const { signal, startAtSec, muted } = options;
+    const { signal, startAtSec, muted, paused } = options;
     if (signal.aborted) return Promise.reject(new EngineFailure({ kind: 'aborted' }));
     this.deps.loaded?.(undefined);
     return new Promise<void>((resolve, reject) => {
@@ -147,8 +148,9 @@ class Media3Engine implements PlayerEngine {
           },
         },
         over: false,
-        paused: false,
-        pausing: false,
+        // Until the app says so: an older one plays (AM-85), and the controller's pause is on its way.
+        paused: paused === true,
+        pausing: paused === true,
         sec: startAtSec ?? 0,
         durationSec: undefined,
         tracks: NO_TRACKS,
@@ -162,6 +164,7 @@ class Media3Engine implements PlayerEngine {
         container: source.container,
         ...(startAtSec === undefined ? {} : { startAtSec }),
         ...(muted === undefined ? {} : { muted }),
+        ...(paused === true ? { paused } : {}),
       });
       if (sent) this.open.add(seq);
       else this.fail(this.stream, { kind: 'network' });
@@ -181,7 +184,7 @@ class Media3Engine implements PlayerEngine {
   pause(): void {
     const { stream } = this;
     if (stream === null) return;
-    stream.pausing = !stream.paused;
+    stream.pausing ||= !stream.paused;
     stream.paused = true;
     this.deps.bridge.tell({ type: 'player.pause', seq: stream.seq });
   }

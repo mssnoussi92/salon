@@ -375,10 +375,10 @@ The owner was told that what was watched before this feature, on an account that
 | | Lists, rows, From | A title that is opened, starred, played or removed |
 |---|---|---|
 | **One saved account, or one chosen** in the chooser | Today's (US-69 AC8, US-71 AC12): no joining, HD and 4K are two posters | Today's: one library is read and written |
-| **All accounts, and only one of them takes part:** a trial has ended, its successor was added. The usual life of a trial | Today's, of the account in use: no `TitleCards`, and every row is `AccountsLibrary`'s own | **§8's:** `begun`, `opened`, `star` and `remove` also read the ended accounts' libraries |
+| **All accounts, and only one of them takes part:** a trial has ended, its successor was added. The usual life of a trial | Today's, of that account: nothing is joined, and every row is `AccountsLibrary`'s own. While it is in use, no `TitleCards` either | **§8's:** `begun`, `opened`, `star` and `remove` also read the ended accounts' libraries |
 | All accounts, two or more take part | §2 to §6 | §7, §8 |
 
-**The second case is what OD-25 item 3 was written for,** and `AccountsView.together` is false in it, as in the first. So the screens' lists go by `together`, and `CardLibrary` by "the view is All accounts, and two or more accounts are saved".
+**The second case is what OD-25 item 3 was written for,** and `AccountsView.together` is false in it, as in the first. So the screens' lists go by `together`, and `CardLibrary` by "the view is All accounts, and two or more accounts are saved". **When the account in use is the one that ended** (`CMP-08`), `together` is true with one account alone, and the screens read the one that is left; `joinsCopies` keeps its copies apart.
 
 There the page makes the card itself, of the one copy it shows (`createCardJoin`), and notes it in `CardMemory`. `recordsOfTitle`, `newestOf` and `copiesToWrite` take it as any other card. For "Remove" on Home, the row's record makes it. Two posters of one film in that account stay two: `opened` writes only what the account's library has on none of its copies of the title, so a star doesn't go on both.
 

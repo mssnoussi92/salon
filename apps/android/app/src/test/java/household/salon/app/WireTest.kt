@@ -6,6 +6,7 @@ import androidx.media3.datasource.DataSource
 import androidx.media3.datasource.DataSpec
 import androidx.media3.datasource.HttpDataSource.HttpDataSourceException
 import androidx.media3.datasource.HttpDataSource.InvalidResponseCodeException
+import java.io.File
 import java.net.InetAddress
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
@@ -25,7 +26,7 @@ import org.robolectric.RobolectricTestRunner
 @RunWith(RobolectricTestRunner::class)
 class WireTest {
     private val film = ByteArray(200_000) { (it % 251).toByte() }
-    private val panel = Panel { film }
+    private val panel = Panel(callersPorts = ::openPorts) { film }
     private val ear = Ear()
     private val wires = mutableListOf<Wire>()
     private val lines = mutableListOf<DataSource>()
@@ -38,6 +39,20 @@ class WireTest {
         panel.close()
         ear.close()
     }
+
+    /**
+     * The ports of the lines that are open at our end, as on the emulators (WithStreams): on a busy runner a
+     * goodbye was seen missing for 2 ms after the next caller. A line that is closed has no inode any more.
+     */
+    private fun openPorts(): Set<Int> = listOf("tcp", "tcp6")
+        .flatMap { File("/proc/self/net/$it").readLines().drop(1) }
+        .map { it.trim().split(Regex("\\s+")) }
+        .filter { it[9] != "0" }
+        .map { it[1].substringAfterLast(':').toInt(16) }
+        .toSet()
+
+    /** Who is at the panel, and still there from our end. */
+    private fun held(): List<Int> = openPorts().let { ours -> panel.callers.filter { it in ours } }
 
     /** `localhost` plays a public server here, as in NetworkTest. */
     private fun wire(address: String, endless: Boolean = false) = Wire(
@@ -165,7 +180,7 @@ class WireTest {
         while (panel.asked.isEmpty()) Thread.sleep(10)
         cut(wire)
         assertTrue(ended.await(1, TimeUnit.SECONDS))
-        assertEquals(0, panel.open)
+        assertEquals(emptyList<Int>(), held())
         assertThrows(HttpDataSourceException::class.java) { wire.line().open(part(0)) }
         assertEquals(1, panel.asked.size)
     }
@@ -174,12 +189,12 @@ class WireTest {
     fun `a player that hangs and never closes its line doesn't keep the place for ever`() {
         val stuck = wireTo("live", endless = true)
         stuck.line().open(part(0))
-        assertEquals(1, panel.open)
+        assertEquals(1, held().size)
         val done = CountDownLatch(1)
         stuck.cut { done.countDown() }
         assertFalse(done.await(2, TimeUnit.SECONDS))
         assertTrue(done.await(3, TimeUnit.SECONDS))
-        assertEquals(0, panel.open)
+        assertEquals(emptyList<Int>(), held())
         wireTo("movie").line().open(part(0))
         assertEquals("${panel.overlaps}", 1, panel.most)
         // And it opens nothing more, should it wake up.

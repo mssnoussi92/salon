@@ -403,7 +403,7 @@ If v0.1 runs late, cut these **Should** items in this order. Each one moves to v
 | MOV-08 | Version picker | C | v0.2 (was Later, R3) | (amended 2026-12-23, OD-24) The versions of a film that the accounts have are behind its one card, in the page's and the player's **Sources** (US-71) |
 | MOV-09 | Watch later | C | Later (was R2) | |
 | MOV-10 | Watched state | M | v0.1 | |
-| MOV-11 | Cast browsing | W | Later | |
+| MOV-11 | Cast browsing | M | v0.2 (was W, Later) | **OD-33:** photos and roles on a film's or a series' page; OK on an actor opens what the household's accounts have (US-75) |
 | MOV-12 | Similar titles | W | Later | |
 | MOV-13 | Download for offline | C | Later (OD-21) | Films and episodes, on the phone only; an ADR chooses the way (07 §6.2) |
 | **MOV-14** (new) | **Previous and next film from the player** | S | v0.1, round 14 | OD-17: the neighbours in the list the film was opened from; buttons, channel keys, sideways swipe; the end card names the next film and waits (US-70) |
@@ -906,7 +906,7 @@ The stories are grouped into twelve epics. Every v0.1 and v0.2 feature ID is cov
 *As P2, I want to go to the next film of the category without leaving the player, so that looking for something to watch works as on live TV.*
 - **AC1** **The controls.** Given a film is open in the player and its list has a film after or before it, then the bottom bar has **Next film** and **Previous film** on touch, with a pointer and on TV. On a TV remote with channel keys, CH+ opens the next film and CH− the previous one; on the desktop, PageUp and PageDown do. (amended 2026-12-22, OD-22, J7 in UX §5.4: on TV **Next film** stays a key in the bar, after Audio and Subtitles, and **Previous film** is in **More**; CH+ and CH− stay the shortcuts of both)
 - **AC2** **The order.** The list is the grid the film was opened from, in its category, with its sort and its filters. A film opened from elsewhere (Home, Continue watching, search, a favourite, a reload) uses its own category, in the provider's order, **with the same visibility rule as the Movies grid**: an item marked adult isn't in it while **Show adult categories** is off (US-49 AC1), so Next film, Previous film and the swipe never open a film that Movies hides. If the film playing is itself hidden, there's no list (AC8). Under All accounts it's the category of the account the film comes from (US-69). (amended 2026-12-23, OD-24: with US-71 it's the category's cards, in the grid's order, whichever account each opens from)
-- **AC3** **The swipe.** On a film, a sideways swipe on the picture opens the next film (to the left) or the previous one (to the right), as it changes the channel on live TV (US-42c).
+- **AC3** **The swipe.** On a film, a sideways swipe on the picture opens the next film (to the left) or the previous one (to the right), as it changes the channel on live TV (US-42c). (amended 2027-01-02, the owner's first test of the app: a drag on the time changed the film) **Only once the controls are gone,** and only when it is meant: at least a quarter of the picture's width, and at least twice as far across as up or down. With the controls on the screen a finger never changes the film by a swipe. A sideways drag on the seek bar, or anywhere in the low part where it stands, moves the time, for a film and for an episode, and brings the controls back if they were gone. Live TV keeps its swipe (05 §5.8).
 - **AC4** **Where a film starts.** The film left behind keeps its position (US-40), and each film opens where I left it, as from its page. So swiping back resumes the first film where it was.
 - **AC5** **One stream.** The change goes through the player's one-stream lease: the current stream is released before the next one is asked for. The new title shows within **100 ms** of the press; after several quick presses only the last film is opened, **400 ms** after the last one. Nothing is asked for in advance: no stream URL, no second category.
 - **AC6** **At the end of a film,** a card names the next film, with **Play next film** (focused), **Play again** and **Back**. **It never starts by itself**; autoplay is for episodes (US-35). The stream is already released. (amended 2026-12-23, UX §4.11.2: the wall and the table say it, instead of a card)
@@ -929,7 +929,7 @@ The stories are grouped into twelve epics. Every v0.1 and v0.2 feature ID is cov
 - **AC9** **An account that goes away takes nothing with it** (OD-25 item 3): when a title with a known year is left, its minute is kept in the library of every account whose copy is on its card. An account added later, also after the first one ended, gets the star and the minute of such a title when it is next opened, starred or played, as long as the ended account is still saved. Removed before that, what only it knew is lost. No library is changed by an update, and no record is deleted by joining.
 - **AC10** **Series.** The page shows the seasons of one account, and Sources the others. An episode is the same in two accounts when the season and the number agree and both have the same numbers in that season so far. When the account that the series plays from has no next episode and another one has it, the end screen offers it, names that account and waits for OK (OD-25 item 5). The next episode of the account that plays starts as in US-35.
 - **AC11** **The bound.** One category is held at a time, of Movies or of Series; at most 10,000 copies on a TV and an iPhone and 20,000 elsewhere, all accounts together; one list is read at a time; the byte guard stays on. An account that doesn't fit, whose list is too large, or that fails isn't joined: the **From** switch then shows (US-69 AC3), with the joined accounts as one of its rows. All of it works without the companion.
-- **AC12** Given one saved account, or one account chosen, nothing of this shows and nothing of it is read or written. Except in the Top 500 and in Best rated (US-74), where a title is there once with one account too (UX §4.7.1, OD-35): its card is the copy that comes first in the usual order, and each copy has its own card in every other entry. Given All accounts with only one account taking part because the others have ended, the lists, the pages and Home are that account's as today, and AC8 and AC9 still hold for a title that is opened, starred, played or removed there: the ended accounts' libraries are read.
+- **AC12** Given one saved account, or one account chosen, nothing of this shows and nothing of it is read or written. Except in the Top 500, in Best rated (US-74) and on an actor's page (US-75), where a title is there once with one account too (UX §4.7.1, OD-35; §4.9.1): its card is the copy that comes first in the usual order, and each copy has its own card in every other entry. Given All accounts with only one account taking part because the others have ended, the lists, the pages and Home are that account's as today, and AC8 and AC9 still hold for a title that is opened, starred, played or removed there: the ended accounts' libraries are read.
 
 #### US-64 · Smart categories — `PERS-10` (M), `MOV-03`, `HOME-04`, `HOME-05` (S) (OD-09 item 3, v0.2)
 (new 2026-12-24, `US-64`'s design: **a proposal,** in review with it; what OD-09 item 3 decides is the owner's, the rest is the PO's draft) The design and its measures: [`smart/DESIGN.md`](../packages/core/src/app/smart/DESIGN.md).
@@ -985,6 +985,16 @@ The stories are grouped into twelve epics. Every v0.1 and v0.2 feature ID is cov
 - **AC6** **A Top 500** of films and one of series, by the film database's ratings weighted by the number of votes, with titles that the household's accounts have. No adult title, concert or documentary is in it.
 - **AC7** **Without the home server, without the key,** or while an index isn't sorted yet: the entries of US-72, from the lists' names. Nothing waits for it, and no device keeps what the database says.
 - **AC8** **Live TV doesn't change.** What the household hid, its favourites and its own filters stay as they are.
+
+#### US-75 · The actors of a film or a series, and what we have with them — `MOV-11` (M) (OD-33, `UI-23`, v0.2)
+(new 2027-01-02, with ADR-0024 §9.2; the owner's answers: OD-36)
+*As P1, I want to see who plays in a film, and with one press all that we have with that actor.*
+- **AC1** **On a film's or a series' page,** given the home server with the film database's key and a title that it knows: up to twenty actors in the order of the credits, each with a photo, the name as the database writes it, and the role. Without a photo, two initials.
+- **AC2** **OK on an actor** opens their page: the photo, the name, and the films and the series of every account in the view, one card a title, with one account too, the newest first, without what the household hides.
+- **AC3** **Two people of one name are two people:** an actor is known by the film database's number, never by the name.
+- **AC4** **Back** returns to the same actor in the row, and from a film of theirs to the same card.
+- **AC5** **When something is missing** (the home server, its key, the film in the database) the page is today's, without a word and without a wait. On an actor's page, what couldn't be read is said, and never taken for "none".
+- **AC6** **A device keeps nothing of it** once the app is closed, and asks the home server only. The film database learns which pages are opened in this house, never by whom, on which device or from which provider's account.
 
 ### E5 — Series
 
@@ -1338,7 +1348,7 @@ It appears once per provider host, as a step after the first successful login on
 - **AC4** Given a grouped row fails, then its other sources are offered (or tried) at once under US-65's setting, with no search.
 - **AC5** Given I star a row, then the first source's favourite is set; unstarring clears every source's. Favourites stay saved per server (`LibraryKey`).
 - **AC6** Given I hide a grouped category, then it is hidden on every account that has it, each under its own server's choices; Settings → Content languages can show it again (US-68).
-- **AC7** Given the setting off under All accounts, or only one account taking part, then Live TV is the account in use's as before, with "From “‹account›”" when two or more are saved; given one account chosen, that account's, as before.
+- **AC7** Given the setting off under All accounts, or only one account taking part, then Live TV is the account in use's as before, with "From “‹account›”" when two or more are saved (amended 2027-01-02, `CMP-08`: when the account in use has ended, it is left out (US-69 AC5), and with one account left Live TV is that one's); given one account chosen, that account's, as before.
 - **AC8** Now/next for a row comes from that row's own account, never from another provider's guide with this channel's ID.
 
 #### US-68 · Content languages for each server — `ACC-14` lite, `PERS-01` (S)
@@ -1827,6 +1837,7 @@ If G0b fails, the tech lead and the PO decide the fix before more features are b
 | PERS-13 (OD-29) | US-72 | v0.2 |
 | MOV-15 (OD-29) | US-73 | v0.2 |
 | MOV-16 (OD-33, OD-34) | US-74 | v0.2 |
+| MOV-11 (OD-33) | US-75 | v0.2 |
 | SER-01 | US-32 | v0.1 |
 | SER-02 | US-33 | v0.1 |
 | SER-03 | US-34 | v0.1 |

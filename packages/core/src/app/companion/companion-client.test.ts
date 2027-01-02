@@ -25,6 +25,7 @@ import {
   type CompanionClientLite,
 } from './companion-client.ts';
 import type { IndexCalls } from './index-calls.ts';
+import type { PeopleCalls } from './people-calls.ts';
 
 const BASE = '/api/v1';
 const MINUTE = 60_000;
@@ -40,6 +41,7 @@ const BODY = {
     titles: false,
     salonTitles: false,
     titleOrigins: false,
+    people: false,
     relay: false,
     sync: false,
     catalogueCache: false,
@@ -458,6 +460,7 @@ describe('the port’s other parts', () => {
       CompanionClientLite & {
         readonly handoff: HandoffCalls;
         readonly index: IndexCalls & Pick<Index, 'items'>;
+        readonly people: PeopleCalls;
       }
     >().toExtend<CompanionClient>();
     expectTypeOf<Exclude<keyof Index, keyof IndexCalls>>().toEqualTypeOf<'items'>();

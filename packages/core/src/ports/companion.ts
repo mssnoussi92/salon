@@ -11,6 +11,7 @@ import type {
   IndexId,
   ItemSummary,
   LangTag,
+  PersonId,
   SmartKind,
   SmartLanguage,
   SmartWhere,
@@ -45,6 +46,12 @@ export interface ServerCapabilities {
      * is false, as for `titles`.
      */
     readonly titleOrigins: boolean;
+    /**
+     * The actors (US-75; ADR-0024 §9.2): `people`, and what a {@link TitlesRequest} has for an actor's
+     * page, which are `person` in its `where` and `order: 'year'`. False without the film database's key;
+     * absent is false, as for `titles`.
+     */
+    readonly people: boolean;
     readonly relay: boolean;
     readonly sync: boolean;
     readonly catalogueCache: boolean;
@@ -183,8 +190,12 @@ export interface TitlesRequest {
    * with the same score stand in one order, the same on each page while the file is the same (`filledAt`).
    * There is no end at 500: an index has a film once for each copy of it, and only the device knows which
    * copies are one card, so it stops reading at its 500th card. Only while `features.titleOrigins` is true.
+   *
+   * `year`, for an actor's page (US-75): the newest first by the year of release, and those of one year in
+   * one order, as above. **Those without a year are last, and are there:** `top` leaves out what it can't
+   * place, and this doesn't. Only while `features.people` is true.
    */
-  readonly order?: 'top';
+  readonly order?: 'top' | 'year';
   /** Of `kind`: the hidden categories and the filter's own, as a search says them (ADR-0011 §2). */
   readonly excludeCategoryIds: readonly string[];
   readonly includeAdultItems: boolean;
@@ -222,11 +233,17 @@ export interface TitlesPage {
    */
   readonly genres?: Readonly<Partial<Record<GenreId, number>>>;
   /**
-   * Only for `order: 'top'`: one whole number for each of `items`, never a larger one after a smaller one.
+   * Only for an `order`: one whole number for each of `items`, never a larger one after a smaller one.
    * It puts the pages of several indexes in one order and is for nothing else: no screen shows it, and a
-   * device keeps it in memory alone (ADR-0024 §9).
+   * device keeps it in memory alone (ADR-0024 §9). For `year` it is the year, and 0 without one.
    */
   readonly scores?: readonly number[];
+  /**
+   * Only for `where.person`, and then the answer is empty: the film database hasn't been through this
+   * index, so **nobody can tell** whether it has a title with them. An empty answer without it is "none",
+   * also when the film database doesn't have that person any more.
+   */
+  readonly isSorted?: false;
 }
 
 /**
@@ -296,6 +313,54 @@ export interface Shelves {
   readonly markedAdult?: number;
 }
 
+/** `POST /api/v1/index/<indexId>/cast` (US-75; ADR-0024 §9.2): who plays in one title of one index. */
+export interface CastRequest {
+  readonly kind: SmartKind;
+  /** The title's own ID, as {@link ItemSummary} has it. */
+  readonly itemId: string;
+}
+
+/** One person of a title. Two people of one name have two IDs. */
+export interface CastMember {
+  readonly person: PersonId;
+  /** In the writing that the film database gives, whatever the app's language. */
+  readonly name: string;
+  /**
+   * Whom they play, as the film database writes it: "Self", "(voice)" and "(uncredited)" are in it, and
+   * what a screen says for those is its own. In a series, the role of the most episodes.
+   */
+  readonly role?: string;
+  /** False: `people.photo` would be a 404, so nothing is asked. */
+  readonly hasPhoto: boolean;
+}
+
+/** Twenty people at most, in the order of the credits. */
+export interface Cast {
+  /** Empty: the film database doesn't know this title or has nobody, or `isSorted` is there. */
+  readonly people: readonly CastMember[];
+  /** As {@link TitlesPage}: nobody can tell yet which film this is. Another time may. */
+  readonly isSorted?: false;
+}
+
+/** `GET /api/v1/people/<person>`: whoever opens an actor's page from its address has nothing else. */
+export interface Person {
+  readonly name: string;
+  readonly hasPhoto: boolean;
+}
+
+/** `row`: 185 wide, for a small arch. `window`: 632 high, for an actor's page. */
+export type PhotoSize = 'row' | 'window';
+
+/**
+ * `GET /api/v1/people/<person>/photo?size=<size>`, `no-store`. Text, because that is all that a client
+ * reads ({@link HttpResponse}): a screen shows it as `data:<type>;base64,<data>`.
+ */
+export interface PersonPhoto {
+  readonly type: 'image/jpeg';
+  /** Base64. */
+  readonly data: string;
+}
+
 /** A page of a huge category from the index, at most 500 items (ADR-0011 §7). */
 export interface CategoryItemsPage {
   readonly items: readonly ItemSummary[];
@@ -352,5 +417,29 @@ export interface CompanionClient {
       page: { readonly offset: number; readonly limit: number },
       signal?: AbortSignal,
     ): Promise<CategoryItemsPage>;
+  };
+  /**
+   * The actors (US-75; ADR-0024 §9.2). Only while `features.people` is true. The home server asks the
+   * film database at that moment, so an answer may take its 10 s. What a device gets here it keeps in
+   * memory alone: no store, no favourite, no export, no log.
+   *
+   * Each rejects with `COMPANION_UNAVAILABLE`, and its `httpStatus` says what it is about:
+   * - 503: **the film database** is silent or wants a pause (`retryAfterMs`, when it says how long). It is
+   *   never an empty answer. In `index.titles` with a `person` it is the same, so about the person and not
+   *   about that account: whoever asks several accounts stops at the first one. The film database is asked
+   *   before the index is, so an account without an index has this answer too, and not its 404.
+   * - 404: no such index (`cast`); nobody of that ID, or no photo (`person`, `photo`).
+   *   **In `index.titles` a 404 stays "no such index".** There an ID that the home server never gave is a
+   *   400. One that it gave, and whom the film database has no more, gets an empty page: no title has
+   *   them, which is true.
+   * - 429: this device asks the home server too often, whoever it asks about. Nothing is known of them
+   *   nor of the film database: ask again after `retryAfterMs`.
+   * - 502, or none: the home server itself.
+   */
+  readonly people: {
+    /** Asked once a page has stood for half a second, never for a card. */
+    cast(indexId: IndexId, request: CastRequest, signal?: AbortSignal): Promise<Cast>;
+    person(person: PersonId, signal?: AbortSignal): Promise<Person>;
+    photo(person: PersonId, size: PhotoSize, signal?: AbortSignal): Promise<PersonPhoto>;
   };
 }

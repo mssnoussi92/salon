@@ -1,8 +1,8 @@
 # The look "Le salon", in pictures
 
-One picture per screen of the new look, in its colouring **Velours** ([OD-22](../decisions-log.md)). They were drawn for Salon in December 2026, and five on 2027-01-01 (films by language and by year, `UI-22`); the words are French, one of the app's two languages.
+One picture per screen of the new look, in its colouring **Velours** ([OD-22](../decisions-log.md)). They were drawn for Salon in December 2026, five on 2027-01-01 (films by language and by year, `UI-22`), and five on 2027-01-02 (the actors, `UI-23`); the words are French, one of the app's two languages.
 
-- **Everything in them is invented:** the channels, their logos, the films, the series, the posters, the programmes, the accounts, and the people in the credits (`phone-end-episode`, `phone-still-watching`). Salon ships with no content ([ADR-0001](../adr/0001-content-free-household-only-player.md)), and nothing in this folder goes into a build.
+- **Everything in them is invented:** the channels, their logos, the films, the series, the posters, the programmes, the accounts, and the people in the credits (`phone-end-episode`, `phone-still-watching`) and in the actors' pictures, where flat shapes stand for the photos: no face is a real or a generated one. Salon ships with no content ([ADR-0001](../adr/0001-content-free-household-only-player.md)), and nothing in this folder goes into a build.
 - **[docs/05](../05-ux-design.md) wins.** Where a picture and that document differ, build what the document says. The differences we know are listed below.
 - The TV's pictures are 1920 × 1080 TV px shown at 1280 × 720, and the others are resized too, so measure in docs/05 and not here.
 
@@ -18,6 +18,7 @@ One picture per screen of the new look, in its colouring **Velours** ([OD-22](..
 | Movies by language and by year: the years, two filters on · the languages, with the countries of Arabic · the filters | [tv-films-years](tv-films-years.webp) · [tv-films-languages](tv-films-languages.webp) · [tv-films-filters](tv-films-filters.webp) | §4.7.1 |
 | A film · a film of which the provider says nothing | [tv-film](tv-film.webp) · [tv-film-bare](tv-film-bare.webp) | §4.8 |
 | A series | [tv-series](tv-series.webp) | §4.9 |
+| The actors of a film · of a series · an actor | [tv-film-actors](tv-film-actors.webp) · [tv-series-actors](tv-series-actors.webp) · [tv-actor](tv-actor.webp) | §4.9.1 |
 | Player: live · its channel list | [tv-player-live](tv-player-live.webp) · [tv-player-list](tv-player-list.webp) | §4.11.3 |
 | Player: a film · an episode · audio and subtitles | [tv-player-film](tv-player-film.webp) · [tv-player-episode](tv-player-episode.webp) · [tv-player-audio](tv-player-audio.webp) | §4.11.1 |
 | The end of an episode · of a film · "Still watching?" | [tv-end-episode](tv-end-episode.webp) · [tv-end-film](tv-end-film.webp) · [tv-still-watching](tv-still-watching.webp) | §4.11.2 |
@@ -35,6 +36,7 @@ One picture per screen of the new look, in its colouring **Velours** ([OD-22](..
 | Phone: Home, nothing watched yet · an account ends in 3 days · in 5 hours | [phone-home-empty](phone-home-empty.webp) · [phone-home-expiry-days](phone-home-expiry-days.webp) · [phone-home-expiry-hours](phone-home-expiry-hours.webp) | §4.5, §4.4 |
 | Phone: the sheet of a channel, with its evening | [phone-channel-sheet](phone-channel-sheet.webp) | §4.6, §2.17 |
 | Phone: a film · a series | [phone-film](phone-film.webp) · [phone-series](phone-series.webp) | §4.8, §4.9 |
+| Phone: the actors of a film · an actor | [phone-film-actors](phone-film-actors.webp) · [phone-actor](phone-actor.webp) | §4.9.1 |
 | Phone: the player, live | [phone-player](phone-player.webp) | §4.11.4 |
 | Phone held sideways: live · a film · audio and subtitles · a subtitle file and its timing | [phone-player-side-live](phone-player-side-live.webp) · [phone-player-side-film](phone-player-side-film.webp) · [phone-player-side-tracks](phone-player-side-tracks.webp) · [phone-player-side-timing](phone-player-side-timing.webp) | §4.11.4, §4.11.1 |
 | Phone: the end of an episode · "Still watching?" | [phone-end-episode](phone-end-episode.webp) · [phone-still-watching](phone-still-watching.webp) | §4.11.2 |

@@ -1,4 +1,4 @@
-# The search index (`CMP-03a`, `CMP-03b`, `CMP-05`, `US-64`, `US-72`, `CMP-08`): design
+# The search index (`CMP-03a`, `CMP-03b`, `CMP-05`, `US-64`, `US-72`, `CMP-08`, `UI-23`): design
 
 What the companion does between "a device sends an account's login" and "a file can be searched" (§1 to §11), then how it is searched (§12). The items are [docs/briefs/CMP-03a.md](../../../../../docs/briefs/CMP-03a.md) and [docs/briefs/CMP-03b.md](../../../../../docs/briefs/CMP-03b.md); the decision they rest on is [ADR-0011](../../../../../docs/adr/0011-whole-catalogue-search-index.md) §1, §6 and §7, inside the guards of [ADR-0010](../../../../../docs/adr/0010-home-server-services.md) §3. *Measured* means on a prototype of this design in the real companion (the build container, Node 26.13.1); from §6 on, *the real build* is the code of this folder.
 
@@ -27,8 +27,9 @@ What the companion does between "a device sends an account's login" and "a file 
 | `builds.ts` | main | The one build, and the ones that ended badly a moment ago | here, tested |
 | `server-days.ts` | main | When each provider's server had its build of the day (§3) | here, tested |
 | `index-files.ts` | main | The folder: the finished files, and the clean-up | here, tested |
-| `fill-file.ts` | the film database's worker | Writes a finished file again, with TMDB's facts where a title says nothing (`CMP-06`), and with where each was made and its score (`CMP-08`) | here, tested |
+| `fill-file.ts` | the film database's worker | Writes a finished file again, with TMDB's facts where a title says nothing (`CMP-06`), with where each was made and its score (`CMP-08`), and with the film that it was found as (`UI-23`) | here, tested |
 | `title-origins.ts` | both | Where a title was made, as two bytes, and what the names of its lists say of it; the filter that asks it | here, tested |
+| `title-film.ts` | both | Which film of TMDB's a title is: the hash that finds it in the file, and the question (`UI-23`), for the route of a title's actors | here, tested |
 | `residents.ts` | main | The indexes in memory: which stay, one file opened at a time (§12) | here, tested |
 | `lang-tags.ts` | both | The languages of a title, by its lists and its name; in an open index, from the file (§12) | here, tested |
 | `search.ts` | main | One search in one index: the contract's request in, its results out (§12) | here, tested |
@@ -49,6 +50,7 @@ The folder is `search-index` because `modules/index.ts` is the list of modules; 
 | `POST /api/v1/index/:indexId/search` with a `SearchRequest` | **200** `SearchResults`; **404** `not-found`: there is no index, so ask for a build. **400** `invalid-body` (§12) |
 | `POST /api/v1/index/:indexId/titles` with a `TitlesRequest` | **200** `TitlesPage`: at most 100 titles, how many there are, and `builtAt`. **404** `not-found`: there is no index, or one of format 1 (§5). **400** `invalid-body` (§12) |
 | `POST /api/v1/index/:indexId/shelves` with a `ShelvesRequest` | **200** `Shelves`: how many titles of a kind are in each group, region and year. **404** and **400** as for the titles (§12) |
+| `POST /api/v1/index/:indexId/cast` with a `CastRequest` | **200** `Cast`: who plays in one title, 20 at most. **404** and **400** as for the titles; **503** `film-database`, with `Retry-After` when it says how long (§12) |
 | `GET /api/v1/index/:indexId/categories/:kind/:categoryId/items?offset=0&limit=500` | **200** `CategoryItemsPage`: at most 500 titles, and how many the category has. **404** `not-found`: there is no index, or no such kind. **400** `invalid-body` (§12) |
 
 - **The ID is in the first answer.** It needs no request to the provider (§4), so the device can store it, close its screen and ask again tomorrow.
@@ -112,7 +114,9 @@ The grouping of the same film across accounts (ADR-0020 §2) is the device's: th
   - *`filledAt`* in the header is the day of the last writing. `builtAt` stays, since the index is as old as before; the two together say whether the index in memory is still the file's. The modification time stays too, which is the file's last use (§10).
   - *The end of a fact:* none of 170 days or more goes in (CMP-08, K13), a file is written again at once when one leaves, and after 8 days whatever happens: one night that fails loses nothing. If that fails until the 10th day, the file is removed, but not after a stretch that a build stopped, which may not have come to it.
   - *Where a title was made, and its score* (`CMP-08`; ADR-0024 §6.1): two lists more of two bytes, `origins` and `scores`, and two marks more in `tmdbFilled`, 8 and 16, for those that are TMDB's. They are for every film and series: where TMDB says nothing of the origin, the names of the lists do (`listOriginsAmong`, by `core/domain`'s `originOfList`), read again each time, so that a change of a table needs neither a request nor a build. A file that a build has just made has neither list, and gets them from the first stretch after it. **An open index keeps both,** 4 bytes a title. One without them works the first out from its lists' names, when a rail is first asked for, and keeps that (§12).
-  - *A release before this one* passes over the two lists, copies them as they are when it writes the file again, and drops the two marks; the next one of ours finds other marks and writes them anew. After a return to an older release they are then as old as the file, which each account's next build replaces.
+  - *Which film it was found as* (`UI-23`): two lists more of four bytes, `films` and `ids`, and the mark 32. `films` is TMDB's number of the title, 0 when nobody is sure of it; `tmdbIds` beside it is the provider's, which may be another film's. `ids` is a hash of the provider's ID, to find one title without reading them all. Two titles may have one hash, and a film and a series often one ID, so `filmOf` compares what it finds with the title's own ID, in its kind. A plain number, as nearly every ID is, is its own hash: such a list zips to 2.7 to 3.3 bytes a title, and any other hash to 4. Both come from `titles.bin`, without a request. **No open index has them, nor reads them as it opens:** they stand after the lists that it keeps, and are read from the disk when they are asked for.
+  - *A sorted file without one of the four lists counts as changed,* so a release that adds one has it in every file after its first stretch, and not after 8 days. What that stretch costs is in §12.
+  - *A release before this one* passes over the lists that it doesn't know, copies them as they are when it writes the file again, and drops their marks; the next one of ours finds other marks and writes them anew. After a return to an older release they are then as old as the file, which each account's next build replaces.
   - *The year:* the title's own, then TMDB's, then the list's (ADR-0024 §1.2). So TMDB's takes the place of a list's here, and that one comes back when TMDB's goes.
   - *Its name is `<indexId>.fill`* until the main thread puts it in its place, and never if a build has ended meanwhile. The clean-up removes one that has stood for 10 minutes.
 - **The versions of the rules** (`RULES` in `rows.ts`, `CHORE-SEARCH-17`) are those of the clean titles (`TITLE_RULES`), of the categories' language tags (`CONTENT_LANGUAGE_RULES`), of the genres' words (`GENRE_RULES`, `US-64`) and of what a list's name says (`THEME_RULES`, `US-72`). The last two change the facts alone. **A file made by an older version of the themes is built again, not read again:** it has the names, but the facts of a title no longer say which of them were its own. Until a device asks for that build it answers with what it has. The first two change what a title looks like and its rank, and hardly ever which titles are found: a row holds every word of the raw name, on one side or the other. **One corner is left:** when nothing typed is in the title, the matcher asks for every tag typed ("2019 4k": the films of 2019 in 4K). With `garden` beside the title, `garden 4k` doesn't find a film without the tag 4K; with `garden` in the title it does. So where new rules move a word across, an old file can miss such a title, or give one more, until its next build. That is not worth removing the file for, which would find nothing at all meanwhile. So a file made by other ones, older or newer (after a return to the release before), is worth keeping until the next build, and counts as old (§3). A file without them, as any made before `CHORE-SEARCH-17`, without the genres' alone, as any of format 1, without the themes', as any made before `US-72`'s PR 5, or with something else in their place, is an old one too, never a broken one.
@@ -259,7 +263,7 @@ Eight characters of the ID, enough to follow one index and not enough to ask for
 | Its words | 16; the others are left out | Each costs a pass over the catalogue's distinct words. On the laptop, in the large catalogue: 16 words 0.16 to 0.18 s, 34 words 0.3 s, 5,000 words 2 s. A pasted sentence finds what its first words find |
 | The body | 64 KB, or 413 | Hidden categories: the largest account measured has 458, 5 KB with IDs of 7 digits. There is room for 6,500 |
 | Results | 50 of each kind, and 50 KB | The largest answer of the benchmark has 42 KB. Past 50, each kind loses its last titles, and a title that has no room alone is left out |
-| Requests | 600 a minute from one device | Two searches a second in 5 accounts |
+| Requests | 1,800 a minute from one device | 90 letters a minute in 20 accounts; it was 600, or 30 letters, which a person types (`CMP-08`) |
 
 **One request searches one index.** A device with five accounts sends five requests at once. A search holds the event loop while it matches, 7 to 11 ms at the median; between two of them the handoff and the states get their turn. All five answers were there within 44 to 76 ms (P95). One request for five indexes would save nothing but HTTP, and would keep the first account's results until the last one's are there.
 
@@ -301,7 +305,7 @@ Eight characters of the ID, enough to follow one index and not enough to ask for
 | Search, P95 | 11, 10 | 13; busy 76 | 15, 14 | 14; busy 90 |
 | The file, in MB | 3.8 | 3.9 | 4.4 | 4.6 |
 
-- **A device that closes its request** has the search done for nothing. It costs some milliseconds, and the limit of 600 a minute bounds it.
+- **A device that closes its request** has the search done for nothing. It costs some milliseconds, and the limit of 1,800 a minute bounds it.
 - UNVERIFIED: all of it on CT 110, and with a real catalogue (`CMP-04`).
 
 **The last tens of MB of the peak** (`CHORE-CMP-20`). The peak is the moment when the longest list, 24 MB of films, is there as a text and parsed. Two things beside it weren't needed:
@@ -462,6 +466,8 @@ The other rows are as before, and so is the file's format. On CI's machine (`QA-
 - **The target was the last of twenty rails under 1 s.** From the second question on it holds by far, on a busy machine too. The first one after a start opens twenty files, one after another: 0.5 to 0.6 s, and more when the machine is busy or when a build has just made them all. From one question to the next nothing is opened, except what a build or a stretch has written since.
 - **What the indexes held goes back to the system before a build** (`giveMemoryBack`, where a plain collection was; it stops the thread for 15 to 38 ms with the 50 MB full, where the plain one takes 6 to 21): with more of them in memory the benchmark's build otherwise peaked at 282 and 283 MB (`QA-04`, two runs on the build container), of 300.
 - **Beside a stretch** (`pnpm companion:films`, as above, one run on the build container): 211 MB at the peak and 243 in the build that follows, of 300 (215 and 234 before); at P95 rails 5 ms, 69 at the longest (225 before), searches 18, pages 9. Alone: 104 MB, and 5, 21 and 5 ms.
+- **A stretch that writes every file again:** the first one after a release that adds a list (`UI-23`, §5), and one every 8 days. *Measured* on the build container, 2027-01-02, with 600,000 invented titles in 20 accounts, each of them asked about before, and a person searching: the twenty files in 26 to 27 s, where a stretch that only looks through them takes 25 to 29. At the peak 278 to 286 MB (four runs), as the release before when it writes them all (281, 282, 282), and 267 to 275 when nothing is written. The files went from 29.0 to 32.0 MB, 5 bytes a title. Nothing is asked for it and the pass goes on where it was: its answers are in `titles.bin`.
+- **The film of one title** (`filmOf`), read from the disk each time: 2.7 ms (P50) and 5.8 (P95) in an index of 84,000 titles, 1.1 and 2.2 in one of 27,000; the twenty one after another 20 ms (the same day, files in the system's cache).
 - **The build's peak moves from run to run,** and little room is left under the 300 MB. On CI's machine five runs of `QA-04` since there is a rail: 266, 291, 274 MB before this, 262 and 285 with it. On the build container, this code: 259 to 275 in five runs. Who adds memory reads the highest. Staging's own limits are above it: 345 MB slow the process, 384 stop it.
 - **A file's rail from its lists' names** is worked out once for as long as its index is open, and a search that adds the words keeps it (R17).
 - UNVERIFIED: all of it on CT 110, and with a real catalogue.
@@ -478,6 +484,7 @@ The other rows are as before, and so is the file's format. On CI's machine (`QA-
 | Above idle, twenty indexes open | 72, 73 MB | 63, 65 MB |
 
 - **The first letter, 1 s after Search opened: 154 ms** until the last account's answer, 157 at the longest of three starts, and 26 for the first account (the same day, on a quiet machine; 473 and 70 ms in the same run when nothing had been opened). Search asks each index for a text without a word as it opens (S26 of `core/app/search`): it finds nothing, and the index is open then. All twenty took 313 ms. While a build leaves room for one index, such a question opens none: each would push the last one out (S20).
+- **1,800 searches a minute from one device, all of them used:** 8.8 s of the minute for twenty accounts, 4.9 ms each, and 12.7 s of work for the two cores, which have 120. With thirty such accounts, which don't fit in the 50 MB, 26 s and 40.5 s (*measured* there, one run of each, without a pause between two letters). The 600 of before took about 21 s with twenty accounts, when each letter opened the files (35 ms each, by the table above). That is with letters: a pasted text of 100 letters took 49 ms where a letter took 10, in one index of 81,000 titles on a busy laptop, so 1,800 of those are more than a minute holds. Nobody pastes 90 texts a minute. Past the limit a search gets 429, and the opened categories of that account answer on the device.
 - **Where the time went:** the words of twenty indexes did not fit in the 50 MB, so each letter opened all the files again, and each opening had its collection of 41 ms: 0.8 s of a letter. Matching was 50 ms of it.
 - **What is done:** the words as letters, so that they fit; one look at a row for the longest word that it must have, before the others are weighed; the tags from the file; the lists of an index unzipped side by side; the two bullets above on the collection and on two requests.
 - **Nothing else changed:** 16,860 answers of the code before and after are the same to the byte, on five of these indexes: names, parts of names, mistakes, Arabic spellings, letters at random, hidden lists, six filters of films and series.
@@ -485,6 +492,32 @@ The other rows are as before, and so is the file's format. On CI's machine (`QA-
 - **A household that doesn't fit** (about 23 such accounts and more, or one where a build runs on staging) opens files at each letter as before, in about 25 ms each.
 - **A search that the next letter overtook** is still answered: four of them at most are in the companion then, a few milliseconds each. The device stops waiting for them, and never shows one (S4 and S5 of `core/app/search`).
 - UNVERIFIED: all of it on CT 110, and with a real catalogue.
+
+**The actors** (`UI-23` PR 4a; `US-75`; ADR-0024 §9.2; `../people/`). Who plays in one title, and the titles with somebody. The film database is asked at that moment (`people.ts`), by a client of its own beside the one of the passes; the index says which film of its a title is, and which titles are somebody's.
+
+- **Never while an index is held.** Two requests at most are answered at a time (R2), and the film database may take its 10 s. So `cast` reads the title's number, lets the index go, and asks then; a question with `where.person` asks first, and opens the index with the list in its hands. So while the film database is silent, an account without an index has a 503 and not its 404. A test has a film database that never answers, and a search beside it.
+- **A title whose older match waits to be asked about again has its row,** as long as that match stands. `films` has the number of both and doesn't tell them apart. That match already says in which entries the title is, and its year and its genres; without it a row would go for weeks each time a title comes to its 150 days. The pass puts a wrong one right, and the row with it.
+- **`films` is read for each question,** and isn't kept with the open index: 5 ms among 133,647 titles, 8 at P95 (ADR-0024 §9.2), where keeping it would take 4 bytes a title of the 50 MB.
+- **`order: 'year'`** puts the titles in the order of the facts' years (the title's own, else its lists', else the film database's), as `top` does with the scores, but those without one stay, at the end: an actor's films are all asked for. Of one year, the newest added first.
+- **An index that no stretch has been through** answers `isSorted: false`, and nobody is asked.
+- **The ID of a person** is their number, enciphered (`person-id.ts`), with a key made from the one of the index IDs. One that doesn't read back is a 400 in a question of titles, because a 404 would say that there is no index; somebody whom the film database has no more gets an empty page.
+- **In memory alone:** 7 days, 4 MB, the longest unused first out (`kept.ts`). `/health` counts `peopleKb`. What is kept goes when something else needs the room: below.
+- **The log** has `film database page question answered` or `… failed`, `module=people`, with `what` (`movie`, `series`, `person`), `ms` or the `code`: neither whom, nor a number of the film database's.
+
+- **The time of it:** the page of an actor's films took 5 to 8 ms at P95 in the measures below, once the film database had said what they played in, and 505 ms at the longest when it was asked again (by a stand-in on the same machine; the real one is UNVERIFIED).
+
+**What is kept of the actors goes when the room is needed:** when a build starts, as the open indexes do, and when a stretch of the passes starts, then at each index file that it writes again. In a build an answer stays for a minute; beside a stretch it stays until the next file. When more than 1 MB was held, the memory is given back at once, by a collection: left to itself, the engine would keep it. *Measured* on the build container, 2027-01-02 (`pnpm companion:films`, and with `--household`: 600,000 invented titles in 20 accounts), the memory full when the stretch starts and filled again at 4 requests a second, and a person searching; the limit is 300 MB:
+
+| What is kept of the actors | Beside a stretch that writes every file again | In the build that follows |
+|---|---|---|
+| Five accounts: 4 MB, never emptied | 214 MB | 231 MB |
+| Five accounts: **4 MB, emptied as above** | **209 MB** | **229 MB** |
+| Household: nothing | 280 MB | 286 MB |
+| Household: 4 MB, never emptied | 285 MB | 287 MB |
+| Household: 16 MB, as with the photos of PR 4b, never emptied | **307 MB** | 309 MB |
+| Household: **4 MB, emptied as above** (two runs) | **282, 282 MB** | **287, 294 MB** |
+
+One run each but for the last. So the 16 MB would be over the limit beside the heaviest stretch, and the limit isn't raised: the memory is emptied. The build is the household's peak without the actors too (259 to 291 in the runs of before): its 294 has nothing of them, since they went when it began. UNVERIFIED: on CT 110, and with the real film database.
 
 ## 13. The implementation of the builds
 

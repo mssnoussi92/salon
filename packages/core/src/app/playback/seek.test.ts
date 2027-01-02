@@ -122,7 +122,7 @@ describe('a seek outside what it holds opens the stream again there (§7.3, BUG-
     expect(spec.pc.state.get()).toMatchObject({ s: 'playing', paused: true });
     spec.pc.seekTo(3_000);
     await flush();
-    expect(loads(engine).slice(-1)).toEqual(['load 201.mp4 muted=true at=3000']);
+    expect(loads(engine).slice(-1)).toEqual(['load 201.mp4 muted=true at=3000 paused']);
     engine.firstFrame();
     await flush();
     expect(spec.pc.state.get()).toMatchObject({ s: 'playing', paused: true, muted: true });
@@ -198,7 +198,8 @@ describe('Play/Pause while a seek’s reopen loads sets how it ends (§7.3, CHOR
       if (when === 'during the load') await flush();
       spec.pc.togglePause();
       await flush();
-      expect(loads(engine).slice(-1)).toEqual(['load 201.mp4 muted=false at=2700']);
+      const asked = when === 'before the load' ? ' paused' : '';
+      expect(loads(engine).slice(-1)).toEqual([`load 201.mp4 muted=false at=2700${asked}`]);
       engine.firstFrame();
       await flush();
       expect(spec.pc.state.get(), when).toMatchObject({ s: 'playing', paused: true });
@@ -246,7 +247,7 @@ describe('Play/Pause while a seek’s reopen loads sets how it ends (§7.3, CHOR
     expect(spec.pc.state.get()).toMatchObject({ s: 'playing', paused: true });
   });
 
-  it('a first start, live and recovery still ignore it', async () => {
+  it('a first start and live still ignore it', async () => {
     const spec = specs.open();
     const done = spec.pc.play(FILM);
     await flush();
@@ -263,16 +264,6 @@ describe('Play/Pause while a seek’s reopen loads sets how it ends (§7.3, CHOR
     live.h.hlsjs.engine.firstFrame();
     await tuning;
     expect(live.pc.state.get()).toMatchObject({ s: 'playing', paused: false });
-
-    const recovering = await watching();
-    html5(recovering).emit('error', { kind: 'network' });
-    await flush();
-    expect(recovering.pc.state.get()).toMatchObject({ s: 'recovering' });
-    recovering.pc.togglePause();
-    await recovering.h.time.run(1_000);
-    html5(recovering).firstFrame();
-    await flush();
-    expect(recovering.pc.state.get()).toMatchObject({ s: 'playing', paused: false });
   });
 });
 

@@ -5,12 +5,14 @@
 // again by itself (US-69).
 // - Salon's own open first, unless the household chose otherwise. The providers' list is one step away and has a way back; which one was chosen
 //   holds for the session, and each keeps its place.
-// - Under All accounts with two or more saved accounts and Live TV not grouped (the setting off, or
-//   one account only taking part), `from` names the account whose channels these are.
+// - Under All accounts with two or more saved accounts and one alone to show (the setting off, or one
+//   account only taking part), `from` names the account whose channels these are. The one left isn't
+//   always the account in use: when that one has ended, Live TV is grouped, with the one that is left.
 import type { Category } from '@salon/core/domain';
 import { derived, writable, type ReadableStore } from '@salon/core/ports';
 import { ACCOUNT_PARAM } from '../../shell/account-routes.ts';
 import type { AppContext, RouteParams, ScreenModel } from '../../shell/types.ts';
+import { fromWhom } from './from-whom.ts';
 import { createGroupedModel, type GroupedModel } from './grouped-model.ts';
 import type { RailEntry } from './grouped-rail.ts';
 import { createLiveModel, type LiveModel } from './live-model.ts';
@@ -34,7 +36,7 @@ type LiveNow = Which &
 
 export interface LiveHost extends ScreenModel {
   readonly live: ReadableStore<LiveNow>;
-  /** The account in use's nickname for "From “‹nickname›”"; null: no line. */
+  /** Whose channels these are, for "From “‹nickname›”"; null: no line. */
   readonly from: ReadableStore<string | null>;
 }
 
@@ -162,12 +164,7 @@ export function createLiveHost(ctx: AppContext, shared: HostShared, params: Rout
         ? NO_NAME
         : derived(
             [live, accounts.view.view, accounts.view.takingPart, saved.list],
-            ([{ s, list }, view, takingPart, all]) =>
-              (s === 'one' || (list === 'salon' && takingPart.length < 2)) &&
-              view === 'all' &&
-              all.length >= 2
-                ? (all.find((account) => account.isActive)?.nickname ?? null)
-                : null,
+            ([{ s }, view, takingPart, all]) => fromWhom(s === 'one', view, all, takingPart),
           ),
     // An entry or a channel of the other kind of Live TV is not found, so it opens on its first.
     snapshot: () => live.get().model.snapshot?.(),

@@ -812,16 +812,17 @@ describe('POST /index/:indexId/search', () => {
     expect([answer.statusCode, answer.json()]).toEqual([413, { error: 'body-too-large' }]);
   });
 
-  it('S13 600 searches a minute from one device, which its other requests do not count for', async () => {
+  it('S13 1,800 searches a minute from one device, which its other requests do not count for', async () => {
     const { url } = await panelOf(FILMS);
     const test = await companion();
     const { indexId } = await built(test, url);
-    expect(SEARCHES_PER_MINUTE).toBe(600);
-    expect(limitOf(await search(test, indexId))).toEqual([SEARCHES_PER_MINUTE, 599]);
+    // A letter a second in twenty accounts takes 1,200 of them.
+    expect(SEARCHES_PER_MINUTE).toBe(1_800);
+    expect(limitOf(await search(test, indexId))).toEqual([SEARCHES_PER_MINUTE, 1_799]);
     expect((await get(test, indexId)).statusCode).toBe(200);
-    expect(limitOf(await search(test, indexId))).toEqual([SEARCHES_PER_MINUTE, 598]);
+    expect(limitOf(await search(test, indexId))).toEqual([SEARCHES_PER_MINUTE, 1_798]);
     const other = await post(test, `${indexId}/search`, searchFor('phare'), TAILNET_CLIENT);
-    expect(limitOf(other)).toEqual([SEARCHES_PER_MINUTE, 599]);
+    expect(limitOf(other)).toEqual([SEARCHES_PER_MINUTE, 1_799]);
   });
 
   it('S14 a search is a use: its file stays another 30 days', async () => {

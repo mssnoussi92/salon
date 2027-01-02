@@ -7,6 +7,7 @@ import {
   parseAccountId,
   parseDeviceId,
   parseIndexId,
+  parsePersonId,
   parseItemKey,
   parseLibraryKey,
   parseSourceKey,
@@ -63,10 +64,12 @@ describe('AccountId and DeviceId: 16 random bytes in lowercase hex (03 §5.1)', 
     expect(parseAccountId(HEX)).toBe(HEX);
     expect(parseDeviceId(HEX)).toBe(HEX);
     expect(parseIndexId(HEX)).toBe(HEX);
+    expect(parsePersonId(HEX)).toBe(HEX);
     for (const bad of ['', HEX.toUpperCase(), HEX.slice(1), `${HEX}0`, `${HEX.slice(1)}g`]) {
       expect(parseAccountId(bad)).toBeNull();
       expect(parseDeviceId(bad)).toBeNull();
       expect(parseIndexId(bad)).toBeNull();
+      expect(parsePersonId(bad)).toBeNull();
     }
   });
 });

@@ -6,6 +6,7 @@ import type { FastifyInstance } from 'fastify';
 import type { BuildInfo } from '../build-info.ts';
 import type { CompanionConfig } from '../config.ts';
 import type { TmdbKey } from '../tmdb-key.ts';
+import type { People } from './people/people.ts';
 
 export type FeatureName = keyof ServerCapabilities['features'];
 
@@ -18,6 +19,8 @@ export interface ModuleContext {
   readonly features: ReadonlySet<FeatureName>;
   /** The film database's (CMP-06). Undefined: SALON_TMDB is off. */
   readonly tmdbKey: TmdbKey | undefined;
+  /** The film database's answers about people (UI-23): for an index's routes, and for its own. */
+  readonly people: People;
   /** What `health` counts (03 §6.7): a module adds its own number, and only a number, by name. */
   readonly counts: Map<string, () => number>;
 }

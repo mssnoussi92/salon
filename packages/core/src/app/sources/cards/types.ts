@@ -23,6 +23,7 @@ import type { EpisodeCopy } from '../episode-item.ts';
 import type {
   AccountItem,
   AccountSearch,
+  AccountsView,
   CategoryGroup,
   CategoryGroupMember,
   FindRun,
@@ -145,6 +146,8 @@ export interface TitleCardsDeps extends Pick<
 > {
   /** Movies' and Series' lists: one category of one account, in the account's turn. */
   readonly titles: Readonly<Record<TitleKind, Pick<GroupedTitles, 'items' | 'onChanged'>>>;
+  /** Whether copies are joined (`joinsCopies`): not while one account alone is left. */
+  readonly view: Pick<AccountsView, 'together' | 'takingPart'>;
   readonly limits: CardLimits;
 }
 
@@ -284,8 +287,9 @@ export type TitleRecords<T extends LibrarySnapshot> = readonly [OnAccount<T>, ..
  * card (`begun`, `opened`, `star`, `remove`) also reads, by the title and the year, the library of
  * every saved account (`recordsOfTitle`): a trial that ended, one that didn't answer.
  *
- * Three cases (DESIGN.md §11). `AccountsView.together` is false in the first two, so it doesn't tell
- * them apart; the view and the number of saved accounts do:
+ * Three cases (DESIGN.md §11). `AccountsView.together` doesn't tell them apart: it is false in the first
+ * two, but for the second while the account in use is one that ended. The view and the number of saved
+ * accounts do, and `joinsCopies`:
  * - one saved account, or one chosen: every row, read and write is `AccountsLibrary`'s own, as today;
  * - All accounts, but one alone takes part and the others have ended: the rows are its own, each title
  *   with its one record. What is asked of one card still reads the ended ones' libraries, for the card

@@ -34,7 +34,7 @@ import {
 } from '../search/account-indexes.test-support.ts';
 import { categoryOf, openLibraryChoices, shown } from '../search/search-service.test-support.ts';
 import { nameOf } from '../sources/accounts-view.test-support.ts';
-import { takingPartOf } from '../sources/taking-part.ts';
+import { areTogether, takingPartOf } from '../sources/taking-part.ts';
 import { createAccountTurns } from '../sources/turns.ts';
 import { createSmartTitles } from './smart-titles.ts';
 import type { SmartEntry, SmartPages, SmartVisit } from './types.ts';
@@ -118,7 +118,10 @@ export function setupTitles(o: Options = {}) {
 
   const isAll = writable(true);
   const takingPart = derived([t.accounts], ([views]) => takingPartOf(views));
-  const together = derived([isAll, takingPart], ([all, ids]) => all && ids.length > 1);
+  const together = derived(
+    [isAll, takingPart, t.accounts],
+    ([all, ids, views]) => all && areTogether(views, ids),
+  );
   const languages = openLibraryChoices({ clock, log });
   let late = 0;
   const slow = {

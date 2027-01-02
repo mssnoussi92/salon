@@ -986,7 +986,9 @@ export async function startApp(browser: Browser, parts: AppParts): Promise<App |
         ...(several === undefined
           ? {}
           : { takingPart: several.view.takingPart, view: several.view.view }),
-        ...(groupedLive === undefined ? {} : { salon: groupedLive.salonTitles }),
+        ...(groupedLive === undefined
+          ? {}
+          : { salon: groupedLive.salonTitles, offersSalon: groupedLive.offersSalonTitles }),
       }),
       movieDetail,
       // Series (US-32): the same grid, its sort in the same record; US-33's page is its `details`.
@@ -998,7 +1000,9 @@ export async function startApp(browser: Browser, parts: AppParts): Promise<App |
         ...(several === undefined
           ? {}
           : { takingPart: several.view.takingPart, view: several.view.view }),
-        ...(groupedLive === undefined ? {} : { salon: groupedLive.salonTitles }),
+        ...(groupedLive === undefined
+          ? {}
+          : { salon: groupedLive.salonTitles, offersSalon: groupedLive.offersSalonTitles }),
       }),
       seriesDetail,
       // Search (US-37): channels, films and series of every account, each in its own screens.

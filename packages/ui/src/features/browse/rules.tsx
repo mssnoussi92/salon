@@ -106,13 +106,14 @@ function useBadge(model: BrowseModel, item: ItemSummary): LibraryBadge | undefin
  * (US-29a), and the library's watched tick or progress bar (US-31).
  */
 export function posterTile(model: BrowseModel) {
-  return function PosterTile({ item, control }: TileProps<ItemSummary>) {
+  return function PosterTile({ item, index, control }: TileProps<ItemSummary>) {
     const marker = markerOf(useBadge(model, item));
     const chips = useStore(model.chips);
     return (
       <PosterCard
         control={control}
         title={item.title}
+        rank={model.origins?.page?.rank(index)}
         {...(item.year === undefined ? {} : { year: String(item.year) })}
         {...(item.image === undefined ? {} : { art: item.image })}
         chips={chips.card(item)}
@@ -173,6 +174,10 @@ export function useOrders(model: BrowseModel): {
   };
 }
 
+/** Follows what an entry of Salon's own has read: `isWhole` then says it of now. */
+export const useReading = (model: BrowseModel): void =>
+  void useStore(model.across?.salon?.reading ?? NO_READING);
+
 /** Nothing more comes to the grid: not while an entry of Salon's own is still read (US-72). */
 export function isWhole({ across }: BrowseModel): boolean {
   const reading = across?.salon?.reading.get() ?? null;
@@ -197,7 +202,7 @@ export function useCount(model: BrowseModel): string | null {
   const { t } = useTranslator();
   const list = useStore(model.list);
   const items = useStore(model.items);
-  useStore(model.across?.salon?.reading ?? NO_READING);
+  useReading(model);
   return list.s === 'ready' ? countOf(t, model, items.length) : null;
 }
 
@@ -352,8 +357,8 @@ export function Panel(props: PanelProps) {
   );
 }
 
-/** The empty state's Try again, when an account is missing from what came. */
-const EMPTY_RETRY = 'retry';
+/** The empty state's key: Try again, when an account is missing from what came, or its rail's own. */
+const EMPTY_KEY = 'retry';
 
 /** An entry of Salon's own is without an account's titles: trying again may bring some. */
 function useWithout(model: BrowseModel): boolean {
@@ -366,17 +371,17 @@ function SalonEmpty({ model }: { readonly model: BrowseModel }) {
   const { t } = useTranslator();
   const id = useStore(model.selected)?.id ?? '';
   const isWithout = useWithout(model);
-  // What the rail by language says of it changes with its answers.
-  useStore(model.across?.salon?.reading ?? NO_READING);
   const year = /^movie\/[^/]+\/(\d{4})$/.exec(id)?.[1];
-  const retry = { id: EMPTY_RETRY, label: t('browse.retry'), onPress: () => model.retry() };
+  const own = model.origins?.empty();
+  const retry = { label: t('browse.retry'), onPress: () => model.retry() };
+  const action = own?.action ?? (isWithout ? retry : undefined);
   return (
     <EmptyState
       text={
-        model.origins?.missing('empty') ??
+        own?.text ??
         (year === undefined ? t('browse.salon.empty') : t('browse.salon.empty.year', year))
       }
-      {...(isWithout ? { action: retry } : {})}
+      {...(action === undefined ? {} : { action: { ...action, id: EMPTY_KEY } })}
     />
   );
 }
@@ -416,7 +421,7 @@ function PanelWords(props: PanelProps) {
         alert={isAway}
         title={title}
         sentence={
-          (isAway ? model.origins?.missing('away') : undefined) ??
+          (isAway ? model.origins?.away() : undefined) ??
           t(isAway ? 'browse.salon.away' : 'browse.failed.cancelled')
         }
         actions={[{ id: 'retry', label: t('browse.retry'), onPress: retry }]}
@@ -534,7 +539,7 @@ export function useMainEntry(model: BrowseModel): string | undefined {
   const gridId = useStore(model.gridId);
   const isWithout = useWithout(model);
   if (list.s === 'ready' && items.length > 0) return gridId;
-  if (list.s === 'ready' && isWithout) return EMPTY_RETRY;
+  if (list.s === 'ready' && (isWithout || model.origins?.empty()?.action)) return EMPTY_KEY;
   if (list.s === 'failed' || list.s === 'cancelled') return 'panel';
   return undefined;
 }

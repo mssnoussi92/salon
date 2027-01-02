@@ -154,7 +154,15 @@ export type PlayerView =
        */
       readonly buffering?: true;
     }
-  | { readonly s: 'recovering'; readonly attempt: 1 | 2 | 3 }
+  | {
+      readonly s: 'recovering';
+      readonly attempt: 1 | 2 | 3;
+      /**
+       * It was paused as its line broke: whether it opens paused again, as asked last (AND-04).
+       * Absent: it played, and nobody pressed Pause since.
+       */
+      readonly paused?: boolean;
+    }
   | {
       readonly s: 'failed';
       readonly error: AppError;
@@ -309,8 +317,14 @@ export interface PlayerModel extends ScreenModel {
   seekKey(direction: 1 | -1, event: Pick<InputEvent, 'phase' | 'heldMs'>): void;
   /** −10 s and +10 s (the buttons), FF and RW (±30 s): the head moves, the seek waits 500 ms. */
   skip(deltaSec: number): void;
-  /** A finger or a mouse on the seek bar: the head follows while it moves, the seek is at `end`. */
-  scrub(sec: number, phase: 'move' | 'end'): void;
+  /**
+   * A finger or a mouse on the seek bar: the head follows while it moves, the seek is at `end`. At `cancel`
+   * (the system took the finger), or at an `end` that nothing can seek to (the line is coming back), the head
+   * goes back to the film's own time, and nothing is asked for.
+   */
+  scrub(sec: number, phase: 'move' | 'end' | 'cancel'): void;
+  /** The time is held: on the bar, or by a drag in the low part of the picture. */
+  readonly scrubbing: ReadableStore<boolean>;
   /**
    * The next (1) or previous (−1) channel of the list it was opened from, wrapping (US-20 AC1): the
    * banner at once, the stream 400 ms after the last press (the controller). A key leaves the
@@ -422,6 +436,10 @@ const ENDED: PlayerView = { s: 'stopped', ended: true };
 /** A panel is on screen, a failure's or a stop's: nothing plays, nothing is on its way. */
 export const panelUp = (view: PlayerView): boolean => view.s === 'failed' || view.s === 'stopped';
 
+/** It is paused, or opens so once it has reconnected. */
+export const isPaused = (view: PlayerView): boolean =>
+  (view.s === 'playing' || view.s === 'recovering') && view.paused === true;
+
 /**
  * The controller keeps `failed` through another app or a copied link (BUG-PLY-12; its
  * `openExternally`): its state is that item's failure, the same account and key. Otherwise (a copy
@@ -456,6 +474,15 @@ const playedBefore = (view: PlayerView): boolean =>
   view.s === 'recovering' ||
   (view.s === 'failed' && view.afterPlay === true);
 
+const reconnecting = (attempt: 1 | 2 | 3, paused: boolean | undefined): PlayerView =>
+  paused === undefined ? { s: 'recovering', attempt } : { s: 'recovering', attempt, paused };
+
+/** The pause that a stream whose line broke opens with again. */
+const pauseKept = (before: PlayerView): boolean | undefined => {
+  if (before.s === 'recovering') return before.paused;
+  return before.s === 'playing' && before.paused ? true : undefined;
+};
+
 /**
  * The controller's state as this screen's item sees it: another item's state is still "starting".
  * A copy from another account (`ctx.origin`, US-65) is its origin's item.
@@ -479,7 +506,7 @@ export function viewOf(
       if (!isOurs(state.ctx, mine) || before.s !== 'playing') return STARTING;
       return before.buffering === true ? before : { ...before, buffering: true };
     case 'recovering':
-      return isOurs(state.ctx, mine) ? { s: 'recovering', attempt: state.attempt } : STARTING;
+      return isOurs(state.ctx, mine) ? reconnecting(state.attempt, pauseKept(before)) : STARTING;
     case 'failed': {
       if (!isOurs(state.ctx, mine)) return STARTING;
       const external = state.external.length === 0 ? {} : { external: state.external };
@@ -527,7 +554,7 @@ export function sameView(a: PlayerView, b: PlayerView): boolean {
         a.buffering === b.buffering
       );
     case 'recovering':
-      return b.s === 'recovering' && a.attempt === b.attempt;
+      return b.s === 'recovering' && a.attempt === b.attempt && a.paused === b.paused;
     case 'failed':
       return b.s === 'failed' && a.error === b.error && a.afterPlay === b.afterPlay;
     case 'stopped':
@@ -615,6 +642,7 @@ function unplayable(uiMode: UiMode, leave: () => void, links: LinkWarning): Play
     seekKey: ignore,
     skip: ignore,
     scrub: ignore,
+    scrubbing: writable(false),
     zap: ignore,
     zapBack: () => false,
     show: ignore,
@@ -745,9 +773,9 @@ export function createPlayerModel(
   // The item that failed here: Copy stream link resolves its link, again on the dialog's Try again.
   let failedOn: PlayContext | null = null;
   // Play/Pause on a film asks for a state the controller's may not show yet (CHORE-UI-9): while the
-  // stream opens again at a place (a far seek, the long pause), its `starting` has no pause, and
-  // the reopen ends paused or playing as asked last. The button shows the ask at once; the ask
-  // ends once the controller's state shows it, at a seek, and at a start.
+  // stream opens again at a place (a far seek, the long pause), its `starting` has no pause, nor has
+  // `recovering`, and it ends paused or playing as asked last. The button shows the ask at once; the
+  // ask ends once the controller's state shows it, at a seek, and at a start.
   let asked: boolean | null = null;
   const asking = writable(0);
   // The item this screen is on is the last zap's target; while the controller's banner names one,
@@ -771,6 +799,7 @@ export function createPlayerModel(
         return shown;
       }
       shown = viewOf(state, mine, done && !zapping.aiming(banner), shown);
+      if (shown.s === 'recovering' && asked !== null) shown = reconnecting(shown.attempt, asked);
       if (shown.s !== 'playing' || shown.paused === asked) asked = null;
       else if (asked !== null && shown.buffering === true) shown = { ...shown, paused: asked };
       failedOn = shown.s === 'failed' && state.s === 'failed' ? state.ctx : null;
@@ -778,10 +807,10 @@ export function createPlayerModel(
     },
     sameView,
   );
-  /** Play/Pause on a film playing or buffering: the controller's, and the ask shown at once. */
+  /** Play/Pause on what `pausable` says: the controller's, and the ask shown at once. */
   const togglePlayback = (now: { readonly paused: boolean }): void => {
     playback.togglePause();
-    if (live) return;
+    if (live && view.get().s !== 'recovering') return;
     asked = !now.paused;
     asking.set(asking.get() + 1);
   };
@@ -878,7 +907,8 @@ export function createPlayerModel(
   );
 
   let left = false;
-  let scrubbing = false;
+  /** A finger or the mouse holds the time. */
+  const scrubbing = writable(false);
   /** An episode's next one (US-36): with a catalogue to read the series' details from. */
   const episodes =
     item.item.kind === 'episode' && catalogue !== undefined
@@ -919,6 +949,11 @@ export function createPlayerModel(
             if (left) return;
             if (next.item.kind === 'live') leaveRun();
             zapping.tune(next);
+            // The channel already there takes `next` and stays as it is: one that the platform paused
+            // (a call, another app's sound) plays, since it was chosen (AND-04).
+            const now = pausable();
+            const there = playback.state.get();
+            if (now?.paused === true && 'ctx' in there && there.ctx === next) togglePlayback(now);
           },
           relist: (next, from) => !left && zapping.relist(next, from),
         })
@@ -947,7 +982,7 @@ export function createPlayerModel(
       now.s === 'playing' &&
       !now.paused &&
       now.buffering !== true &&
-      !scrubbing &&
+      !scrubbing.get() &&
       !covered.get()
     );
   };
@@ -985,7 +1020,7 @@ export function createPlayerModel(
   };
   const dropHead = (): void => {
     cancelCommit();
-    scrubbing = false;
+    scrubbing.set(false);
     preview.set(null);
   };
   const commit = (): void => {
@@ -1018,6 +1053,27 @@ export function createPlayerModel(
     else hide();
     commitLater();
     return to - from;
+  };
+  /** The controls were on the screen when the time was taken hold of. */
+  let shownBefore = true;
+  const scrub = (sec: number, phase: 'move' | 'end' | 'cancel'): void => {
+    const { duration = 0 } = playback.position.get();
+    const can = seekable() && duration > 0;
+    if (phase === 'cancel' || (phase === 'end' && !can)) {
+      const held = scrubbing.get();
+      dropHead();
+      // All as it was: a Back that comes next leaves the film, and doesn't only hide what the finger brought.
+      if (held) (shownBefore ? show : hide)();
+      return;
+    }
+    if (!can) return;
+    if (!scrubbing.get()) shownBefore = controls.get();
+    cancelCommit();
+    preview.set(clampTo(sec, duration));
+    scrubbing.set(phase === 'move');
+    if (phase === 'end') commit();
+    // While the finger is down the controls stay (mayHide).
+    show();
   };
 
   // Where a stopped or failed film starts again (US-40 saves it for good with PLY-01b): where it
@@ -1327,6 +1383,18 @@ export function createPlayerModel(
     const now = view.get();
     return now.s === 'playing' ? now : null;
   };
+  /**
+   * What Play and Pause act on, or null: what plays, or reconnects. A person can't pause a channel
+   * (LIVE-20 is Later): there, it is the platform's pause alone, which Play takes away, and which
+   * Pause gives back while the channel still reconnects.
+   */
+  const pausable = (): { readonly paused: boolean } | null => {
+    const now = view.get();
+    if (now.s === 'recovering') {
+      return live && now.paused === undefined ? null : { paused: now.paused === true };
+    }
+    return now.s === 'playing' && (!live || now.paused) ? now : null;
+  };
   const openGuide = (): void => {
     if (guide === null || left) return;
     hide();
@@ -1360,16 +1428,22 @@ export function createPlayerModel(
    */
   const offers = (): GestureOffers => {
     const now = view.get();
+    const channel = () => (zapping.canZap ? 'channel' : null);
+    // With a list to step through (US-70 AC3), and never while its keys are there: Next film is one of them.
+    const film = () =>
+      films?.listed() === true && !controls.get() && !panelUp(now) ? 'film' : null;
     const open = !left && !guideOpen() && !covered.get();
     const clear = open && !panelUp(now);
     return {
       // Not while muted: a tap there turns the sound on at once, inside its gesture.
       seek: clear && !live && now.s === 'playing' && !now.muted,
       volume: clear && sound !== null ? sound.volume : null,
-      // A film too, with a list to step through (US-70 AC3).
-      zap: open && (zapping.canZap || films?.listed() === true),
+      zap: !open ? null : live ? channel() : film(),
+      scrub: clear && !live && now.s === 'playing' && (playback.position.get().duration ?? 0) > 0,
     };
   };
+  /** The time when a drag in the low part began; null for one that found the time held already. */
+  let grip: number | null = null;
   const touch =
     uiMode === 'touch' && parts.touch !== undefined
       ? parts.touch.createPlayerTouch({
@@ -1385,6 +1459,14 @@ export function createPlayerModel(
             if (done && level > 0 && playingNow()?.muted === true) playback.unmute();
           },
           hideControls: hide,
+          drag(share, phase) {
+            const { current, duration = 0 } = playback.position.get();
+            if (phase === 'start') grip = scrubbing.get() ? null : (preview.get() ?? current);
+            // Held by another finger, on the bar; or let go of meanwhile (the film failed).
+            else if (!scrubbing.get()) grip = null;
+            if (grip === null) return;
+            scrub(grip + share * duration, phase === 'start' ? 'move' : phase);
+          },
           zap(step) {
             if (left || stepFilm(step)) return;
             if (zapping.canZap) leaveRun();
@@ -1490,24 +1572,23 @@ export function createPlayerModel(
       pickTrack(playback, track);
     },
     press() {
-      const now = playingNow();
+      const isMuted = playingNow()?.muted === true;
+      const now = pausable();
       // A live channel playing, or on its way: the list over it (a muted start or a platform pause
       // takes OK first, as before).
-      if (guide !== null && !panelUp(view.get()) && now?.muted !== true && now?.paused !== true) {
+      if (guide !== null && !panelUp(view.get()) && !isMuted && now?.paused !== true) {
         openGuide();
         return;
       }
       show();
-      if (now === null) return;
       // Inside the press's user gesture, as the browser asks for sound (US-20b).
-      if (now.muted) playback.unmute();
-      else if (!live || now.paused) togglePlayback(now);
+      if (isMuted) playback.unmute();
+      else if (now !== null && (!live || now.paused)) togglePlayback(now);
     },
     tap,
     togglePause() {
-      const now = playingNow();
-      // No pause on live (LIVE-20 is Later): the banner, unless the platform paused it.
-      if (live && now?.paused !== true) {
+      const now = pausable();
+      if (live && now === null) {
         zapping.show();
         return;
       }
@@ -1515,7 +1596,7 @@ export function createPlayerModel(
       if (now !== null) togglePlayback(now);
     },
     play() {
-      const now = playingNow();
+      const now = pausable();
       if (live && now?.paused !== true) {
         zapping.show();
         return;
@@ -1524,12 +1605,12 @@ export function createPlayerModel(
       if (now?.paused === true) togglePlayback(now);
     },
     pause() {
-      if (live) {
+      const now = pausable();
+      if (live && now?.paused !== false) {
         zapping.show();
         return;
       }
       show();
-      const now = playingNow();
       if (now?.paused === false) togglePlayback(now);
     },
     seekKey(direction, event) {
@@ -1553,15 +1634,8 @@ export function createPlayerModel(
       if (by === 'button') show();
       return true;
     },
-    scrub(sec, phase) {
-      if (!seekable()) return;
-      cancelCommit();
-      preview.set(clampTo(sec, playback.position.get().duration));
-      scrubbing = phase === 'move';
-      if (phase === 'end') commit();
-      // While the finger is down the controls stay (mayHide).
-      show();
-    },
+    scrub,
+    scrubbing,
     show,
     openGuide,
     onBack() {

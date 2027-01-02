@@ -12,6 +12,7 @@ import {
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { crc32 } from 'node:zlib';
 import {
   ARAB_PLACES,
   classifyCategory,
@@ -32,6 +33,7 @@ import {
   putIndex,
   searchFor,
   withList,
+  withoutLists,
 } from './index.test-support.ts';
 import {
   fillFileOf,
@@ -42,7 +44,8 @@ import {
 } from './index-file.ts';
 import { createIndexFiles } from './index-files.ts';
 import { createResidents } from './residents.ts';
-import { FILLED, ORIGINS, SCORES } from './rows.ts';
+import { FILLED, FILMS, IDS, ORIGINS, SCORES } from './rows.ts';
+import { filmOf } from './title-film.ts';
 import { titlesIn } from './titles.ts';
 import type { IndexFiles } from './types.ts';
 
@@ -316,6 +319,102 @@ describe('where a title was made, and its score (CMP-08)', () => {
     expect(await yearsNow()).toEqual([1999, 2026]);
     // What the order of the questions goes by stays what the title and its lists say.
     expect(seen).toEqual([1999, 2026, 1999, 2026]);
+  });
+});
+
+describe('the film that a title was found as (UI-23 A1)', () => {
+  const FILM = 2_000_000_007;
+  const filmNow = async (id: string, kind: 'movie' | 'series' = 'movie') => {
+    const film = await filmOf(await opened(), kind, id);
+    if (!film.ok) throw new Error(film.error);
+    return film.value;
+  };
+
+  it('is in the file, 0 for a title that nobody is sure of', async () => {
+    await putIndex(files, A, [
+      // Its provider has another number for it.
+      item('movie', '1', 'Fog', { tmdbId: 2_000_000_099 }),
+      item('movie', '2', 'Quill', { tmdbId: 2_000_000_098 }),
+      item('series', '1', 'Moth'),
+      item('live', '3', 'Brumeval News'),
+    ]);
+    expect(await filmNow('1')).toBeUndefined();
+    await filled(({ item: { id, kind } }) =>
+      id === '1' ? { ...COMEDY, film: kind === 'movie' ? FILM : FILM + 1 } : undefined,
+    );
+    expect([await filmNow('1'), await filmNow('1', 'series')]).toEqual([FILM, FILM + 1]);
+    expect([await filmNow('2'), await filmNow('3'), await filmNow('4')]).toEqual([0, 0, 0]);
+  });
+
+  it('a file that a release before sorted is written again at the next stretch, not after 8 days', async () => {
+    await putIndex(files, A, [item('movie', '1', 'Fog')]);
+    await filled(() => undefined);
+    const path = indexFileOf(dir, A);
+    for (const names of [[FILMS, IDS], [FILMS], [IDS]]) {
+      withoutLists(path, names);
+      expect(await filmNow('1'), names.join()).toBeUndefined();
+      expect((await filled(() => undefined)).written, names.join()).toEqual({
+        filledAt: undefined,
+      });
+      expect(await filmNow('1'), names.join()).toBe(0);
+      expect(await filled(() => undefined), names.join()).not.toHaveProperty('written');
+    }
+  });
+
+  it('another film for the same title is new, and it goes when nobody knows it any more', async () => {
+    await putIndex(files, A, [item('movie', '1', 'Fog')]);
+    await filled(() => ({ ...COMEDY, film: FILM }));
+    expect(await filled(() => ({ ...COMEDY, film: FILM }))).not.toHaveProperty('written');
+    await filled(() => ({ ...COMEDY, film: FILM + 1 }));
+    expect(await filmNow('1')).toBe(FILM + 1);
+    await filled(() => undefined);
+    expect(await filmNow('1')).toBe(0);
+  });
+
+  it('is a fact of the film database’s, also alone: the file has its day, and goes with the key', async () => {
+    await putIndex(files, A, [item('movie', '1', 'Fog')]);
+    const end = await filled(() => ({ ratings: 0, years: 0, genres: 0, film: FILM }));
+    expect(end).toMatchObject({ written: { filledAt: NOW }, counts: { filled: 1 } });
+    await files.forgetFilled();
+    expect(readdirSync(dir)).toEqual([]);
+  });
+
+  it('two titles with one hash: the title’s own ID decides, in its kind', async () => {
+    // A plain number is its own hash, and this one is the other ID's.
+    const number = String(crc32('x1'));
+    await putIndex(files, A, [
+      item('movie', 'x1', 'Fog'),
+      item('movie', number, 'Quill'),
+      item('series', 'x1', 'Moth'),
+      item('series', '5', 'Lark'),
+    ]);
+    const numbers: Record<string, number> = {
+      'movie x1': 1,
+      [`movie ${number}`]: 2,
+      'series x1': 3,
+    };
+    await filled(({ item: { kind, id } }) => ({ ...COMEDY, film: numbers[`${kind} ${id}`] ?? 0 }));
+    expect([await filmNow('x1'), await filmNow(number)]).toEqual([1, 2]);
+    expect([await filmNow('x1', 'series'), await filmNow(number, 'series')]).toEqual([3, 0]);
+  });
+
+  it('a list that is not as long as the titles is told when it is asked for; the index opens', async () => {
+    await putIndex(files, A, [item('movie', '1', 'Fog')]);
+    await filled(() => ({ ...COMEDY, film: FILM }));
+    const path = indexFileOf(dir, A);
+    withoutLists(path, [FILMS]);
+    withList(path, FILMS, Uint8Array.of(1, 2));
+    expect(await filmOf(await opened(), 'movie', '1')).toEqual({ ok: false, error: 'broken' });
+  });
+
+  it('an open index never answers from another writing of its file', async () => {
+    await putIndex(files, A, [item('movie', '1', 'Fog')]);
+    const before = await opened();
+    await filled(() => ({ ...COMEDY, film: FILM }));
+    expect(await filmOf(before, 'movie', '1')).toEqual({ ok: true, value: undefined });
+    const sorted = await opened();
+    await filled(() => ({ ...COMEDY, film: FILM + 1 }));
+    expect(await filmOf(sorted, 'movie', '1')).toEqual({ ok: false, error: 'replaced' });
   });
 });
 

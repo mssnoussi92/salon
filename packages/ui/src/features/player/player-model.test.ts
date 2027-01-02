@@ -386,6 +386,47 @@ describe('seeking (US-42 AC2; 05 §4.11.1, §6.3)', () => {
     expect(model.controls.get()).toBe(false);
   });
 
+  it('a drag the system takes away asks for nothing, and the head goes back (an Android Back)', () => {
+    const { model, playback, clock } = setUp();
+    playback.position.set({ current: 600, duration: 6000 });
+    playing(playback);
+    model.scrub(40, 'move');
+    expect(model.scrubbing.get()).toBe(true);
+    model.scrub(20, 'cancel');
+    expect(model.scrubbing.get()).toBe(false);
+    expect(model.time.get()).toMatchObject({ position: 600, seeking: false });
+    clock.advance(5_000);
+    expect(model.controls.get()).toBe(false);
+    // Taken hold of with the controls gone: they go again.
+    model.scrub(40, 'move');
+    expect(model.controls.get()).toBe(true);
+    model.scrub(20, 'cancel');
+    expect(model.controls.get()).toBe(false);
+    clock.advance(5_000);
+    expect(playback.seekTo).not.toHaveBeenCalled();
+  });
+
+  it('a finger that lifts while the line comes back, or before the length is known, asks for nothing', () => {
+    const { model, playback, clock } = setUp();
+    playback.position.set({ current: 600, duration: 6000 });
+    playing(playback);
+    const ctx = contextOf(FILM);
+    model.scrub(1200, 'move');
+    playback.state.set({ s: 'recovering', ctx, attempt: 1 });
+    model.scrub(1200, 'end');
+    expect(model.scrubbing.get()).toBe(false);
+    playing(playback);
+    expect(model.time.get()).toMatchObject({ position: 600, seeking: false });
+    model.scrub(1200, 'move');
+    playback.position.set({ current: 600 });
+    model.scrub(0, 'move');
+    model.scrub(0, 'end');
+    expect(model.scrubbing.get()).toBe(false);
+    clock.advance(5_000);
+    expect(playback.seekTo).not.toHaveBeenCalled();
+    expect(model.controls.get()).toBe(false);
+  });
+
   it('the buffered end comes from the <video>', () => {
     const { model, playback } = setUp(FILM, { video: bufferedVideo(590, 700) });
     playing(playback);
@@ -517,6 +558,43 @@ describe('the stream opening again at a place after it played (BUG-SEEK-1)', () 
     expect(model.view.get()).toEqual({ s: 'playing', muted: false, paused: true });
     playing(playback);
     expect(model.view.get()).toEqual({ s: 'playing', muted: false, paused: false });
+  });
+
+  it('Play/Pause while it reconnects: the controller is asked, and the view says how it will open (AND-04)', () => {
+    const { model, playback } = setUp();
+    playing(playback, { paused: true });
+    const recovering = { s: 'recovering', ctx: playback.last(), attempt: 1 } as const;
+    playback.state.set(recovering);
+    expect(model.view.get()).toEqual({ s: 'recovering', attempt: 1, paused: true });
+    // Pause, again: nothing to do.
+    model.pause();
+    expect(playback.togglePause).not.toHaveBeenCalled();
+    model.play();
+    expect(playback.togglePause).toHaveBeenCalledOnce();
+    expect(model.view.get()).toEqual({ s: 'recovering', attempt: 1, paused: false });
+    // Through the next try too.
+    playback.state.set({ ...recovering, attempt: 2 });
+    expect(model.view.get()).toEqual({ s: 'recovering', attempt: 2, paused: false });
+    model.play();
+    expect(playback.togglePause).toHaveBeenCalledOnce();
+    model.togglePause();
+    expect(model.view.get()).toEqual({ s: 'recovering', attempt: 2, paused: true });
+    // OK on the picture, as on a film that plays.
+    model.press();
+    expect(playback.togglePause).toHaveBeenCalledTimes(3);
+    expect(model.view.get()).toEqual({ s: 'recovering', attempt: 2, paused: false });
+    playing(playback);
+    expect(model.view.get()).toEqual({ s: 'playing', muted: false, paused: false });
+  });
+
+  it('a film that played, its line broken: Pause is for how it opens again', () => {
+    const { model, playback } = setUp();
+    playing(playback);
+    playback.state.set({ s: 'recovering', ctx: playback.last(), attempt: 1 });
+    expect(model.view.get()).toEqual({ s: 'recovering', attempt: 1 });
+    model.pause();
+    expect(playback.togglePause).toHaveBeenCalledOnce();
+    expect(model.view.get()).toEqual({ s: 'recovering', attempt: 1, paused: true });
   });
 
   it('Play on a film paused long ago shows it playing while the stream opens again', () => {
@@ -1124,6 +1202,35 @@ describe('the info banner (US-23a; 05 §4.11.3)', () => {
     model.togglePause();
     expect(playback.togglePause).toHaveBeenCalledOnce();
     expect(model.controls.get()).toBe(true);
+  });
+
+  it('live, while it reconnects: Play takes the platform’s pause away, Pause gives that one back (AND-04)', () => {
+    const { model, playback } = setUp(CHANNEL);
+    playing(playback, { paused: true });
+    playback.state.set({ s: 'recovering', ctx: playback.last(), attempt: 1 });
+    expect(model.view.get()).toEqual({ s: 'recovering', attempt: 1, paused: true });
+    model.pause();
+    expect(playback.togglePause).not.toHaveBeenCalled();
+    model.play();
+    expect(playback.togglePause).toHaveBeenCalledOnce();
+    expect(model.view.get()).toEqual({ s: 'recovering', attempt: 1, paused: false });
+    model.play();
+    expect(playback.togglePause).toHaveBeenCalledOnce();
+    model.pause();
+    expect(playback.togglePause).toHaveBeenCalledTimes(2);
+    expect(model.view.get()).toEqual({ s: 'recovering', attempt: 1, paused: true });
+  });
+
+  it('live, while a channel that played reconnects: nothing to play or to pause, as before', () => {
+    const { model, playback } = setUp(CHANNEL);
+    playing(playback);
+    playback.state.set({ s: 'recovering', ctx: playback.last(), attempt: 1 });
+    for (const press of [() => model.togglePause(), () => model.play(), () => model.pause()]) {
+      press();
+      expect(model.banner.get()).toMatchObject({ title: 'Channel 501' });
+    }
+    expect(playback.togglePause).not.toHaveBeenCalled();
+    expect(model.view.get()).toEqual({ s: 'recovering', attempt: 1 });
   });
 
   it('leaves no timer behind: the banner’s and the controls’ go with the screen', () => {

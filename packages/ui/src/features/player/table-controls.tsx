@@ -21,7 +21,7 @@ import { FilmTable } from './film-table.tsx';
 import { HaltWords, useHalt } from './halt.tsx';
 import { handleKey, type KeyHost } from './keys.ts';
 import { LiveTable } from './live-table.tsx';
-import type { PlayerModel, PlayerView } from './player-model.ts';
+import { isPaused, type PlayerModel, type PlayerView } from './player-model.ts';
 import styles from './player.module.css';
 import { useSheets } from './sheets.ts';
 import type { TableLayout } from './table-layout.ts';
@@ -83,7 +83,7 @@ export function TableControls(props: TableControlsProps) {
   // Nothing is left to act on after a stop.
   const more = view.s === 'stopped' ? null : sheet;
   options.current = more;
-  const playing = view.s === 'playing' ? view : null;
+  const playing = view.s === 'playing' || view.s === 'recovering';
   const starting = useStore(model.stepped) && view.s === 'starting';
   const keys = !tv || props.pointed;
   const table = { model, view, layout, on, fullscreen, keys, more, halt, box };
@@ -119,8 +119,8 @@ export function TableControls(props: TableControlsProps) {
           </FocusZone>
         )}
         {halt !== null && <HaltWords halt={halt} layout={layout} />}
-        {!film && playing?.paused === true && <Resume model={model} />}
-        {film && layout === 'side' && (playing !== null || starting) && (
+        {!film && isPaused(view) && <Resume model={model} />}
+        {film && layout === 'side' && (playing || starting) && (
           <FocusZone
             id="transport"
             layout="row"
@@ -128,7 +128,7 @@ export function TableControls(props: TableControlsProps) {
             order={1}
             defaultChild="toggle"
           >
-            <Transport model={model} paused={playing?.paused === true} />
+            <Transport model={model} view={view} />
           </FocusZone>
         )}
         {film ? (

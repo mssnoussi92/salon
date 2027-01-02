@@ -73,6 +73,11 @@ export interface TouchHost {
   /** A new level; `done` when the finger lifts, inside its gesture (the sound may come on). */
   setVolume(level: number, done: boolean): void;
   hideControls(): void;
+  /**
+   * A drag in the low part of the picture: the controls come, and the time is `share` of the film further
+   * than it was at its start; the seek when the finger lifts, none when it is taken away.
+   */
+  drag(share: number, phase: 'start' | 'move' | 'end' | 'cancel'): void;
   /** The next (1) or previous (−1) channel, through the zapper (the banner at once), or film. */
   zap(step: 1 | -1): void;
 }
@@ -128,6 +133,11 @@ export function createPlayerTouch(host: TouchHost): PlayerTouch {
           : undefined;
     },
     zap: (step) => host.zap(step),
+    scrub(share, phase) {
+      // The bar comes up under the finger that holds it: nothing waits for a second tap.
+      if (phase === 'start') settle(0);
+      host.drag(share, phase);
+    },
   });
   return {
     gestures,

@@ -1,13 +1,17 @@
 package household.salon.app
 
+import android.media.AudioAttributes
 import android.media.AudioFocusRequest
 import android.media.AudioManager
 import android.os.Handler
 import android.os.HandlerThread
+import androidx.lifecycle.Lifecycle
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.CountDownLatch
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 
@@ -18,13 +22,20 @@ class OneSoundTest : WithStreams() {
     private val sounds = context.getSystemService(AudioManager::class.java)
 
     /** Another app, for Android: who asks is known by its listener. */
-    private fun another(gain: Int) = AudioFocusRequest.Builder(gain).setOnAudioFocusChangeListener {}.build().also {
-        assertEquals(AudioManager.AUDIOFOCUS_REQUEST_GRANTED, sounds.requestAudioFocus(it))
+    private fun another(gain: Int, heard: (Int) -> Unit = {}): AudioFocusRequest {
+        val other = AudioFocusRequest.Builder(gain).setOnAudioFocusChangeListener(heard).build()
+        assertEquals(AudioManager.AUDIOFOCUS_REQUEST_GRANTED, sounds.requestAudioFocus(other))
+        return other
     }
     private fun end(other: AudioFocusRequest) = sounds.abandonAudioFocusRequest(other)
 
     /** How often this app stands in Android's list of those who have the sound or wait for it. */
     private fun asked() = shell("dumpsys audio").lines().count { it.contains("pack: ${context.packageName} ") && it.contains("gain: ") }
+
+    /** The sounds of a film or a channel that Android has running now. */
+    private fun running() = sounds.activePlaybackConfigurations.count {
+        it.audioAttributes.contentType == AudioAttributes.CONTENT_TYPE_MOVIE
+    }
 
     /** Where a zap happens: on any other screen the sound goes as soon as nothing is open. */
     private fun goTo(place: String) {
@@ -91,6 +102,66 @@ class OneSoundTest : WithStreams() {
         tell("play", seq = 2)
         playingAgain(2)
         oneAtATime()
+    }
+
+    /** As the page opens a paused film, or a paused channel, whose line broke. Another app's music goes on meanwhile. */
+    @Test
+    fun aStreamThatOpensPausedShowsItsPictureWithoutASound() {
+        goTo("#/play/movie/1")
+        val lost = CopyOnWriteArrayList<Int>()
+        val music = another(AudioManager.AUDIOFOCUS_GAIN) { lost += it }
+        load(1, "movie/vod.mp4", more = ", startAtSec: 4, paused: true")
+        var most = 0
+        eventually("its first picture") {
+            most = maxOf(most, running())
+            heard().contains("player.firstFrame 1")
+        }
+        paused(1)
+        repeat(20) {
+            Thread.sleep(100)
+            most = maxOf(most, running())
+        }
+        assertEquals("player.tracks 1,player.firstFrame 1,player.paused 1", heard())
+        assertEquals("no sound of it", 0, most)
+        assertEquals("the music goes on", emptyList<Int>(), lost)
+        assertEquals("at its place", 4.0, sec(), 0.05)
+        assertEquals("the screen may sleep", false, isScreenKeptOn())
+
+        tell("play")
+        playing(1)
+        eventually("the time moves") { sec() > 4.4 }
+        assertTrue("${sec()}", sec() < 8)
+        eventually("its sound") { running() == 1 }
+        eventually("the music's end") { lost == listOf(AudioManager.AUDIOFOCUS_LOSS) }
+        end(music)
+
+        load(2, "live/live.ts", "live", ", paused: true")
+        eventually("its first picture") { heard().contains("player.firstFrame 2") }
+        paused(2)
+        Thread.sleep(2000)
+        assertEquals(heard(), false, heard().contains("player.playing 2"))
+        tell("play", seq = 2)
+        playing(2)
+        oneAtATime()
+    }
+
+    /** As when a call goes on: the page closes the stream it has paused, and the person leaves Salon. */
+    @Test
+    fun hiddenWithNothingOpenItWaitsForTheSoundNoLonger() {
+        goTo("#/play/live/1")
+        channel(1)
+        playing(1)
+        val voice = another(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT)
+        paused(1)
+        tell("release")
+        eventually("released") { heard().endsWith("player.released 1") }
+        Thread.sleep(3000)
+        assertEquals("the voice, and Salon that waits: another stream may follow", 2, asked())
+        app.moveToState(Lifecycle.State.CREATED)
+        eventually("only the voice", 10) { asked() == 1 }
+        end(voice)
+        Thread.sleep(500)
+        assertEquals("and nothing comes back to it", 0, asked())
     }
 
     @Test

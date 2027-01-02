@@ -81,14 +81,17 @@ function RowPlaceholder() {
 /** A category of the rail. */
 function categoryTile(model: BrowseModel) {
   return function CategoryTile({ item, control }: TileProps<BrowseEntry>) {
-    const selected = useStore(model.selected);
+    const { t } = useTranslator();
+    const isOpen = useStore(model.selected)?.id === item.id;
     const words = useRowWords(item);
     return (
       <CategoryRow
         control={control}
         {...words}
+        {...(isOpen ? item.salon?.whileOpen?.(t) : undefined)}
         {...(isFavourites(item) ? { icon: 'star-filled' as const } : {})}
-        selected={selected?.id === item.id}
+        sign={item.salon?.sign}
+        selected={isOpen}
         under={item.salon?.isUnder === true}
         onSelect={() => model.select(item.id)}
       />
@@ -229,6 +232,9 @@ function Rail({ model }: { readonly model: BrowseModel }) {
           layout={TV_CATEGORIES}
           entryIndex={() => selectedIn(model, shown)}
           onAction={onAction}
+          {...(model.origins && {
+            onHold: ({ index = -1 }) => model.origins?.hold(shown[index]?.id ?? '') === true,
+          })}
           brisk
           byHand
           pillText={pillText}

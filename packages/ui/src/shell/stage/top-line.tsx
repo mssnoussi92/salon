@@ -30,6 +30,8 @@ export interface LineLook {
   readonly accounts: string | undefined;
   readonly accountsIcon: string | undefined;
   readonly accountsWords: string | undefined;
+  /** The laptop's, for "All accounts": all of it or its first word, never an ellipsis. Else it is cut. */
+  readonly accountsAll?: string | undefined;
   /** The TV's: words that stand there only while the remote is on the control (05 §4.4). */
   readonly onFocus?: string | undefined;
   /** The TV's, with one account chosen of several: its name stays, on a ground of its own over the light. */
@@ -137,7 +139,11 @@ function Accounts(
         )}
       </span>
       {all ? (
-        <span class={words}>{translator.t('header.view.all')}</span>
+        <span
+          class={look.accountsAll === undefined ? words : cx(look.accountsWords, look.accountsAll)}
+        >
+          {translator.t('header.view.all')}
+        </span>
       ) : (
         <ProviderText as="span" text={account.nickname} class={words} />
       )}

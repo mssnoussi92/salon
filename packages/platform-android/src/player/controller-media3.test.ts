@@ -358,6 +358,48 @@ describe('a seek, a pause, and the app hidden', () => {
     expect(pc.state.get()).toMatchObject({ s: 'playing', paused: true });
   });
 
+  it('a paused film whose line breaks opens paused at its place: the app never says that it plays', async () => {
+    const { app, bridge, pc, play, player, clock } = await setup();
+    await play(film());
+    player.time(1800, 5400);
+    pc.togglePause();
+    await flush();
+    let plays = 0;
+    bridge.on('player.playing', () => (plays += 1));
+    player.fail({ kind: 'network', code: 2001 });
+    await flush();
+    await clock.advance(1_000);
+    await flush();
+    expect(player.open).toMatchObject({ seq: 2, startAtSec: 1800, paused: true });
+    expect(pc.state.get()).toMatchObject({ s: 'playing', paused: true });
+    expect(player.paused).toBe(true);
+    expect(plays).toBe(0);
+    pc.togglePause();
+    await flush();
+    expect(pc.state.get()).toMatchObject({ s: 'playing', paused: false });
+    expect(plays).toBe(1);
+    expect(player.mostOpen).toBe(1);
+    expect(app.refused).toEqual([]);
+  });
+
+  it('a channel that a call paused, and whose line breaks: paused, and let go 30 s after it played', async () => {
+    const { app, pc, play, player, clock } = await setup();
+    await play(channel());
+    app.say({ type: 'player.paused', seq: 1 });
+    await flush();
+    await clock.advance(20_000);
+    player.fail({ kind: 'network', code: 2001 });
+    await flush();
+    await clock.advance(1_000);
+    await flush();
+    expect(player.open).toMatchObject({ seq: 2, paused: true });
+    expect(pc.state.get()).toMatchObject({ s: 'playing', paused: true });
+    await clock.advance(9_000);
+    await flush();
+    expect(pc.state.get()).toEqual({ s: 'idle' });
+    expect(player.open).toBeNull();
+  });
+
   it('hidden: the page lets the stream go before the app has to, and nothing opens after', async () => {
     const { pc, play, player, app } = await setup();
     await play(channel());

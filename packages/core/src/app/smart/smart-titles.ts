@@ -4,6 +4,7 @@
 import { fail, type SmartFilter, type SmartKind } from '../../domain/index.ts';
 import { derived, writable, type ReadableStore } from '../../ports/index.ts';
 import { keyCopies } from '../sources/cards/join.ts';
+import { joinsCopies } from '../sources/taking-part.ts';
 import { createAccountTitles, isSameIndex, type AccountPage } from './account-titles.ts';
 import { askedAccounts } from './household.ts';
 import { SMART_PAGES } from './limits.ts';
@@ -26,6 +27,7 @@ export function createSmartTitles(deps: SmartTitlesDeps): SmartTitles {
   const titles = createAccountTitles(deps);
   const rails = createSmartRails(deps);
   const asked = askedAccounts(deps);
+  const joins = joinsCopies(deps.view);
 
   /** Decided when the section opens, like its rail: a companion that comes later changes nothing. */
   const isOffered = { movie: writable(titles.isThere()), series: writable(titles.isThere()) };
@@ -78,7 +80,7 @@ export function createSmartTitles(deps: SmartTitlesDeps): SmartTitles {
       if (kept?.key !== key) {
         kept?.list.drop();
         const list = createSmartList({
-          ...{ deps, pages, titles, asked },
+          ...{ deps: { ...deps, view: { ...deps.view, together: joins } }, pages, titles, asked },
           of: (account) => titles.of(account, entry.filter),
           answered: (counts) => {
             rails.answered(entry, counts);
@@ -104,7 +106,7 @@ export function createSmartTitles(deps: SmartTitlesDeps): SmartTitles {
           hasMore: given < total,
         })),
         {
-          together: deps.view.together.get(),
+          together: joins.get(),
           wanted: pages.homeCards,
           maxCards: pages.homeCards,
         },

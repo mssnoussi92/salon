@@ -22,7 +22,7 @@ import {
   type Saved,
 } from '../sources/accounts-view.test-support.ts';
 import { createLibraryLanguages } from '../sources/library-languages.ts';
-import { takingPartOf } from '../sources/taking-part.ts';
+import { areTogether, takingPartOf } from '../sources/taking-part.ts';
 
 /** `FR AR` as the switches say it. */
 export const showing = (languages: string): ContentLanguageSelection => ({
@@ -67,7 +67,10 @@ export async function setupHousehold({
   // --- All accounts, or the one in use ---
   const isAll = writable(true);
   const takingPart = derived([session.accounts], ([views]) => takingPartOf(views));
-  const together = derived([isAll, takingPart], ([all, ids]) => all && ids.length > 1);
+  const together = derived(
+    [isAll, takingPart, session.accounts],
+    ([all, ids, views]) => all && areTogether(views, ids),
+  );
 
   // --- What each library shows ---
   const own = createContentLanguageService({

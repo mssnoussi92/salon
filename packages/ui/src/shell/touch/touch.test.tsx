@@ -122,6 +122,40 @@ describe('the title’s line (05 §3.6, §4.4)', () => {
     expect(s.path()).toBe('/home');
   });
 
+  it('a title that is a key, and a key beside it, before the accounts (05 §4.7.1)', async () => {
+    viewport(884, 1104);
+    const says = await start();
+    const [opens, beside] = [vi.fn(), vi.fn()];
+    sync(() =>
+      says.home.set({
+        title: {
+          title: 'Arabic',
+          opens: { name: 'Arabic · Languages', isOpen: false, onPress: opens },
+          beside: {
+            ...{ icon: 'filter', text: 'Comedy +1', isOn: true },
+            ...{ name: 'Filters: comedy, rated 7+', isOpen: true, onPress: beside },
+          },
+        },
+      }),
+    );
+    const keys = [...(s.line()?.querySelectorAll('button') ?? [])];
+    expect(keys.map((key) => plain(key.getAttribute('aria-label')))).toEqual([
+      'Arabic · Languages',
+      'Filters: comedy, rated 7+',
+      'Account: Living room',
+    ]);
+    expect(keys.map((key) => key.getAttribute('aria-expanded'))).toEqual([
+      'false',
+      'true',
+      'false',
+    ]);
+    expect(plain(keys[0]?.textContent)).toBe('Arabic');
+    expect(plain(keys[1]?.textContent)).toBe('Comedy +1');
+    sync(() => keys[0]?.click());
+    sync(() => keys[1]?.click());
+    expect([opens, beside].map((each) => each.mock.calls.length)).toEqual([1, 1]);
+  });
+
   it('⋯: the page’s own act, else the category’s choices in a sheet that follows them', async () => {
     viewport(412, 915);
     const says = await start();

@@ -14,7 +14,7 @@ Salon plays IPTV from accounts the household buys elsewhere. Courts draw the lin
    - One account is never fanned out to several viewers.
    - The relay (Later) opens at most **one upstream stream per account** and **stores nothing**.
 4. **No circumvention.** No DRM removal, no geo-unblocking, no credential sharing. Provider tokens are followed normally, never stripped or rewritten.
-5. **No third parties at run time.** No analytics, crash reporting or CDNs (`SEC-01`, `SEC-05`). (amended 2026-12-25, [OD-29](../decisions-log.md): one exception, the film database TMDB, asked by the home server and never by a device, with the owner's own key. A title, its year or its TMDB number leaves the house, nothing else; without a key nothing is asked: [ADR-0024](0024-salon-categories.md) §9.)
+5. **No third parties at run time.** No analytics, crash reporting or CDNs (`SEC-01`, `SEC-05`). (amended 2026-12-25, [OD-29](../decisions-log.md): one exception, the film database TMDB, asked by the home server and never by a device, with the owner's own key. A title, its year or its TMDB number leaves the house, nothing else; without a key nothing is asked: [ADR-0024](0024-salon-categories.md) §9.) (amended 2027-01-02, [OD-36](../decisions-log.md), AM-84: also an actor's number, and the actors' photos, from TMDB's image server; still asked by the home server and never by a device, now when a page opens: ADR-0024 §9.2.)
 6. **A disclaimer** on the first-launch screen and in About.
 7. **Recording stays parked.** It contradicts "the relay stores nothing". (amended 2026-12-22, [OD-21](../decisions-log.md): films and episodes may be kept on the phone, on the phone only, for the household's own use; nothing is kept on the server. The way is the Android app, on a phone or a tablet: [ADR-0021](0021-android-app.md) §8.)
 
@@ -35,3 +35,4 @@ Salon plays IPTV from accounts the household buys elsewhere. Courts draw the lin
 | 2026-12-25 | Item 7 names the way: the Android app's downloads, in its private storage, never on a TV (ADR-0021 §8). No rule changes. | `AND-01`; OD-22; ADR-0021; AM-47 |
 | 2026-12-25 | Item 5: one exception, TMDB, asked by the home server only. In force when ADR-0024 is accepted. | AM-49; OD-29 item 3; ADR-0024 §9 |
 | 2026-12-25 | Item 1: one image besides the app's own icons, TMDB's logo in About, by its hash. | AM-66; OD-29 item 3; `CMP-06` 5b |
+| 2027-01-02 | Item 5: the same exception has the actors, their roles and their photos, asked by the home server when a page opens: ADR-0024 §9.2. | AM-84; OD-33, OD-36; `UI-23` |

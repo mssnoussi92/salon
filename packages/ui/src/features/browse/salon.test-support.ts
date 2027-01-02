@@ -105,6 +105,9 @@ export interface FakeSalonTitles extends SalonTitleLists {
   readonly view: Mock<SalonTitleLists['view']>;
 }
 
+/** The stand-in's own mark of the filters an entry opens with: the real one says them in `where`. */
+export type FilteredEntry = SalonEntry & { readonly filteredBy?: string };
+
 export function fakeSalonTitles(first: SalonRailState = { s: 'loading' }): FakeSalonTitles {
   const rail = writable(first);
   const titles = new Map<string, WritableStore<SalonTitlesState>>();
@@ -115,7 +118,8 @@ export function fakeSalonTitles(first: SalonRailState = { s: 'loading' }): FakeS
   };
   const idOf = (entry: SalonEntry, row?: SalonRow | null): string =>
     row?.lists?.key ??
-    (row?.by.by === 'theme' ? `${entry.category.id}/${row.by.id}` : entry.category.id);
+    (row?.by.by === 'theme' ? `${entry.category.id}/${row.by.id}` : entry.category.id) +
+      ((entry as FilteredEntry).filteredBy ?? '');
   let held: SalonCategoryId | null = null;
   const sections = { now: 0 };
   const asked: string[] = [];

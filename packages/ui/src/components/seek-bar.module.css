@@ -110,6 +110,10 @@
   transform: scale(1.5);
 }
 
+.seek.held .thumb {
+  transform: scale(1.5);
+}
+
 .seek:focus .time {
   opacity: 1;
 }
@@ -121,9 +125,19 @@
   box-shadow: none;
 }
 
-/* The pointer seeks (US-42 AC3): the page doesn't pan or zoom under a dragging finger. */
+/* Held: the time stands above the fingertip that covers the thumb. */
+.seek.held .time {
+  bottom: 2rem;
+  font-size: var(--type-body-size);
+  line-height: var(--type-body-line);
+  opacity: 1;
+}
+
+/* The pointer seeks (US-42 AC3): the page doesn't pan or zoom under a dragging finger. The bar says itself that
+   it takes the pointer: the player's controls let it through to the picture, all but what says so. */
 .scrub {
   cursor: pointer;
+  pointer-events: auto;
   /* stylelint-disable-next-line plugin/no-unsupported-browser-features -- desktop Safari has no touch to act on; iOS Safari applies it */
   touch-action: none;
 }

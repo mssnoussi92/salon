@@ -34,6 +34,8 @@ export interface OrnamentProps {
   readonly title: string;
   /** `plate` (default): the title on a linen plate at the foot. `none` where it stands beside it. */
   readonly label?: 'plate' | 'none';
+  /** Before the title on the plate, its place in an ordered list: "12." (05 §4.7.1). */
+  readonly rank?: string | null | undefined;
   /** After the title on the plate, in soft ink, on touch and desktop. */
   readonly year?: string | undefined;
   /**
@@ -46,7 +48,8 @@ export interface OrnamentProps {
 }
 
 /** It fills its box, which is `position: relative`, clips it, and is no taller than 2:3. */
-export function Ornament({ title, label = 'plate', year, next, children }: OrnamentProps) {
+export function Ornament(props: OrnamentProps) {
+  const { title, label = 'plate', rank, year, next, children } = props;
   const { way, arrangement } = ornamentOf(title, next);
   const outer = ROWS[arrangement >> 2] ?? 'arch';
   const inner = ROWS[arrangement & 3] ?? 'arch';
@@ -66,6 +69,7 @@ export function Ornament({ title, label = 'plate', year, next, children }: Ornam
           {children}
           <span class={styles.plate}>
             <bdi class={styles.title} dir="auto">
+              {rank != null && <span class={styles.year}>{`${rank} `}</span>}
               {title}
               {year !== undefined && <span class={styles.year}>{` ${year}`}</span>}
             </bdi>

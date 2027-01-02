@@ -8,7 +8,8 @@
 // - the owner's key goes in the `Authorization` header and nowhere else. An address, a title or the
 //   key is in no failure: that is a code. This file logs nothing.
 //
-// The worker of a stretch has one (tmdb-worker.ts).
+// The worker of a stretch has one (tmdb-worker.ts), and the pages that are opened have another, on a
+// connection of their own (../people/people.ts).
 import { Agent, request } from 'node:https';
 import type { IncomingMessage } from 'node:http';
 import { gunzipSync } from 'node:zlib';
@@ -66,6 +67,8 @@ export interface TmdbClientDeps {
   /** The owner's key, "API Read Access Token" at TMDB. */
   readonly token: string;
   readonly clock: Clock;
+  /** Of text, once unzipped. Default: `MAX_ANSWER_BYTES`. */
+  readonly maxAnswerBytes?: number;
   /** A test's, which connects to a server of its own. */
   readonly agent?: Agent;
   /** In a worker that can be ended, for each answer that is unzipped (worker-end.ts). */
@@ -83,21 +86,21 @@ const REFUSED: Readonly<Record<number, Code>> = {
 };
 
 /** The body as it came, or undefined as soon as it is too large. */
-async function bodyOf(response: IncomingMessage): Promise<Buffer | undefined> {
+async function bodyOf(response: IncomingMessage, most: number): Promise<Buffer | undefined> {
   const chunks: Buffer[] = [];
   let bytes = 0;
   for await (const chunk of response as AsyncIterable<Buffer>) {
     bytes += chunk.length;
-    if (bytes > MAX_ANSWER_BYTES) return undefined;
+    if (bytes > most) return undefined;
     chunks.push(chunk);
   }
   return Buffer.concat(chunks);
 }
 
 /** Undefined for one that would be too large. */
-function unzipped(body: Buffer): Buffer | undefined {
+function unzipped(body: Buffer, most: number): Buffer | undefined {
   try {
-    return gunzipSync(body, { maxOutputLength: MAX_ANSWER_BYTES });
+    return gunzipSync(body, { maxOutputLength: most });
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code === 'ERR_BUFFER_TOO_LARGE') return undefined;
     throw error;
@@ -133,6 +136,7 @@ export const pause = (
 export function createTmdbClient({
   token,
   clock,
+  maxAnswerBytes = MAX_ANSWER_BYTES,
   agent = new Agent({ keepAlive: true, maxSockets: 1 }),
   unbroken = (make) => make(),
 }: TmdbClientDeps): TmdbClient {
@@ -170,12 +174,12 @@ export function createTmdbClient({
         return { ok: false, error: { code: 'limited', waitMs } };
       }
       if (status !== 200) return failed(REFUSED[status] ?? 'unavailable');
-      const body = await bodyOf(response);
+      const body = await bodyOf(response, maxAnswerBytes);
       if (body === undefined) return failed('too-large');
       isWhole = true;
       bytes += body.length;
       const isZipped = headers['content-encoding']?.toLowerCase() === 'gzip';
-      const text = isZipped ? unbroken(() => unzipped(body)) : body;
+      const text = isZipped ? unbroken(() => unzipped(body, maxAnswerBytes)) : body;
       return text === undefined ? failed('too-large') : parsed(text);
     } finally {
       // Its connection too. One whose answer was read whole is kept for the next request.

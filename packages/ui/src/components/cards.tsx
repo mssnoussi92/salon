@@ -46,6 +46,8 @@ export interface PosterCardProps extends CardAccountProps {
   readonly control: ControlBinding;
   /** The clean title (provider text, `dir="auto"`): one line on TV, two on the phone. */
   readonly title: string;
+  /** Before the title, its place in an ordered list: "12." (05 §4.7.1). */
+  readonly rank?: string | null | undefined;
   /** Kept at the end of the title line: the year (05 §4.7). */
   readonly year?: string;
   /** The poster URL; omitted or failed: the ornament, with the title and the year on its plate. */
@@ -95,6 +97,7 @@ export function PosterCard(props: PosterCardProps) {
       <span class={props.bare === true ? UTILITY_CLASSES.visuallyHidden : styles.words}>
         {/* Without a picture the title stands on the ornament's plate: here for screen readers only. */}
         <span class={picture.missing ? UTILITY_CLASSES.visuallyHidden : styles.titleLine}>
+          {props.rank != null && <span class={styles.rank}>{props.rank} </span>}
           <ProviderText text={title} as="span" class={styles.title} />
           {props.year !== undefined && <span class={styles.year}>{props.year}</span>}
         </span>
@@ -112,6 +115,7 @@ export function PosterCard(props: PosterCardProps) {
           {...POSTER}
           picture={picture}
           titled
+          rank={props.rank}
           year={props.year}
           next={props.next}
         >

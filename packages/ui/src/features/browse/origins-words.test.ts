@@ -1,6 +1,6 @@
 // What the places and the rows of the rail by language and by year are called (UI-22; 05 §4.7.1's table of
 // words), in both languages: among the others, by themselves, and on the wall.
-import type { OriginEntry, OriginPlace, OriginRow } from '@salon/core/app';
+import type { OriginEntry, OriginFilters, OriginPlace, OriginRow } from '@salon/core/app';
 import { salonCategoryOf } from '@salon/core/domain';
 import { describe, expect, it } from 'vitest';
 import { createI18n } from '../../i18n/create-i18n.ts';
@@ -74,5 +74,63 @@ describe('the rows', () => {
     expect(names.entry(entry('all', nineties), t)).toBe('1990–1999');
     expect(names.entry(entry('all', { by: 'all' }), t)).toBe('All languages');
     expect(names.entry(entry('all', { by: 'best' }), t)).toBe('Top 500');
+  });
+});
+
+describe('the filters that are on', () => {
+  const on = (
+    genres: OriginFilters['genres'],
+    ratingMin: OriginFilters['ratingMin'] = null,
+    availableIn: OriginFilters['availableIn'] = null,
+  ): OriginFilters => ({ genres, ratingMin, availableIn });
+
+  it.each([
+    ['en-GB', on(['comedy']), 'Comedy', 'Comedy', '1 filter'],
+    ['en-GB', on(['comedy'], 7), 'Comedy +1', 'Comedy, rated 7+', '2 filters'],
+    ['en-GB', on([], 8), 'Rated 8+', 'Rated 8+', '1 filter'],
+    ['en-GB', on([], 7, 'fr'), '2 filters', 'Rated 7+, in French', '2 filters'],
+    ['fr-FR', on(['comedy'], 7, 'ar'), 'Comédie +2', 'Comédie, note 7+, en arabe', '3 filtres'],
+    ['fr-FR', on([], 7), 'Note 7+', 'Note 7+', '1 filtre'],
+    ['fr-FR', on([], 7, 'ar'), '2 filtres', 'Note 7+, en arabe', '2 filtres'],
+    ['fr-FR', on(['comedy', 'drama']), 'Comédie +1', 'Comédie, drame', '2 filtres'],
+  ] as const)('%s, %o', async (language, filters, short, whole, count) => {
+    const { names, t } = await inLanguage(language);
+    expect(names.filters(filters, 'ar', t)).toMatchObject({ short, whole, count });
+  });
+
+  it('each by itself, and the filters without it', async () => {
+    const { names, t } = await inLanguage('en-GB');
+    const all = on(['comedy', 'drama'], 7, 'fr');
+    expect(names.filters(all, 'ar', t)?.each).toEqual([
+      { words: 'Comedy', without: on(['drama'], 7, 'fr') },
+      { words: 'Drama', without: on(['comedy'], 7, 'fr') },
+      { words: 'Rated 7+', without: on(['comedy', 'drama'], null, 'fr') },
+      { words: 'In French', without: on(['comedy', 'drama'], 7) },
+    ]);
+    // What one reads or hears there takes the place of the last.
+    expect(names.filters(all, 'sub', t)?.each).toHaveLength(3);
+  });
+
+  it.each([
+    ['en-GB', 'movie', 'See the films, See the 38 films, See the film'],
+    ['en-GB', 'series', 'See the series, See the 38 series, See the series'],
+    ['fr-FR', 'movie', 'Voir les films, Voir les 38 films, Voir le film'],
+    ['fr-FR', 'series', 'Voir les séries, Voir les 38 séries, Voir la série'],
+  ] as const)('%s, %s: the key that closes the sheet', async (language, kind, said) => {
+    const { names } = await inLanguage(language, kind);
+    const see = names.say().see[kind];
+    expect([see(null, 38), see('38', 38), see('1', 1)].join(', ')).toBe(said);
+  });
+
+  it.each([
+    ['en-GB', 'All languages, Arabic, Egypt, Tunisia, Gulf, Syria, Lebanon'],
+    ['fr-FR', 'Toutes les langues, Arabe, Égypte, Tunisie, Golfe, Syrie, Liban'],
+  ])('%s: a country beside them is said without its language', async (language, said) => {
+    const { names, t } = await inLanguage(language);
+    expect(
+      PLACES.slice(0, 6)
+        .map((place) => names.beside(place, t))
+        .join(', '),
+    ).toBe(said);
   });
 });

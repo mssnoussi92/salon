@@ -218,6 +218,14 @@ describe('Select', () => {
     expect(k.item('from').hasAttribute('aria-label')).toBe(false);
   });
 
+  it('without a label the value says it all, and the name what it is (the filters, 05 §4.7.1)', () => {
+    k = kit();
+    const name = 'Filters: comedy, rated 7+';
+    k.show(<Select id="filters" value="Comedy +1" name={name} onOpen={() => undefined} />);
+    expect(k.item('filters').textContent).toBe('Comedy +1');
+    expect(k.item('filters').getAttribute('aria-label')).toBe(name);
+  });
+
   it('expanded while its menu is open', () => {
     k = kit();
     k.show(<Select id="sort" label="Sort" value="A–Z" onOpen={() => undefined} expanded />);

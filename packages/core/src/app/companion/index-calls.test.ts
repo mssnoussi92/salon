@@ -1,7 +1,13 @@
 // The index's calls (CORE-01e; ADR-0011 §1; 03 §6.2): what goes to the companion, and what each
 // answer means. A transport the test answers: the routes are CMP-03a's. Placeholders only (rule 2).
 import { describe, expect, expectTypeOf, it } from 'vitest';
-import { fail, parseIndexId, type IndexId } from '../../domain/index.ts';
+import {
+  fail,
+  parseIndexId,
+  parsePersonId,
+  type IndexId,
+  type PersonId,
+} from '../../domain/index.ts';
 import type {
   CompanionClient,
   HttpRequest,
@@ -233,6 +239,23 @@ describe('what the rail of films and series asks (US-74)', () => {
     const request: TitlesRequest = { ...FILTER, where: { origins: ['ar'] }, order: 'top' };
     await expect(calls.titles(INDEX, request)).resolves.toEqual(top);
     expect(JSON.parse(String(requests[0]?.body))).toEqual(request);
+  });
+});
+
+describe('the titles with an actor (US-75)', () => {
+  it('have the time that the film database has of the home server', async () => {
+    const person = parsePersonId('fedcba9876543210fedcba9876543210') as PersonId;
+    const { calls, requests } = setup(answer(200, { ...PAGE, scores: [2024] }));
+    await calls.titles(INDEX, { ...FILTER, where: { person }, order: 'year' });
+    await calls.titles(INDEX, { ...FILTER, order: 'year' });
+    expect(requests.map(({ timeoutMs, maxBytes }) => [timeoutMs, maxBytes])).toEqual([
+      [12_000, 256 * 1_024],
+      [3_000, 256 * 1_024],
+    ]);
+    expect(JSON.parse(String(requests[0]?.body))).toMatchObject({
+      where: { person },
+      order: 'year',
+    });
   });
 });
 

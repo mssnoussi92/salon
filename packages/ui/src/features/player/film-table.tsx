@@ -60,6 +60,8 @@ function useRuns(model: PlayerModel, view: PlayerView) {
   const playing = view.s === 'playing' ? view : null;
   return {
     runs: playing !== null || starting,
+    /** The keys in the middle. While it reconnects: play or pause alone, for how it will open. */
+    hasTransport: playing !== null || starting || view.s === 'recovering',
     paused: playing?.paused === true,
     buffering: starting || playing?.buffering === true,
   };
@@ -106,7 +108,7 @@ function Clock() {
 function FilmWordsView(props: FilmTableProps) {
   const { model, view, layout, host } = props;
   const { t, format } = useTranslator();
-  const { runs, paused, buffering } = useRuns(model, view);
+  const { runs, hasTransport, paused, buffering } = useRuns(model, view);
   const { position, duration } = useStore(model.time);
   const reached = (
     <span class={cx(styles.time, tabularNums)} aria-hidden="true">
@@ -133,7 +135,7 @@ function FilmWordsView(props: FilmTableProps) {
           order={1}
           defaultChild="toggle"
         >
-          {runs && <Transport model={model} paused={paused} />}
+          {hasTransport && <Transport model={model} view={view} />}
         </FocusZone>
       </div>
     );
@@ -274,7 +276,7 @@ function Onward(props: {
 
 export function FilmTable(props: FilmTableProps) {
   const { model, view, layout, fullscreen, files, more, halt } = props;
-  const { runs, paused } = useRuns(model, view);
+  const { hasTransport } = useRuns(model, view);
   const wide = isWide(layout);
   const tv = layout === 'tv';
   const tall = isTall(layout);
@@ -303,7 +305,7 @@ export function FilmTable(props: FilmTableProps) {
         <>
           {!tall && layout !== 'side' && halt === null && props.keys && (
             <span class={styles.buttons}>
-              {runs && <Transport model={model} paused={paused} />}
+              {hasTransport && <Transport model={model} view={view} />}
             </span>
           )}
           {model.episode && <Onward model={model} order={1} listed={listed} back={props.keys} />}

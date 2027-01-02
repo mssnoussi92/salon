@@ -103,6 +103,7 @@ internal class Bridge(private val shell: Shell, private val log: (String) -> Uni
                     container = message.text("container").orEmpty(),
                     startAtSec = message.fields["startAtSec"] as? Double ?: 0.0,
                     muted = message.fields["muted"] == true,
+                    paused = message.fields["paused"] == true,
                 )
                 if (!lock.load(load)) refuse(Read.Refusal(message.id, "invalid", listOf("seq")))
             }
@@ -259,7 +260,7 @@ internal class Bridge(private val shell: Shell, private val log: (String) -> Uni
 
     companion object {
         const val OLDEST = 1L
-        const val NEWEST = 1L
+        const val NEWEST = 2L
         private const val MOST_BYTES = 10L * 1024 * 1024
     }
 }

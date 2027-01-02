@@ -981,7 +981,9 @@ interface EngineEvents {
 interface PlayerEngine {
   /** Starts playback and resolves on the first rendered frame. Rejects with an EngineFailure (an Error carrying the
    *  EngineError); 'blocked' when the platform wants a user gesture, and the controller retries muted. */
-  load(src: PlaybackSource, o: { startAtSec?: number; muted?: boolean; signal: AbortSignal }): Promise<void>;
+  load(src: PlaybackSource, o: { startAtSec?: number; muted?: boolean;
+    paused?: boolean;                   // open without playing (AM-85); an engine that can't plays, and the controller pauses it
+    signal: AbortSignal }): Promise<void>;
   play(): Promise<void>;                // resumes after pause()
   pause(): void; paused(): boolean; setMuted(muted: boolean): void; seek(sec: number): void;
   position(): number; duration(): number | undefined;
@@ -1157,6 +1159,7 @@ interface ServerCapabilities {
               titles: boolean;                         // index.titles; an older companion doesn't say it: false
               salonTitles: boolean;                    // … and what Salon's own categories ask of it (US-72); the same
               titleOrigins: boolean;                   // index.shelves, and what that rail asks of `titles` (US-74); the same
+              people: boolean;                         // `people`, and what an actor's page asks of `titles` (US-75); false without the film database's key
               qaSink: boolean };                       // qaSink: staging instance only
   appOrigins: { lan?: string; tailnet?: string };    // this channel's origins, for the handoff QR code
 }
@@ -1192,6 +1195,12 @@ interface CompanionClient {
     items(indexId: IndexId, kind: CatalogueKind, categoryId: string, page: { offset: number; limit: number },
           signal?: AbortSignal): Promise<CategoryItemsPage>;
   };
+  /** The actors (US-75; ADR-0024 §9.2). 503: the film database is silent or wants a pause, never an empty answer. */
+  people: {
+    cast(indexId: IndexId, req: CastRequest, signal?: AbortSignal): Promise<Cast>;
+    person(person: PersonId, signal?: AbortSignal): Promise<Person>;
+    photo(person: PersonId, size: 'row' | 'window', signal?: AbortSignal): Promise<PersonPhoto>;
+  };
 }
 interface SearchRequest { q: string; kinds: CatalogueKind[];
   excludeCategoryIds: Partial<Record<CatalogueKind, string[]>>;   // per kind: category IDs are unique only within a kind
@@ -1203,12 +1212,13 @@ interface TitlesRequest { kind: SmartKind;
   where: SmartWhere | null;                          // core/domain/smart: the filter, its years fixed; null: no title by a filter
   alsoIn?: string[]; alsoMarkedAdult?: true;         // US-72, with null: titles of these categories (≤ 1,000), or marked adult
   unsaid?: true; countGenres?: boolean;              // US-72: of `where`, only titles without a language; how many each genre has
-  order?: 'top';                                     // US-74: the best first, and only those with a score; absent: newest first
+  order?: 'top' | 'year';                            // US-74: the best first, and only those with a score; US-75: by year, those without one last; absent: newest first
   excludeCategoryIds: string[]; includeAdultItems: boolean; offset: number; limit: number }
 interface TitlesPage { items: (ItemSummary & { langTags: LangTag[] })[]; total: number; builtAt: number;
   filledAt?: number;                                 // with builtAt: which writing of the index; the film database went over it (CMP-08)
   genres?: Partial<Record<GenreId, number>>;         // for countGenres
-  scores?: number[] }                                // for 'top', one a title: puts several accounts' pages in one order, never kept
+  scores?: number[];                                 // for an order, one a title (for 'year' the year, or 0): puts several accounts' pages in one order, never kept
+  isSorted?: false }                                 // US-75, for `where.person`, beside an empty page: nobody can tell yet, which is no "none"
 /** US-74. `where` of a TitlesRequest has for it: origins?: TitleOrigin[], regions?: ArabRegion[], undated?: true. */
 type TitleOrigin = 'ar' | 'fr' | 'en' | 'turkish' | 'asian' | 'indian' | 'spanish' | 'other' | 'unsaid';   // domain/salon
 type ArabRegion = 'egypt' | 'tunisia' | 'gulf' | 'levant';
@@ -1223,11 +1233,17 @@ interface Shelves { isSorted: boolean;               // false: by the names of i
   shelves: Shelf[];
   languages: Partial<Record<SmartLanguage, number>>; // "Subtitled", "Dubbed into Arabic", "available in": each in the place of `where.languages`
   markedAdult?: number }                             // for countMarkedAdult
+/** US-75. `where` of a TitlesRequest has for it: person?: PersonId, which is an ID of the home server's (domain/ids). */
+interface CastRequest { kind: SmartKind; itemId: string }
+interface CastMember { person: PersonId; name: string; role?: string; hasPhoto: boolean }   // as the film database writes them
+interface Cast { people: CastMember[]; isSorted?: false }   // ≤ 20, in the order of the credits
+interface Person { name: string; hasPhoto: boolean }
+interface PersonPhoto { type: 'image/jpeg'; data: string }   // base64: a client reads text alone (HttpResponse)
 interface CategoryItemsPage { items: ItemSummary[]; total: number }
 ```
 > **The contract is made** (`CORE-01c`, 2026-12-22): `core/ports/companion.ts` and `core/schemas/companion.ts` hold the block above, version 2 only, and the phone, the TV and the companion use that one schema ([ADR-0012](adr/0012-phone-to-tv-account-handoff.md) §3).
 
-**The web makes the client in parts.** `createCompanionClient` (`CORE-12`) asks for the capabilities at start and is in the first download. `handoff` is `createHandoffCalls` (`core/app/handoff`, `CORE-17`), in the lazy chunk of S04 and S05, because it brings Valibot. `index` is `createIndexCalls` (`core/app/companion`, `CORE-01e`), for the lazy chunk of what searches (`CORE-16`): `ensure`, `status`, `cancel`, `search`, `titles` (`US-64`) and `shelves` (`US-74`). `items` is the data worker's (`core/data/index-pages.ts`, `CMP-05`; §3.4.2), without Valibot because the worker counts in the first download. While another account's build runs, `ensure` rejects with `COMPANION_UNAVAILABLE`, `httpStatus: 503` and `retryAfterMs`: not "no companion", but "ask again then". With `onceADay` (`US-72`; ADR-0011 §1) it may also reject with `httpStatus: 409`: the provider's server had its build of the day, and `retryAfterMs` is what is left of it.
+**The web makes the client in parts.** `createCompanionClient` (`CORE-12`) asks for the capabilities at start and is in the first download. `handoff` is `createHandoffCalls` (`core/app/handoff`, `CORE-17`), in the lazy chunk of S04 and S05, because it brings Valibot. `index` is `createIndexCalls` (`core/app/companion`, `CORE-01e`), for the lazy chunk of what searches (`CORE-16`): `ensure`, `status`, `cancel`, `search`, `titles` (`US-64`) and `shelves` (`US-74`). `people` is `createPeopleCalls` (the same folder, `UI-23`), for the chunk of what shows actors. `items` is the data worker's (`core/data/index-pages.ts`, `CMP-05`; §3.4.2), without Valibot because the worker counts in the first download. While another account's build runs, `ensure` rejects with `COMPANION_UNAVAILABLE`, `httpStatus: 503` and `retryAfterMs`: not "no companion", but "ask again then". With `onceADay` (`US-72`; ADR-0011 §1) it may also reject with `httpStatus: 409`: the provider's server had its build of the day, and `retryAfterMs` is what is left of it.
 
 **`features.handoff` is the one flag for the whole feature.** The companion sets it to `true` once its handoff module runs (`CMP-02`); `CMP-01`'s skeleton answers `false`. The client shows an entry point, a button or a menu row of the handoff only while it's `true` (05 §4.3); `null` capabilities (a 404, no answer) count as `false`. `appOrigins.tailnet` gives the QR code's address; without it the TV shows the code alone.
 
@@ -1236,6 +1252,8 @@ interface CategoryItemsPage { items: ItemSummary[]; total: number }
 **`features.salonTitles` is the same for what Salon's own categories ask of that route** (`US-72`; ADR-0024 §6): `where: null`, `alsoIn`, `alsoMarkedAdult`, `unsaid`, `countGenres`. While it is `false`, or absent, a device sends none of them and reads the lists by name. Ours answers `true` since `US-72`'s PR 5. A companion from before refuses such a request (400, with the names of the parts): an answer without them would be another category's. A device from before sends what it always did, and gets the same page.
 
 **`features.titleOrigins` is the one flag for films and series by where they were made** (`US-74`; ADR-0024 §6.1): the route `shelves`, and in a request for titles `origins`, `regions` and `undated` of its `where`, and `order`. **Later parts need no new version of the contract:** each is optional, in an answer a device of before drops it, and in a request it is sent only behind a flag of its own.
+
+**`features.people` is the one flag for the actors** (`US-75`; ADR-0024 §9.2): the calls of `people`, and in a request for titles `person` of its `where` and the order `year`. Ours says `true` while it has a key that the film database hasn't refused and About names it. **What an error is about:** 503 is the film database, also in a request for titles with a `person`, so whoever asks several accounts stops at the first one (it is asked before the index, so an account without an index has the 503 too); 404 is no such index, or nobody of that ID, or no photo; in a request for titles, where a 404 says "no such index", an ID that the home server never gave is a 400, and somebody whom the film database has no more gets an empty page; 429 is the home server's own limit, which says nothing of them nor of the film database: again after `retryAfterMs`. These calls and such a request have 12 s, where the home server gives the film database 10.
 
 The bodies that cross a trust boundary also have Valibot schemas in `core/schemas`, shared by the client and the server and tested against these types: `ServerCapabilitiesSchema` (read by `CORE-12` in v0.1), `HandoffEnvelopeSchema`, `SourceSecretsSchema` and `IndexStatusSchema` (v0.2) so far. The last one drops a `step` that a newer server added, reads an `error` it doesn't know as `UNKNOWN` (without one, `failed` means that a device stopped the build), and reads the rest. `parseWith(schema, input)` returns a `Result` whose error lists only the failing paths, never the input, which may hold credentials.
 
@@ -2158,7 +2176,7 @@ flowchart LR
 | Companion API | CSRF from another origin | No cookies and no ambient authentication. State changes require `Content-Type: application/json` (so a preflight happens, and the server sends no CORS headers) and an `Origin` that is either absent or on the allowlist. |
 | Companion API | Use from outside the household | Source address must be in the LAN range (from config) or `100.64.0.0/10` / `fd7a:115c:a1e0::/48` (tailnet). Checked in Caddy **and** in the app (US-58 AC3). |
 | Companion index build | **SSRF**: a LAN user makes the server fetch internal URLs, such as the Proxmox UI | Outbound guard: `http`/`https` only; the host is resolved once and for IPv4 only, the address checked is the one connected to, and **public addresses only** are allowed (no RFC 1918, loopback, link-local, CGNAT or tailnet); `GET /player_api.php` only; redirects are checked the same way; response size limit (100 MB) and time limit |
-| The film database, TMDB (`CMP-06`, ADR-0010 AM-56) | What the household has or watches told to a third party; the key read; an answer that harms | The home server alone asks, never a device, and only when it has the owner's key and About has TMDB's notice and logo. The address is fixed in the code, `https://api.themoviedb.org/3/`, its certificate checked, no redirect followed: nobody on the LAN names it, so the guard of the builds isn't its. What leaves is a title, its year or its TMDB number, the language to answer in, `User-Agent: Salon` and the key, in a header; never a category, an account, a provider or a title for adults. No title and no key in a log. An answer has 10 s and 1 MB, and only numbers of it are kept, 180 days at most |
+| The film database, TMDB (`CMP-06`, ADR-0010 AM-56) | What the household has or watches told to a third party; the key read; an answer that harms | The home server alone asks, never a device, and only when it has the owner's key and About has TMDB's notice and logo. The address is fixed in the code, `https://api.themoviedb.org/3/`, its certificate checked, no redirect followed: nobody on the LAN names it, so the guard of the builds isn't its. What leaves is a title, its year or its TMDB number, the language to answer in, `User-Agent: Salon` and the key, in a header; never a category, an account, a provider or a title for adults. No title and no key in a log. An answer has 10 s and 1 MB, and only numbers of it are kept, 180 days at most. *(AM-84, ADR-0024 §9.2, for the actors: also the number of a film, a series or an actor when its page is opened; 2 MB; names, roles and photos in memory alone, 7 days at most; a second fixed address, `https://image.tmdb.org/t/p/`, without the key and only for a path that TMDB has just given; the device gets an ID of ours, not TMDB's number)* |
 | Handoff | Guessing codes; accounts slipped onto a TV; more credentials in one message (up to 40 accounts, OD-16) | 6 digits, 10 min, 5 tries per minute per address, read once. **Reading needs the poll token,** so a guessed code can only send. The TV checks every account, shows each one with its server (partly hidden) and saves nothing before **Keep**; an update whose check fails changes nothing, and nothing is replaced without a tick. The body and the slots are bounded (32 KB, 16 codes), in memory only, never logged. Comparing user names happens on the device and is never shown or logged. |
 | UI | **XSS** through provider text (names, plots, EPG) | Text-only rendering; a lint rule bans `innerHTML` and its equivalents; CSP `script-src 'self'` |
 | UI | Hostile image or link URLs (`javascript:`) | Only the `http:` and `https:` schemes are accepted from provider data |

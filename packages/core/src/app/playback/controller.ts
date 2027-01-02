@@ -146,8 +146,13 @@ interface Run extends Attempt {
   muted: boolean;
   /** Where the next load starts instead of `ctx.startAtSec`: a recovery try or a reopen (§7). */
   startAt: number | undefined;
-  /** Pause again at the first frame: a paused item reopened or recovered (§7.3). */
-  keepPaused: boolean;
+  /**
+   * A paused item reopened or recovered opens paused (§7.3), and whose pause it is: the watchdog
+   * counts the platform's, also while the stream reconnects (§9.1). Null: it plays.
+   */
+  keepPaused: 'user' | 'platform' | null;
+  /** Play took the platform's pause away while the stream reconnects: Pause gives it back (§7.1). */
+  playAsked: boolean;
   /** The last position known before a recovery or a reopen: what the observer gets meanwhile. */
   lastAt: PositionSnapshot | null;
   /** The one automatic retry of a start refused, or maybe refused, is used (03 §6.1). */
@@ -214,7 +219,8 @@ function createRun(gen: number, ctx: PlayContext, marks: InputMarks, muted: bool
     started: false,
     muted,
     startAt: undefined,
-    keepPaused: false,
+    keepPaused: null,
+    playAsked: false,
     lastAt: null,
     busyRetried: false,
     reopening: null,
@@ -266,11 +272,12 @@ export function createPlaybackController(deps: PlaybackControllerDeps): Playback
     ms: timings.watchdogMs,
     onTimeout: (quietMs) => {
       // GA-4: the picture stopped with nobody there, and no `hidden` came. Released as if hidden.
-      const hold = held;
-      if (hold !== null) {
+      // Between two tries nothing is held: the stream it is about is the one that reconnects.
+      const run = held?.run ?? gap;
+      if (run !== null) {
         log.info('playback: watchdog', {
-          ...about(hold.run.ctx),
-          engine: hold.route.engine,
+          ...about(run.ctx),
+          engine: held?.route.engine,
           quietMs: Math.round(quietMs),
         });
       }
@@ -336,8 +343,19 @@ export function createPlaybackController(deps: PlaybackControllerDeps): Playback
     } else if (state.s !== 'releasing') {
       idle.setLive(false);
     }
-    // §9.1: a stream that should move. A pause the platform made counts; the user's doesn't.
-    watchdog.setActive(state.s === 'playing' && !(state.paused && held?.userPaused === true));
+    watch(state);
+  }
+
+  /**
+   * §9.1: the watchdog is for a stream that should move. A pause the platform made counts, and goes on
+   * counting while the stream reconnects; the user's doesn't.
+   */
+  function watch(state: PlaybackState): void {
+    watchdog.setActive(
+      state.s === 'playing'
+        ? !(state.paused && held?.userPaused === true)
+        : state.s === 'recovering' && attempt?.keepPaused === 'platform',
+    );
   }
 
   /** An input event or a user-driven call: the live idle count (§9) and the watchdog (§9.1). */
@@ -539,7 +557,8 @@ export function createPlaybackController(deps: PlaybackControllerDeps): Playback
     });
     on('timeupdate', () => {
       const at = clock.monotonic();
-      watchdog.note(at);
+      // Where a paused stream is, as the app says it too, is no sign of life.
+      if (now().s === 'playing' && !engine.paused()) watchdog.note(at);
       if (watching()) position.sample(engine, live);
       // US-40 AC1: every 10 s of play, from the moving position (a stalled film has nothing new).
       if (now().s === 'playing' && at - hold.savedAt >= timings.resumeSaveMs) save(hold, 'tick');
@@ -562,7 +581,7 @@ export function createPlaybackController(deps: PlaybackControllerDeps): Playback
     run.lastAt = at;
     run.startAt = live ? undefined : at.current;
     run.muted = st.muted;
-    run.keepPaused = st.paused;
+    run.keepPaused = pauseOf(hold, st.paused);
     log.warn('playback: recovering', {
       ...about(run.ctx),
       engine: hold.route.engine,
@@ -623,6 +642,10 @@ export function createPlaybackController(deps: PlaybackControllerDeps): Playback
     await retry(run, next);
   }
 
+  /** Whose pause a stream that opens again keeps. */
+  const pauseOf = (hold: Hold, paused: boolean): Run['keepPaused'] =>
+    paused ? (hold.userPaused ? 'user' : 'platform') : null;
+
   /** The seek made in place on `hold` a moment ago, while its watch is on (§7.3). */
   function seekOf(hold: Hold): { readonly at: number; readonly until: number } | null {
     const watch = hold.seekWatch;
@@ -648,7 +671,7 @@ export function createPlaybackController(deps: PlaybackControllerDeps): Playback
     run.lastAt = { ...at, current: atSec };
     run.startAt = atSec;
     run.muted = st.muted;
-    run.keepPaused = paused;
+    run.keepPaused = pauseOf(hold, paused);
     run.reopening = why;
     log.info('playback: reopen', { ...about(run.ctx), engine: hold.route.engine, why });
     hold.letGo = true;
@@ -927,12 +950,14 @@ export function createPlaybackController(deps: PlaybackControllerDeps): Playback
     // Step 7.
     const request = clock.monotonic();
     const startAtSec = run.startAt ?? run.ctx.startAtSec;
+    const opensPaused = run.keepPaused !== null;
     let startedMuted = muted;
     log.info('playback: load', { ...about(run.ctx), engine: route.engine, muted, try: turn });
     try {
       await engine.load(source, {
         ...(startAtSec === undefined ? {} : { startAtSec }),
         muted,
+        ...(opensPaused ? { paused: true } : {}),
         signal: load.signal,
       });
     } catch (caught) {
@@ -976,15 +1001,19 @@ export function createPlaybackController(deps: PlaybackControllerDeps): Playback
     run.muted = startedMuted;
     hold.played = true;
     hold.savedAt = firstFrame;
-    if (run.keepPaused) {
-      // A paused item reopened or recovered stays paused (§7.3): the user's pause, for §9.1.
-      hold.userPaused = true;
+    if (run.keepPaused !== null) {
+      // A paused item reopened or recovered stays paused (§7.3): an engine that can't open so plays.
+      hold.userPaused = run.keepPaused === 'user';
       hold.pausedAt = firstFrame;
       engine.pause();
+    } else if (opensPaused && engine.paused()) {
+      // Play was pressed while it loaded.
+      resume(hold);
     }
     // A seek made while a reopen loaded (BUG-SEEK-1, US-46) moved its place after the load began.
     const movedTo = run.reopening !== null && run.startAt !== startAtSec ? run.startAt : undefined;
-    run.keepPaused = false;
+    run.keepPaused = null;
+    run.playAsked = false;
     run.startAt = undefined;
     run.lastAt = null;
     run.reopening = null;
@@ -1309,17 +1338,30 @@ export function createPlaybackController(deps: PlaybackControllerDeps): Playback
     position.show(run.lastAt);
   }
 
+  function resume(hold: Hold): void {
+    settled(() => hold.engine.play()).catch((caught: unknown) => {
+      const kind = caught instanceof EngineFailure ? caught.error.kind : 'unknown';
+      log.warn('playback: resume refused', { ...about(hold.run.ctx), error: kind });
+    });
+  }
+
   /**
-   * Play/Pause while a reopen loads a film again (CHORE-UI-9; a far seek's or the long pause's,
-   * `starting` after the attempt's first frame): the reopen ends paused, or playing, as asked last.
-   * A first start, live and the other states that aren't playing ignore it, as before.
+   * Play/Pause while the stream opens again: a film's reopen (CHORE-UI-9; a far seek's or the long
+   * pause's, `starting` after the attempt's first frame), or recovery, in its waits and its tries. It
+   * ends paused, or playing, as asked last. On a channel, which a person can't pause, only the
+   * platform's pause goes, and comes back. A first start and the other states ignore it.
    */
   function pauseReopening(): void {
     const run = attempt;
     const st = cell.store.get();
     if (run === null || !isCurrent(run) || !run.started || run.phase !== 'running') return;
-    if (st.s !== 'starting' || isLive(run.ctx)) return;
-    run.keepPaused = !run.keepPaused;
+    if (st.s !== 'starting' && st.s !== 'recovering') return;
+    if (run.keepPaused !== null) {
+      run.playAsked = run.keepPaused === 'platform';
+      run.keepPaused = null;
+    } else if (!isLive(run.ctx)) run.keepPaused = 'user';
+    else if (run.playAsked) run.keepPaused = 'platform';
+    watch(st);
   }
 
   function externalOptions(ctx: PlayContext): readonly ExternalKind[] {
@@ -1496,10 +1538,7 @@ export function createPlaybackController(deps: PlaybackControllerDeps): Playback
           reopen(hold, snapshotOf(hold.engine, false).current, false, 'long-pause');
           return;
         }
-        settled(() => hold.engine.play()).catch((caught: unknown) => {
-          const kind = caught instanceof EngineFailure ? caught.error.kind : 'unknown';
-          log.warn('playback: resume refused', { ...about(st.ctx), error: kind });
-        });
+        resume(hold);
         return;
       }
       // Live only resumes a platform pause: pausing live is LIVE-20 (Later).

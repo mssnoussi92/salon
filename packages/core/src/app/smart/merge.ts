@@ -24,8 +24,8 @@ export interface AccountPages {
 
 export interface MergeOptions {
   /**
-   * `AccountsView.together`: the copies of a film are one card. False with one account chosen, and
-   * under All accounts while one alone takes part: each of its titles is a card then, HD and 4K two
+   * `joinsCopies`: the copies of a film are one card. False with one account chosen, and under All
+   * accounts while one alone takes part: each of its titles is a card then, HD and 4K two
    * (US-71 AC12), because its pages have no list of a card's copies.
    */
   readonly together: boolean;

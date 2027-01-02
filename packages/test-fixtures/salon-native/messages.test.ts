@@ -94,7 +94,7 @@ describe.each(SIDES)('the messages of the %s', (_name, side, types, read) => {
 
   it('drops a field it doesn’t know: a newer side may have more', () => {
     for (const message of side.valid) {
-      const newer = JSON.stringify({ ...message, since: 'protocol 2' });
+      const newer = JSON.stringify({ ...message, since: 'a later protocol' });
       expect(read(newer), message.type).toEqual({ ok: true, value: message });
     }
   });

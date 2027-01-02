@@ -22,7 +22,7 @@ A device asks the companion for the titles that a few letters find in an account
 ## 3. Contracts and types
 **Frozen, used as is:** `SearchRequest`, `SearchHit`, `SearchResults`, `ServerCapabilities`. **New, L3's own:** `SearchRequestSchema`, `SearchResultsSchema` and `SEARCH_LIMITS` in `core/schemas`, checked against the port's types in both directions.
 
-`POST /api/v1/index/:indexId/search`, a body of 64 KB at most, 600 a minute from one device:
+`POST /api/v1/index/:indexId/search`, a body of 64 KB at most, 600 a minute from one device (1,800 since `CMP-08`, 2027-01-02: about twenty accounts, `DESIGN.md` §12):
 ```json
 { "q": "phare", "kinds": ["live", "movie", "series"], "excludeCategoryIds": { "movie": ["12"] }, "includeAdultItems": false, "limitPerKind": 50 }
 ```
@@ -31,7 +31,7 @@ A device asks the companion for the titles that a few letters find in an account
 | 200 `{ "scope": "full", "groups": { "live": [], "movie": [{ …ItemSummary, "langTags": ["fr"], "rank": 2 }], "series": [] } }` | The index has a finished file, whatever its state. Each kind asked for has its list |
 | 404 `not-found` | No file, or none that can be read: ask for a build |
 | 400 `invalid-body` with the fields' names | `q` above 100 characters, `limitPerKind` outside 1 to 50, a wrong kind or category ID |
-| 413, 429 | A body above 64 KB; more than 600 a minute |
+| 413, 429 | A body above 64 KB; more than 600 a minute (1,800 since `CMP-08`) |
 
 Words after the 16th are left out, not refused. `rank` is the matcher's (`SearchHit.rank`, #102). No contract change needed.
 

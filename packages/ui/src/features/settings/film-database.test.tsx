@@ -56,7 +56,7 @@ describe('with a key on the home server', () => {
       await about({ uiMode });
       expect(lines()).toEqual([
         'Film database',
-        'When your provider leaves out the year, the genre or the rating of a film or a series, your home server asks this database. It sends only the title, its year or its TMDB number, and takes no picture and no text. It is the one exception to what is said above: nothing else goes to anyone but your provider and your home server.',
+        'When your provider leaves out the year, the genre or the rating of a film or a series, your home server asks this database. It sends only the title, its year or its TMDB number. When someone opens the page of a film, a series or an actor, it asks for the actors too: their names, their roles and their photos. It doesn’t save them, and takes no other picture and no other text. TMDB then learns which page was opened in your home and when, but not by whom. It is the one exception to what is said above: nothing else goes to anyone but your provider and your home server.',
         NOTICE,
         'www.themoviedb.org',
       ]);
@@ -87,7 +87,7 @@ describe('with a key on the home server', () => {
     await about({ uiMode: 'touch', locale: 'fr-FR' });
     expect(lines()).toEqual([
       'Base de films',
-      'Quand votre fournisseur n’indique pas l’année, le genre ou la note d’un film ou d’une série, votre serveur de la maison interroge cette base. Il n’envoie que le titre, son année ou son numéro TMDB, et n’en prend ni image ni texte. C’est la seule exception à ce qui est dit plus haut : tout le reste ne va qu’à votre fournisseur et à votre serveur de la maison.',
+      'Quand votre fournisseur n’indique pas l’année, le genre ou la note d’un film ou d’une série, votre serveur de la maison interroge cette base. Il n’envoie que le titre, son année ou son numéro TMDB. Quand quelqu’un ouvre la page d’un film, d’une série ou d’un acteur, il demande aussi les acteurs : leurs noms, leurs rôles et leurs photos. Il ne les enregistre pas, et ne prend aucune autre image ni aucun autre texte. TMDB apprend alors quelle page a été ouverte chez vous et quand, mais pas par qui. C’est la seule exception à ce qui est dit plus haut : tout le reste ne va qu’à votre fournisseur et à votre serveur de la maison.',
       NOTICE,
       'www.themoviedb.org',
     ]);
