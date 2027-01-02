@@ -477,6 +477,7 @@ The other rows are as before, and so is the file's format. On CI's machine (`QA-
 | The same: the longest of 160 | 3.0, 0.8 s | 505, 205 ms |
 | Above idle, twenty indexes open | 72, 73 MB | 63, 65 MB |
 
+- **The first letter, 1 s after Search opened: 154 ms** until the last account's answer, 157 at the longest of three starts, and 26 for the first account (the same day, on a quiet machine; 473 and 70 ms in the same run when nothing had been opened). Search asks each index for a text without a word as it opens (S26 of `core/app/search`): it finds nothing, and the index is open then. All twenty took 313 ms. While a build leaves room for one index, such a question opens none: each would push the last one out (S20).
 - **Where the time went:** the words of twenty indexes did not fit in the 50 MB, so each letter opened all the files again, and each opening had its collection of 41 ms: 0.8 s of a letter. Matching was 50 ms of it.
 - **What is done:** the words as letters, so that they fit; one look at a row for the longest word that it must have, before the others are weighed; the tags from the file; the lists of an index unzipped side by side; the two bullets above on the collection and on two requests.
 - **Nothing else changed:** 16,860 answers of the code before and after are the same to the byte, on five of these indexes: names, parts of names, mistakes, Arabic spellings, letters at random, hidden lists, six filters of films and series.

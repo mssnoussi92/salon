@@ -4,7 +4,7 @@
 // builds.test.ts, cards.test.ts, coverage.test.ts, request.test.ts. PR 1's (R1 to R3) are in
 // core/search/engine.test.ts; PR 2's in core/data/search-cached.test.ts, but F12, which is in
 // core/worker/worker.test.ts; PR 3's (I1 to I21) in account-indexes.test.ts; PR 4's
-// (S1 to S25) in search-service.test.ts, but S21, which is in ../companion/index-calls.test.ts.
+// (S1 to S26) in search-service.test.ts, but S21, which is in ../companion/index-calls.test.ts.
 import { describe, expect, expectTypeOf, it } from 'vitest';
 import type { Account } from '../../domain/index.ts';
 import type { CatalogueRepository } from '../../data/index.ts';

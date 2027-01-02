@@ -236,6 +236,24 @@ describe('measureBudgets', () => {
   });
 });
 
+describe('the names of the files (CHORE-BUDGET-3)', () => {
+  it('refuses a hash in them: the entry names every lazy file', () => {
+    writeBuild();
+    const named = (file: string): Manifest => ({
+      ...MANIFEST,
+      'src/settings.ts': { file, name: 'settings', isDynamicEntry: true },
+    });
+    write({
+      'assets/settings2.js': 'a second one of that name',
+      'assets/settings-AbC1dE2f.js': '',
+    });
+    expect(measured(named('assets/settings2.js')).problems).toEqual([]);
+    expect(measured(named('assets/settings-AbC1dE2f.js')).problems).toEqual([
+      expect.stringMatching(/^assets\/settings-AbC1dE2f\.js: 1 file name\(s\) with a hash/),
+    ]);
+  });
+});
+
 describe('the parts that load with their screens (CHORE-SIZE-17)', () => {
   const root = new URL('../', import.meta.url);
 

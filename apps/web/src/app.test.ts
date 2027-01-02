@@ -2164,6 +2164,18 @@ describe('the CompanionClient (CORE-12)', () => {
   });
 });
 
+describe('what a press on an account needs (CHORE-BUDGET-3)', () => {
+  it('loads once the first screen is there, and the start doesn’t wait for it', async () => {
+    const loadChanges = vi.fn(() => new Promise<void>(() => undefined));
+    await start(browser(''), {
+      createAccountServices: (deps) => ({ ...createAccountServices(deps), loadChanges }),
+    });
+    expect(loadChanges).not.toHaveBeenCalled();
+    await vi.waitFor(() => expect(heading()).toBe(WELCOME));
+    await vi.waitFor(() => expect(loadChanges).toHaveBeenCalledTimes(1), { timeout: 3_000 });
+  });
+});
+
 describe('the build order (03 §3.4.10; core/app/playback/DESIGN.md §15)', () => {
   it('makes the PlaybackController before the focus engine, so it sees a key the engine consumes', async () => {
     const order: string[] = [];

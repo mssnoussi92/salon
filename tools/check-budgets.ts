@@ -75,6 +75,15 @@ export const LAZY_PARTS: readonly LazyPart[] = [
   // Two of Settings': Data and privacy's actions, and About's version. Words of their errors.
   { source: 'apps/web/src/data-privacy.ts', text: 'the app was reset' },
   { source: 'packages/ui/src/features/settings/version.ts', text: 'about: version.json' },
+  // What only a press on an account needs (CHORE-BUDGET-3): the changes of the saved accounts, loaded
+  // after the first screen; the form's check and its Save; the session where a browser keeps no data.
+  // Lines of their logs.
+  {
+    source: 'packages/core/src/app/accounts/account-changes.ts',
+    text: 'accounts: account replaced',
+  },
+  { source: 'apps/web/src/login-check.ts', text: 'session: the account was not saved' },
+  { source: 'apps/web/src/page-session.ts', text: 'session: the session did not open' },
   // The categories' language rules, which the data worker loads with the first list (CORE-18c): a
   // country as it writes itself.
   {
@@ -194,6 +203,16 @@ export function measureBudgets(
     if (isEngine(manifest[key])) {
       problems.push(`${key}: a playback engine is in the first download (PRD §5.1, US-43 AC2)`);
     }
+  }
+
+  // The entry names every lazy file, and gzip can't shorten a hash (04 B4).
+  const hashed = Object.values(manifest).filter(
+    ({ file, name }) => name !== undefined && file.startsWith(`assets/${name}-`),
+  );
+  if (hashed.length > 0) {
+    problems.push(
+      `${hashed[0]?.file ?? ''}: ${hashed.length} file name(s) with a hash, and the first download names them all (04 B4)`,
+    );
   }
 
   const all = readdirSync(dir, { recursive: true, encoding: 'utf8' });
