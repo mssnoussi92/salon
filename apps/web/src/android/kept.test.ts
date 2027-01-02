@@ -34,6 +34,9 @@ const ANSWERS: Readonly<Record<string, unknown>> = {
   closeSession: undefined,
 };
 
+/** Checks that wait, as with a slow provider: each fails once called, as Android cuts a hidden app's. */
+let waiting: (() => void)[] | null = null;
+
 let app: App | undefined;
 let native: FakeSalonNative;
 beforeEach(() => {
@@ -42,6 +45,7 @@ beforeEach(() => {
 });
 afterEach(async () => {
   vi.useRealTimers();
+  waiting = null;
   await stop();
   native.dispose();
   localStorage.clear();
@@ -88,8 +92,12 @@ async function start(
       postMessage: (message: unknown) => {
         const { kind, id, method } = message as { kind?: unknown; id?: unknown; method?: unknown };
         if (kind !== 'call' || typeof method !== 'string' || !(method in ANSWERS)) return;
-        const data = { rpc: 1, kind: 'result', id, value: ANSWERS[method] };
-        setTimeout(() => heard.forEach((listener) => listener({ data })));
+        const answer = (data: unknown) => heard.forEach((listener) => listener({ data }));
+        if (waiting !== null && method === 'checkDraft') {
+          waiting.push(() => answer({ rpc: 1, kind: 'error', id, error: null }));
+          return;
+        }
+        setTimeout(() => answer({ rpc: 1, kind: 'result', id, value: ANSWERS[method] }));
       },
       addEventListener: (type: string, listener: (...args: never[]) => void) => {
         if (type === 'message') heard.push(listener as never);
@@ -285,19 +293,27 @@ async function receiving() {
   return { server, log };
 }
 
+/** What the browser sends. */
+const sent = (): HandoffEnvelope => ({
+  v: 2,
+  enc: 'none',
+  accounts: [
+    {
+      sourceType: 'xtream',
+      config: { baseUrl: FIELDS.server },
+      secrets: LOGIN,
+      nickname: 'Example',
+    },
+  ],
+});
+
 it('keeps what this phone’s browser sent while the app was hidden, asked for as it comes back', async () => {
   const { server, log } = await receiving();
   // The code is typed in the browser. Android freezes the hidden page: no timer of its runs.
   native.home();
   await vi.advanceTimersByTimeAsync(0);
   const asked = server.polls;
-  const account = {
-    sourceType: 'xtream' as const,
-    config: { baseUrl: FIELDS.server },
-    secrets: LOGIN,
-    nickname: 'Example',
-  };
-  server.sent = { v: 2, enc: 'none', accounts: [account] };
+  server.sent = sent();
 
   native.comeBack();
   await vi.advanceTimersByTimeAsync(0);
@@ -307,6 +323,25 @@ it('keeps what this phone’s browser sent while the app was hidden, asked for a
   await vi.waitFor(() => expect(logins()).toEqual([LOGIN]));
   expect(JSON.stringify(log.entries())).not.toMatch(/USER|PASS|482913|token/);
   expect(native.refused).toEqual([]);
+});
+
+it('checks again by itself an account whose check was cut while the app was hidden', async () => {
+  const { server } = await receiving();
+  waiting = [];
+  server.sent = sent();
+  await vi.advanceTimersByTimeAsync(2_000);
+  expect(waiting).toHaveLength(1);
+  native.home();
+  await vi.advanceTimersByTimeAsync(0);
+  waiting.forEach((cut) => cut());
+  waiting = null;
+  await vi.advanceTimersByTimeAsync(0);
+  expect(text()).toContain('Checking… 0 of 1');
+
+  native.comeBack();
+  await vi.advanceTimersByTimeAsync(0);
+  await vi.waitFor(() => press('Keep 1 account'));
+  await vi.waitFor(() => expect(logins()).toEqual([LOGIN]));
 });
 
 it('a code that expired while the app was hidden gives a new one by itself', async () => {
@@ -319,5 +354,6 @@ it('a code that expired while the app was hidden gives a new one by itself', asy
   native.comeBack();
   await vi.advanceTimersByTimeAsync(0);
   expect(text()).toContain('135 790');
+  expect(text()).toContain('This is a new code: nothing arrived with the last one.');
   expect(text()).not.toContain('This code has expired');
 });

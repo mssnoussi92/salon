@@ -8,7 +8,7 @@
 | Reviewer | A different agent, one that starts from "what is lost when the app is hidden?" |
 | Design PR first? | no: the handoff exists (ADR-0012, `US-05a`, `US-05b`) |
 | Brief written by, date | FE for the orchestrator, 2027-01-02 |
-| Status | In review: #298 |
+| Status | #298, then what its review left: the checks cut while the app is hidden (§2, rows 7 and 8) |
 
 ## 1. Goal
 The household has about twenty accounts in its phone's browser. The Android app has a storage of its own, and there only a TV could receive. The same phone now sends from its browser to the app, by the code that exists. It is an opening of what is there: no server work, no second screen.
@@ -22,6 +22,8 @@ The household has about twenty accounts in its phone's browser. The Android app 
 | 4 | Hidden while the code is typed: the same code, asked at once when the app is shown, the accounts there; an expired code gives a new one by itself | `receive.test.ts`; `apps/web/src/android/kept.test.ts`, with the whole app, hidden and its timers stopped |
 | 5 | Without a home server, or a silent one, it opens the page where its address is typed | `apps/web/src/android/start.test.ts` |
 | 6 | No login, code or token in the log | `kept.test.ts` |
+| 7 | A check that got no answer while the app was hidden is made again by itself when it is shown; a refusal isn't | `receive.test.ts` (twenty accounts on two servers), `kept.test.ts` |
+| 8 | What **Keep** leaves out is said beside it, with **Check again**, wherever the page is; a new code says that nothing arrived with the last one | `receive-here.test.tsx`, `receive-here.browser.test.tsx` in the four sizes |
 
 ## 3. Contracts and types
 None changes. `HandoffServiceDeps` gains `lifecycle?: Pick<Lifecycle, 'on'>`, given in the Android app alone. `receives(mode)` and `placeWords(mode, translator)` (`ui/features/handoff/here.ts`) are the one place that says who receives and how the device calls itself.
@@ -49,4 +51,5 @@ Accounts on the home server ("Salon anywhere", OD-33). Receiving in a browser on
 
 ## 11. Open points
 - UNVERIFIED on a real phone: how long Android lets the hidden page run, and the network as it wakes up. The design needs neither: what counts is the question asked on return.
+- UNVERIFIED too: whether the phone's network is there at the very moment the app is shown. If it isn't, the checks made again fail at once, and the line beside Keep has **Check again**.
 - If Android ends the hidden app, the code is lost with it: Receive again gives another one. What was sent to the lost code is deleted by the home server after 10 minutes at most, and is sent again.

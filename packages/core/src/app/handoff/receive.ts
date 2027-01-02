@@ -8,7 +8,8 @@
 //   and the code comes back with the first answer.
 // - Back in front (`lifecycle`, AND-03e): the page was hidden, its timers late or stopped. The code is asked
 //   for at once, and one that ended meanwhile gives way to a new one by itself. A poll still under way is
-//   left alone: it may hold the accounts, which come once.
+//   left alone: it may hold the accounts, which come once. A check that got no answer while the page was
+//   hidden is made again: Android may have cut it.
 // - What came: read as this build's drafts, or refused whole (`unreadable`). The match by server
 //   and user name comes first, then the checks, in the list's order: 4 at a time, one at a time per
 //   server, each once. They tick, untick and lock the rows, and make the offers to replace.
@@ -63,6 +64,8 @@ interface Entry {
   queued: boolean;
   /** Was ticked by hand without an answer when it was checked again. */
   anyway: boolean;
+  /** The app was hidden during its check: no answer then says nothing of its server. */
+  cut: boolean;
   /** The accounts saved here whose login is lost, as this row was matched. */
   lost: SavedThere['lost'];
   row: ReceivedAccount;
@@ -143,6 +146,7 @@ export function createReceiver(deps: HandoffServiceDeps): HandoffReceiver {
   let entries: readonly Entry[] = [];
   let saving = false;
   let byItself = false;
+  let hidden = false;
   let disposed = false;
   let stopPoll: Unsubscribe | undefined;
   let stopTick: Unsubscribe | undefined;
@@ -167,7 +171,8 @@ export function createReceiver(deps: HandoffServiceDeps): HandoffReceiver {
 
   // --- The code ---
 
-  async function start(): Promise<void> {
+  /** `renewed`: nothing came on the last one, and nobody asked for this one. */
+  async function start(renewed = false): Promise<void> {
     const mine = restart();
     state.set({ phase: 'opening' });
     const askedAt = clock.monotonic();
@@ -178,7 +183,7 @@ export function createReceiver(deps: HandoffServiceDeps): HandoffReceiver {
         code,
         pollToken,
         endsAt: askedAt + HANDOFF_CODE_LIFETIME_MS,
-        shown: { phase: 'waiting', code },
+        shown: { phase: 'waiting', code, ...(renewed ? { renewed } : {}) },
         failures: 0,
         polling: false,
         back: false,
@@ -247,7 +252,7 @@ export function createReceiver(deps: HandoffServiceDeps): HandoffReceiver {
   /** The code is over; a new one by itself when the app has just come back. */
   function expire({ back }: OpenCode): void {
     endWith({ phase: 'expired' });
-    if (back) void start();
+    if (back) void start(true);
   }
 
   /** The code shows again, and is asked for at once. */
@@ -258,7 +263,17 @@ export function createReceiver(deps: HandoffServiceDeps): HandoffReceiver {
     void poll(run, current);
   }
 
+  /** Android may cut the checks under way: those that get no answer are made again. */
+  function hide(): void {
+    hidden = true;
+    for (const entry of entries) {
+      if (entry.row.result === 'checking' && !entry.queued) entry.cut = true;
+    }
+  }
+
   function comeBack(): void {
+    hidden = false;
+    pump(run);
     if (open !== null) {
       open.back = true;
       open.failures = 0;
@@ -266,7 +281,8 @@ export function createReceiver(deps: HandoffServiceDeps): HandoffReceiver {
       return;
     }
     const { phase } = state.get();
-    if (phase === 'expired' || phase === 'unavailable') void start();
+    if (phase === 'expired') void start(true);
+    else if (phase === 'unavailable') void start();
   }
 
   function endWith(next: ReceiveState): void {
@@ -305,6 +321,7 @@ export function createReceiver(deps: HandoffServiceDeps): HandoffReceiver {
         nickname,
         queued: true,
         anyway: false,
+        cut: false,
         lost: new Set(),
         row: {
           key: String(i),
@@ -361,12 +378,13 @@ export function createReceiver(deps: HandoffServiceDeps): HandoffReceiver {
     state.set({ phase: 'received', accounts: rows, counts: countsOf(rows), saving, byItself });
   }
 
-  /** Starts the checks that may run now. */
+  /** Starts the checks that may run now; one that was cut waits for the app to be shown. */
   function pump(mine: Run): void {
     for (const entry of entries) {
       if (mine.checking.size >= MAX_CHECKS) return;
-      if (!entry.queued || mine.checking.has(entry.server)) continue;
+      if (!entry.queued || (entry.cut && hidden) || mine.checking.has(entry.server)) continue;
       entry.queued = false;
+      entry.cut = hidden;
       mine.checking.add(entry.server);
       void check(entry, mine);
     }
@@ -386,6 +404,12 @@ export function createReceiver(deps: HandoffServiceDeps): HandoffReceiver {
     if (mine.signal.aborted) return;
     mine.checking.delete(entry.server);
     const { result } = answer;
+    if (result === 'no-answer' && entry.cut) {
+      // Its row goes on saying "Checking…", ticked as it was.
+      entry.queued = true;
+      pump(mine);
+      return;
+    }
     const canKeep = keepable(result, entry.row.updates !== null);
     const stays = result === 'active' || (result === 'no-answer' && entry.anyway);
     entry.row = { ...entry.row, ...answer, canKeep, ticked: entry.row.ticked && canKeep && stays };
@@ -528,7 +552,10 @@ export function createReceiver(deps: HandoffServiceDeps): HandoffReceiver {
     publish();
   }
 
-  const stopWatching = deps.lifecycle?.on('visible', comeBack);
+  const stopWatching = [
+    deps.lifecycle?.on('hidden', hide),
+    deps.lifecycle?.on('visible', comeBack),
+  ];
   void start();
   return {
     state,
@@ -563,7 +590,7 @@ export function createReceiver(deps: HandoffServiceDeps): HandoffReceiver {
     waitForKeep,
     dispose() {
       disposed = true;
-      stopWatching?.();
+      for (const stop of stopWatching) stop?.();
       restart();
     },
   };

@@ -948,8 +948,9 @@ Accounts that come from the phone don't use this card: they have their own list,
 **On a phone and a tablet, in the Android app** (`AND-03e`). The same screen, rules and words as above, except:
 - **The usual case is one phone:** its browser has the accounts, and the app beside it has none. So the page says where to type the code, with the names of our own screens, and the code is large enough to be remembered from one app to the next. **Type the details instead** is on the page; nothing is in the slot.
 - **The QR code** shows under the code on a tablet and the Fold opened, for another phone: a phone can't scan its own screen.
-- **The app is hidden while the code is typed.** The code stays the same as long as it is valid. Back in front, the app asks the home server at once, and what was sent is there. A code that expired meanwhile gives a new one by itself, without a word; one that expires in front of the person says so, as on the TV.
-- **The accounts received:** the page scrolls whole, with **Check again** at its end. A row is stacked, as in Accounts: the name and the result, the host and the end, then what Keep does. **Keep ‹3› accounts** is in the slot; it waits there during the checks, and the page says why when nothing is ticked.
+- **The app is hidden while the code is typed.** The code stays the same as long as it is valid. Back in front, the app asks the home server at once, and what was sent is there. A code that is over by then gives a new one by itself, and a line under it says that nothing arrived with the last one: the browser may have said "Sent". A code that expires in front of the person says so, as on the TV.
+- **A check that got no answer while the app was hidden** is made again by itself when it is shown, one at a time per server as the first time: Android may have cut it, so it says nothing of the account. Until then its row says "Checking…". A refusal stands, and so does "No answer" said in front of the person. It holds on a TV in the app too.
+- **The accounts received:** the page scrolls whole. When some got no answer, a line says how many, with **Check again** at its end: what **Keep** leaves out. It stays at the foot of the screen, beside Keep, while the rows scroll under it. A row is stacked, as in Accounts: the name and the result, the host and the end, then what Keep does. **Keep ‹3› accounts** is in the slot; it waits there during the checks, and the page says why when nothing is ticked.
 - **It always waits for Keep,** on a device without an account too: J11 is the TV's, where each press costs.
 
 | Where | English | Français |
@@ -962,6 +963,8 @@ Accounts that come from the phone don't use this card: they have their own list,
 | What came can't be read | Salon couldn’t read what was sent. | Salon n’a pas pu lire ce qui a été envoyé. |
 | The line under the count | Keep it on this device? · Choose the ones to keep on this device. | Le garder sur cet appareil ? · Choisissez ceux à garder sur cet appareil. |
 | Under an account it has | Already on this device: its details will be updated · The one on this device stays as it is. | Déjà sur cet appareil : ses identifiants seront mis à jour · Celui de cet appareil reste tel quel. |
+| Under a new code | This is a new code: nothing arrived with the last one. | Voici un nouveau code : rien n’est arrivé avec le précédent. |
+| Beside Keep, before **Check again** | 2 accounts got no answer | Pas de réponse pour 2 comptes |
 | Back's question | … won’t be saved on this device. | … ne seront pas enregistrés sur cet appareil. |
 
 **Focus (TV)**
