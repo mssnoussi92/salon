@@ -254,7 +254,7 @@ export const settingsEn = {
 
   /** About → Film database (CMP-06, US-73 AC1, AC2); its title is Diagnostics' word for it. */
   'settings.films.use':
-    'When your provider leaves out the year, the genre or the rating of a film or a series, your home server asks this database. It sends only the title, its year or its TMDB number, and takes no picture and no text. It is the one exception to what is said above: nothing else goes to anyone but your provider and your home server.',
+    'When your provider leaves out the year, the genre or the rating of a film or a series, your home server asks this database. It sends only the title, its year or its TMDB number. When someone opens the page of a film, a series or an actor, it asks for the actors too: their names, their roles and their photos. It doesn’t save them, and takes no other picture and no other text. TMDB then learns which page was opened in your home and when, but not by whom. It is the one exception to what is said above: nothing else goes to anyone but your provider and your home server.',
   /** The logo's name: TMDB's own, the same in every language. */
   'settings.films.logo': 'TMDB',
 

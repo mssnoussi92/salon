@@ -22,7 +22,7 @@ export function appOriginsOf({
 
 export const capabilities: CompanionModule = {
   name: 'capabilities',
-  routes(app, { config, build, now, features }) {
+  routes(app, { config, build, now, features, people }) {
     const appOrigins = appOriginsOf(config);
     app.get('', (): ServerCapabilities => ({
       apiVersion: 1,
@@ -34,7 +34,8 @@ export const capabilities: CompanionModule = {
         titles: features.has('titles'),
         salonTitles: features.has('salonTitles'),
         titleOrigins: features.has('titleOrigins'),
-        people: features.has('people'),
+        // Without the film database's key there is nobody to ask: it may come and go.
+        people: features.has('people') && people.isOn(),
         relay: features.has('relay'),
         sync: features.has('sync'),
         catalogueCache: features.has('catalogueCache'),

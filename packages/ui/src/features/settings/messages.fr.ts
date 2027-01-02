@@ -238,7 +238,7 @@ export const settingsFr = {
     'Salon n’envoie rien à personne d’autre que votre fournisseur et votre serveur de la maison.',
 
   'settings.films.use':
-    'Quand votre fournisseur n’indique pas l’année, le genre ou la note d’un film ou d’une série, votre serveur de la maison interroge cette base. Il n’envoie que le titre, son année ou son numéro TMDB, et n’en prend ni image ni texte. C’est la seule exception à ce qui est dit plus haut : tout le reste ne va qu’à votre fournisseur et à votre serveur de la maison.',
+    'Quand votre fournisseur n’indique pas l’année, le genre ou la note d’un film ou d’une série, votre serveur de la maison interroge cette base. Il n’envoie que le titre, son année ou son numéro TMDB. Quand quelqu’un ouvre la page d’un film, d’une série ou d’un acteur, il demande aussi les acteurs : leurs noms, leurs rôles et leurs photos. Il ne les enregistre pas, et ne prend aucune autre image ni aucun autre texte. TMDB apprend alors quelle page a été ouverte chez vous et quand, mais pas par qui. C’est la seule exception à ce qui est dit plus haut : tout le reste ne va qu’à votre fournisseur et à votre serveur de la maison.',
   'settings.films.logo': 'TMDB',
 
   'settings.licences': 'Licences open source',
