@@ -13,13 +13,23 @@ import {
   type Invented,
   type InventedPerson,
 } from '../tmdb/tmdb.test-support.ts';
-import { createPeople, KEEPS_MS, KEEPS_PHOTO_BYTES, QUESTION_MS } from './people.ts';
+import {
+  createPeople,
+  KEEPS_MS,
+  KEEPS_PHOTO_BYTES,
+  QUESTION_MS,
+  TRIES_AGAIN_MS,
+} from './people.ts';
 import { photoOf } from './people.test-support.ts';
+import { createPersonIds } from './person-id.ts';
 import { MAX_PHOTO_BYTES } from './photo-client.ts';
 
 vi.setConfig({ testTimeout: 60_000 });
 const SOON = { timeout: 10_000 };
 const PHOTO = photoOf(9_000);
+const ID_KEY = Buffer.alloc(32, 7);
+/** With the photo of another. */
+const TWIN = 13;
 
 const PEOPLE: readonly InventedPerson[] = [
   { id: 11, name: 'Théo Marchelin', photo: '/aB3.jpg' },
@@ -27,11 +37,12 @@ const PEOPLE: readonly InventedPerson[] = [
   ...Array.from({ length: 30 }, (_, at) => ({
     ...{ id: 100 + at, name: `Somebody ${at}`, photo: `/p${at}.jpg` },
   })),
+  { id: TWIN, name: 'Théo Marchelin', photo: '/aB3.jpg' },
 ];
 const TITLES: readonly Invented[] = [
   { id: 1, original: 'Fog over Brumeval', cast: [[11], [12]] },
   { id: 2, original: 'Quince', cast: PEOPLE.slice(2, 17).map(({ id }) => [id] as const) },
-  { id: 3, original: 'Harbour', cast: PEOPLE.slice(17).map(({ id }) => [id] as const) },
+  { id: 3, original: 'Harbour', cast: PEOPLE.slice(17, 32).map(({ id }) => [id] as const) },
 ];
 
 const undo: (() => unknown)[] = [];
@@ -70,12 +81,14 @@ async function start({
     refused: () => {
       key.isRefused = true;
     },
-    accepted: () => undefined,
+    accepted: () => {
+      key.isRefused = false;
+    },
   };
   const lines: unknown[] = [];
   const logged = (message: string, fields?: object) => void lines.push({ message, ...fields });
   const people = createPeople({
-    ...{ key, hasNotice: true, idKey: Buffer.alloc(32, 7), clock },
+    ...{ key, hasNotice: true, idKey: ID_KEY, clock },
     ...{ log: { info: logged, warn: logged }, agent: server.agent, photosFrom: images.to },
   });
   undo.push(() => {
@@ -169,6 +182,38 @@ it('the 10 s are for both of its requests', async () => {
   expect(images.asked).toHaveLength(1);
 });
 
+it('who joins a photo that another asked for waits no longer than their own 10 s', async () => {
+  let address = (): void => undefined;
+  const { images, clock, people, lines, castOf } = await start({
+    photo: () => undefined,
+    facts: (req, res, say) => {
+      address = () => {
+        address = () => undefined;
+        say(res);
+      };
+      if (!req.url?.startsWith('/3/person/')) address();
+    },
+  });
+  const [known] = (await castOf(1)) as [PersonId];
+  clock.pass(GAP_MS);
+  // The same photo, of somebody whose address is asked for first, and takes 6 s.
+  const joins = people.photoOf(createPersonIds(ID_KEY).idOf(TWIN), 'row');
+  clock.pass(6_000);
+  const asks = people.photoOf(known, 'row');
+  let isOver = false;
+  void asks.then(() => (isOver = true));
+  await vi.waitFor(() => expect(images.asked).toHaveLength(1), SOON);
+  await vi.waitFor(() => {
+    address();
+    expect(lines).toContainEqual(expect.objectContaining({ what: 'face' }));
+  }, SOON);
+  clock.pass(QUESTION_MS - 6_000);
+  expect(await joins).toEqual(silent());
+  expect([isOver, images.asked.length]).toEqual([false, 1]);
+  clock.pass(6_000);
+  expect(await asks).toEqual(silent());
+});
+
 it('two who ask for the same one share one request, and four leave at a time', async () => {
   const waiting: (() => void)[] = [];
   const { images, people, castOf } = await start({
@@ -239,19 +284,32 @@ it('the image server’s no is no word on the owner’s key, and its 429 is abou
   expect(JSON.stringify(lines)).not.toMatch(/aB3|Marchelin|image/);
 });
 
-it('a photo that isn’t there any more is an answer, and a key that is refused takes them all away', async () => {
-  let status = 404;
-  const { images, key, people, castOf } = await start({
-    photo: (_req, res) => void res.writeHead(status).end(PHOTO),
+it('a photo that isn’t there any more is an answer', async () => {
+  const { images, people, castOf } = await start({
+    photo: (_req, res) => void res.writeHead(404).end(),
   });
   const [person] = (await castOf(1)) as [PersonId];
   expect(await people.photoOf(person, 'row')).toEqual(NOBODY);
   expect(await people.photoOf(person, 'row')).toEqual(NOBODY);
   expect(images.asked).toHaveLength(1);
-  status = 200;
-  await people.photoOf(person, 'window');
+});
+
+it('a key that is refused takes them all away, and no photo tries it again', async () => {
+  let isRefused = false;
+  const { server, images, clock, key, people, castOf } = await start({
+    facts: (_req, res, say) => void (isRefused ? res.writeHead(401).end() : say(res)),
+  });
+  const [person] = (await castOf(1)) as [PersonId];
+  await people.photoOf(person, 'row');
+  isRefused = true;
+  // As a pass finds it: this page tries it once, with the question for the address.
   key.refused();
-  expect(await people.photoOf(person, 'window')).toEqual(silent());
-  expect(people.bytes()).toBe(0);
-  expect(images.asked).toHaveLength(2);
+  clock.pass(GAP_MS);
+  expect(await people.photoOf(person, 'row')).toEqual(silent());
+  expect(await people.photoOf(person, 'row')).toEqual(silent());
+  expect([people.bytes(), server.asked.length, images.asked.length]).toEqual([0, 2, 1]);
+  isRefused = false;
+  clock.pass(TRIES_AGAIN_MS);
+  expect(await people.photoOf(person, 'row')).toMatchObject({ ok: true });
+  expect([server.asked.length, images.asked.length]).toEqual([3, 2]);
 });

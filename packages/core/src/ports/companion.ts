@@ -48,8 +48,9 @@ export interface ServerCapabilities {
     readonly titleOrigins: boolean;
     /**
      * The actors (US-75; ADR-0024 §9.2): `people`, and what a {@link TitlesRequest} has for an actor's
-     * page, which are `person` in its `where` and `order: 'year'`. False without the film database's key;
-     * absent is false, as for `titles`.
+     * page, which are `person` in its `where` and `order: 'year'`. False without the film database's key,
+     * and nothing more: while that one refuses the key this stays true, and each question is a 503. So it
+     * can be read once a start. Absent is false, as for `titles`.
      */
     readonly people: boolean;
     readonly relay: boolean;

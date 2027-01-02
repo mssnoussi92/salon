@@ -12,8 +12,9 @@
 //   each stretch of the passes, when it starts and at each index file that it writes again. A failure is
 //   never kept, nor taken for "none".
 // - Without the owner's key, or without the notice in About, nothing is asked and nothing stays. A key
-//   that TMDB refuses is tried again after an hour, by one question for the whole house: one odd answer
-//   doesn't take the actors away until the passes have asked something.
+//   that TMDB refuses gives a quick "silent" for an hour. Then one question tries it again for the whole
+//   house, and only another no costs another hour: one odd answer doesn't take the actors away until the
+//   passes have asked something.
 //
 // The log has numbers and codes, never whom or what somebody looked at.
 import { Agent } from 'node:https';
@@ -64,7 +65,7 @@ export interface Nobody {
 }
 
 export interface People {
-  /** There is a key that TMDB hasn't refused in the last hour, and About names TMDB. */
+  /** There is a key, and About names TMDB. A key that TMDB refuses is one too: it is silent then. */
   isOn(): boolean;
   /** `film`: the film database's number of the title. */
   castOf(kind: SmartKind, film: number): Promise<Result<readonly CastMember[], Silence>>;
@@ -128,8 +129,13 @@ export function createPeople(deps: PeopleDeps): People {
   const closing = new AbortController();
   let client: { readonly token: string; readonly of: TmdbClient } | undefined;
   let isBuilding = false;
-  /** On the clock that never goes back: when a refused key is tried again. Undefined: it isn't refused. */
-  let triesAt: number | undefined;
+  /**
+   * On the clock that never goes back: from when a page tries a refused key again. One that a pass found
+   * refused is tried by the next page, and this is for what that one hears.
+   */
+  let triesAt = -Infinity;
+  /** The one question that tries it now. */
+  let trial: Promise<Result<unknown, Silence>> | undefined;
   // As an answer comes, and not as it was asked for: a build may have started meanwhile.
   const facts: Source<NonNullable<Known>> = {
     ...{ kept: createKept<Known>(KEEPS_BYTES, clock), asked: new Map(), weightOf },
@@ -157,16 +163,8 @@ export function createPeople(deps: PeopleDeps): People {
     if (held >= WORTH_BYTES) giveMemoryBack();
   };
 
-  /** `once`: one question may try a key that was refused an hour ago, by a page or by a pass. */
-  function mayAsk(): 'yes' | 'once' | 'no' {
-    const state = hasNotice && !closing.signal.aborted ? key?.state() : undefined;
-    if (state !== 'refused') {
-      triesAt = undefined;
-      return state === 'present' ? 'yes' : 'no';
-    }
-    triesAt ??= clock.monotonic() + TRIES_AGAIN_MS;
-    return clock.monotonic() < triesAt ? 'no' : 'once';
-  }
+  const isOn = (): boolean =>
+    hasNotice && !closing.signal.aborted && key !== undefined && key.state() !== 'missing';
 
   function clientFor(token: string): TmdbClient {
     if (client?.token === token) return client.of;
@@ -218,7 +216,7 @@ export function createPeople(deps: PeopleDeps): People {
   }
 
   /** What somebody else asked already, for as long as this one can wait: it may have more time. */
-  async function shared<K>(
+  async function within<K>(
     asking: Promise<Result<K | null, Silence>>,
     until: number,
   ): Promise<Result<K | null, Silence>> {
@@ -240,23 +238,29 @@ export function createPeople(deps: PeopleDeps): People {
     until: number,
     read: (token: string, signal: AbortSignal) => Promise<Read<K>>,
   ): Promise<Result<K | null, Silence>> {
-    const may = mayAsk();
+    // A refused key is being tried: what comes of it is everybody's answer, so a page has one and not two.
+    const tried = trial && (await within(trial, until));
+    if (tried?.ok === false) return tried;
+    const others = source.asked.get(name);
+    if (others !== undefined) return within(others, until);
+    const isRefused = key?.state() === 'refused';
+    const token = isOn() ? key?.read() : undefined;
     // Taken away, or refused: what came by it goes too.
-    if (may !== 'yes') clear();
-    // Whoever asks meanwhile doesn't try it beside this one.
-    if (may === 'once') triesAt = clock.monotonic() + TRIES_AGAIN_MS;
-    const token = may === 'no' ? undefined : key?.read();
+    if (token === undefined || isRefused) clear();
     if (token === undefined) return SILENT;
     const had = source.kept.get(name);
     if (had !== undefined) return { ok: true, value: had };
     const wait = source.notBefore - clock.monotonic();
     if (wait > 0) return { ok: false, error: { code: 'silent', retryAfterMs: wait } };
-    const others = source.asked.get(name);
-    if (others !== undefined) return shared(others, until);
-    const asking = askFor(source, what, name, until, (signal) => read(token, signal)).finally(() =>
-      source.asked.delete(name),
+    if (isRefused && clock.monotonic() < triesAt) return SILENT;
+    const asking = askFor(source, what, name, until, (signal) => read(token, signal)).finally(
+      () => {
+        source.asked.delete(name);
+        if (isRefused) trial = undefined;
+      },
     );
     source.asked.set(name, asking);
+    if (isRefused) trial = asking;
     return asking;
   }
 
@@ -315,7 +319,7 @@ export function createPeople(deps: PeopleDeps): People {
   }
 
   return {
-    isOn: () => mayAsk() !== 'no',
+    isOn,
     async castOf(kind, film) {
       const players = await fact(kind, film, async (from, signal) => {
         if (kind === 'movie') return playersIn(from, `movie/${film}/credits`, signal);
@@ -346,7 +350,8 @@ export function createPeople(deps: PeopleDeps): People {
       if (number === undefined) return nobody('not-ours');
       const until = clock.monotonic() + QUESTION_MS;
       // A device may have the row for longer than we have its cast: a restart, a build, seven days.
-      const had = mayAsk() === 'yes' ? keptFaceOf(number) : undefined;
+      // While the key is refused nothing is given that came by it, and a photo says nothing of the key.
+      const had = key?.state() === 'present' ? keptFaceOf(number) : undefined;
       const face: Result<Face | null, Silence> =
         had === undefined
           ? await fact(
