@@ -206,17 +206,23 @@ describe('the picture shows where the page said it is, to the pixel', () => {
 });
 
 describe('the page is whole while nothing plays', () => {
+  /** Each look is two pictures of the whole window: in two tests, so that a busy machine has the time. */
+  const open = async (name: 'the TV' | 'a phone upright' | 'the Fold opened') => {
+    const over = await start({ ...WINDOWS[name], density: 1 });
+    const { p } = over;
+    const seen = async (): Promise<boolean> => (await clear(4)).count > 0;
+    const plays = async (paused = false): Promise<boolean> => {
+      p.act(() => p.playback.playing({ paused }));
+      return seen();
+    };
+    return { p, seen, plays };
+  };
+
   for (const name of ['the TV', 'a phone upright', 'the Fold opened'] as const) {
-    it(`on ${name}`, async () => {
-      const over = await start({ ...WINDOWS[name], density: 1 });
-      const { p } = over;
-      const seen = async (): Promise<boolean> => (await clear(4)).count > 0;
+    it(`on ${name}, state by state`, async () => {
+      const { p, seen, plays } = await open(name);
       const to = async (state: PlaybackState): Promise<boolean> => {
         p.act(() => p.playback.state.set(state));
-        return seen();
-      };
-      const plays = async (paused = false): Promise<boolean> => {
-        p.act(() => p.playback.playing({ paused }));
         return seen();
       };
       expect(await seen()).toBe(false);
@@ -231,9 +237,12 @@ describe('the page is whole while nothing plays', () => {
       expect(await plays()).toBe(true);
       const error = appError('STREAM_FAILED', 'play');
       expect(await to({ s: 'failed', ctx, error, external: [] })).toBe(false);
+    });
 
+    it(`on ${name}, from one channel to the next, then away while it plays`, async () => {
+      const { p, seen, plays } = await open(name);
+      await p.openContext(zapContextOf(CHANNELS, 2));
       expect(await plays()).toBe(true);
-      // The next channel, and then away while it plays.
       p.act(() => p.playback.zap(1));
       p.clock.advance(400);
       expect(p.playback.state.get().s).toBe('starting');
