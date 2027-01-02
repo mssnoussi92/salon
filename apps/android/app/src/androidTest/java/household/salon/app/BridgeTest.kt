@@ -1,10 +1,12 @@
 package household.salon.app
 
 import android.view.KeyEvent
+import android.view.Window
 import android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON
 import android.webkit.WebViewClient
 import androidx.lifecycle.Lifecycle
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import java.util.Collections
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -134,13 +136,42 @@ class BridgeTest : InTheApp() {
         )
         // Nobody presses a key on a page that shows nothing yet, and a WebView can drop it (check/page.html).
         eventually("the page has shown its word") { js("performance.getEntriesByType('paint').length > 0") == true }
-        val got = ways.mapValues { (key, _) ->
+        val window = keysOfTheWindow()
+        val got = ways.mapValues { (key, way) ->
             js("heard.length = 0; keys.length = 0; 0")
+            window.clear()
+            val before = look {
+                "focus ${it.hasWindowFocus()} on ${it.currentFocus?.javaClass?.simpleName}, touch ${it.stage.isInTouchMode}"
+            }
             press(key)
             Thread.sleep(400)
-            js("keys.concat(heard).join()")
+            val page = js("keys.concat(heard).join()")
+            if (page != way) tellTheRun("lost", "key $key: page \"$page\", window ${window.toList()}, $before; ${whoTakesKeys()}")
+            page
         }
         assertEquals(ways.entries.joinToString("\n"), got.entries.joinToString("\n"))
+    }
+
+    /** The keys that come to Salon's window, before its views. Android and the keyboard's app come first. */
+    private fun keysOfTheWindow(): MutableList<String> {
+        val keys = Collections.synchronizedList(mutableListOf<String>())
+        look {
+            val own = it.window.callback
+            it.window.callback = object : Window.Callback by own {
+                override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+                    keys += if (event.action == KeyEvent.ACTION_DOWN) "down" else "up"
+                    return own.dispatchKeyEvent(event)
+                }
+            }
+        }
+        return keys
+    }
+
+    private fun whoTakesKeys(): String {
+        val windows = shell("dumpsys window").lines().filter { it.contains("mCurrentFocus=") }
+        val about = Regex("mInputShown=|mCurId=|mServedView=")
+        val keyboard = shell("dumpsys input_method").lines().filter { about.containsMatchIn(it) }
+        return (windows + keyboard).joinToString(" ") { it.trim().take(200) }
     }
 
     @Test

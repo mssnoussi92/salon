@@ -1,5 +1,6 @@
 package household.salon.app
 
+import android.os.Bundle
 import android.os.ParcelFileDescriptor
 import android.os.SystemClock
 import android.webkit.WebView
@@ -18,7 +19,10 @@ abstract class InTheApp {
 
     @Before
     fun openApp() {
+        // A swipe of the test before may have opened them, and they stay over the next one.
+        closeNotifications()
         app = ActivityScenario.launch(MainActivity::class.java)
+        eventually("Salon's window has the focus") { look { it.hasWindowFocus() } }
     }
 
     @After
@@ -118,4 +122,11 @@ abstract class InTheApp {
         return ParcelFileDescriptor.AutoCloseInputStream(automation.executeShellCommand(command))
             .use { it.reader().readText() }
     }
+
+    /** In the run's output, green or not. */
+    protected fun tellTheRun(name: String, what: String) =
+        InstrumentationRegistry.getInstrumentation().sendStatus(2, Bundle().apply { putString(name, what) })
+
+    /** The phone's own panel. */
+    protected fun closeNotifications() = shell("cmd statusbar collapse")
 }
