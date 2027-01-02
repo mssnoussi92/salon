@@ -17,6 +17,7 @@ export {
   type SmartSettingDeps,
 } from './setting.ts';
 export { createSmartTitles } from './smart-titles.ts';
+export { TITLES_JOIN, type TitlesJoin } from './titles-join.ts';
 export type {
   AccountCount,
   SmartCards,

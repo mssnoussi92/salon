@@ -102,7 +102,7 @@ export type LoadSalonTitles = () => Promise<{
     deps: SalonTitlesPartsDeps,
     parts: GroupedParts,
     home: SalonIndexes,
-  ) => SalonTitlesParts;
+  ) => SalonTitlesParts | Promise<SalonTitlesParts>;
 }>;
 
 const loadSalonTitles: LoadSalonTitles = () => import('./salon-titles-parts.ts');
@@ -190,7 +190,7 @@ export function createGroupedLiveSlot(
   }
   /** One of Salon's own over the same parts, made once; null as `made`. */
   function oneOfSalon<T extends { dispose(): void }>(
-    load: () => Promise<(grouped: GroupedParts, chosen: SalonChoicesPart) => T>,
+    load: () => Promise<(grouped: GroupedParts, chosen: SalonChoicesPart) => T | Promise<T>>,
   ) {
     let part: T | null = null;
     let makingPart: Promise<T | null> | null = null;
@@ -203,7 +203,7 @@ export function createGroupedLiveSlot(
         if (grouped === null) return null;
         const [make, choice] = await Promise.all([load(), chosen()]);
         if (choice === null) return null;
-        const one = make(grouped, choice);
+        const one = await make(grouped, choice);
         if (disposed) {
           one.dispose();
           return null;

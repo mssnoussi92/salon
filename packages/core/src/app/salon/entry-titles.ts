@@ -52,7 +52,7 @@ import {
 import { derived, writable, type Unsubscribe } from '../../ports/index.ts';
 import { SMART_PAGES } from '../smart/limits.ts';
 import { askedAccounts } from '../smart/household.ts';
-import { createSmartList, type SmartList } from '../smart/smart-list.ts';
+import type { SmartList } from '../smart/smart-list.ts';
 import type { SmartCards, SmartPages, SmartVisit } from '../smart/types.ts';
 import type { TitleCard } from '../sources/cards/types.ts';
 import { categoriesShown } from '../sources/shown.ts';
@@ -215,7 +215,7 @@ export function createSalonEntryTitles(deps: SalonEntryTitlesDeps): SalonEntryTi
     let leftLists: readonly string[] = [];
 
     function createList(): SmartList {
-      return createSmartList({
+      return deps.join.createSmartList({
         deps: {
           ...{ accounts, account, languages, clock, log },
           view: { ...view, together: isTop ? ALWAYS : joins },

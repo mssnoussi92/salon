@@ -38,6 +38,7 @@ import {
   type TitlesRequest,
 } from '../../ports/index.ts';
 import { TITLES } from '../smart/smart-titles.test-support.ts';
+import { TITLES_JOIN } from '../smart/titles-join.ts';
 import type { TestGrouped } from '../sources/grouped-live.test-support.ts';
 import { createIndexEntries } from './index-entries.ts';
 import { createSalonEntryTitles, type SalonEntryTitlesDeps } from './entry-titles.ts';
@@ -172,6 +173,7 @@ export async function setupIndexed(
       ? {
           byIndex: (kind, t, rail) =>
             createIndexEntries(kind, {
+              join: TITLES_JOIN,
               ...t.deps,
               rail,
               indexes: indexesOf(t),
@@ -422,6 +424,7 @@ export async function setupIndexed(
   };
 
   const cards = createSalonEntryTitles({
+    join: TITLES_JOIN,
     ...t.deps,
     rails: s.rails,
     playback: s.playback,

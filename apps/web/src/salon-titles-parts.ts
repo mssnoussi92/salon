@@ -71,15 +71,17 @@ export interface SalonTitlesParts extends SalonTitleLists {
   dispose(): void;
 }
 
-export function createSalonTitlesParts(
+/** Rejects when the join of the accounts' pages didn't load. */
+export async function createSalonTitlesParts(
   deps: SalonTitlesPartsDeps,
   grouped: GroupedParts,
   home: SalonIndexes,
-): SalonTitlesParts {
+): Promise<SalonTitlesParts> {
+  const { TITLES_JOIN: join } = await import('./titles-join.ts');
   const { languages, turns } = grouped;
   const { choices, clock, maxCategoryBytes } = deps;
   const { capabilities } = home;
-  const shared = { ...deps, ...home, languages, turns };
+  const shared = { ...deps, ...home, join, languages, turns };
   const year = createServerYear({ capabilities, clock });
   /** What the indexes know, of films and of series. */
   const known: ReturnType<typeof createIndexEntries>[] = [];

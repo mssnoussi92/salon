@@ -9,6 +9,7 @@ import {
 } from '../../../domain/index.ts';
 import { writable, type ServerCapabilities } from '../../../ports/index.ts';
 import { TITLES } from '../../smart/smart-titles.test-support.ts';
+import { TITLES_JOIN } from '../../smart/titles-join.ts';
 import type { TestGrouped } from '../../sources/grouped-live.test-support.ts';
 import { createSalonEntryTitles } from '../entry-titles.ts';
 import { setupIndexed, type IndexedOptions } from '../indexes.test-support.ts';
@@ -102,6 +103,7 @@ export async function setupOrigins(
   };
   const rails = { movie: start('movie'), series: start('series') };
   const cards = createSalonEntryTitles({
+    join: TITLES_JOIN,
     ...t.deps,
     rails: s.rails,
     playback: s.playback,
