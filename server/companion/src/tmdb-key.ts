@@ -3,8 +3,8 @@
 // whether it is good. A backup doesn't have it: after a restore it is missing, and the start's
 // warning, `health` and Diagnostics say so.
 //
-// It is read when a stretch of a pass starts (modules/tmdb/passes.ts) and when its state is asked, and
-// kept nowhere here.
+// It is read when a stretch of a pass starts (modules/tmdb/passes.ts), at each question of a page about
+// its actors (modules/people/people.ts) and when its state is asked, and kept nowhere here.
 import { readFileSync } from 'node:fs';
 
 /**

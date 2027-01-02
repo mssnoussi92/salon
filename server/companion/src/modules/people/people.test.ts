@@ -14,7 +14,14 @@ import {
   type Invented,
   type InventedPerson,
 } from '../tmdb/tmdb.test-support.ts';
-import { createPeople, KEEPS_BYTES, KEEPS_IN_BUILD_MS, KEEPS_MS, QUESTION_MS } from './people.ts';
+import {
+  createPeople,
+  KEEPS_BYTES,
+  KEEPS_IN_BUILD_MS,
+  KEEPS_MS,
+  QUESTION_MS,
+  TRIES_AGAIN_MS,
+} from './people.ts';
 
 vi.setConfig({ testTimeout: 60_000 });
 const SOON = { timeout: 10_000 };
@@ -77,7 +84,9 @@ async function start({ answer, state = 'present', hasNotice = true }: Setting = 
     refused: () => {
       key.now = 'refused';
     },
-    accepted: () => undefined,
+    accepted: () => {
+      key.now = 'present';
+    },
   };
   const lines: unknown[] = [];
   const logged = (message: string, fields?: object) => void lines.push({ message, ...fields });
@@ -363,28 +372,90 @@ describe('A3 what is kept, and what is asked again', () => {
 });
 
 describe('when it isn’t asked', () => {
-  it('a key that is refused turns it off, and what came by it goes', async () => {
-    let isRefused = false;
+  /** The film database with a mood: `status` in the place of its answers. */
+  async function startWithMood(setting: Omit<Setting, 'answer'> = {}) {
+    const mood: { status?: number; headers?: Record<string, string> } = {};
     const say = mockTmdb(TITLES, PEOPLE);
-    const { people, server, next } = await start({
+    const test = await start({
+      ...setting,
       answer: (req, res) => {
-        if (isRefused) res.writeHead(401).end();
+        if (mood.status !== undefined) res.writeHead(mood.status, mood.headers).end();
         else res.end(JSON.stringify(say(req.url ?? '').body));
       },
     });
+    return { ...test, mood };
+  }
+
+  it('a key that is refused: silent at once for an hour, and what came by it goes', async () => {
+    const { people, server, clock, next, mood } = await startWithMood();
     await people.castOf('movie', 1);
-    expect(people.isOn()).toBe(true);
-    isRefused = true;
+    mood.status = 401;
     next();
     expect(await people.castOf('movie', 2)).toEqual(silent());
-    expect(people.isOn()).toBe(false);
-    next();
+    clock.pass(TRIES_AGAIN_MS - 1);
     expect(await people.castOf('movie', 1)).toEqual(silent());
     expect(people.bytes()).toBe(0);
     expect(server.asked).toHaveLength(2);
+    // What a device reads once a start doesn't change for it.
+    expect(people.isOn()).toBe(true);
   });
 
-  it.each([{ state: 'missing' }, { state: 'refused' }, { hasNotice: false }] as const)(
+  it('an hour later one question tries it again, and another no is another hour', async () => {
+    const { people, server, clock, mood } = await startWithMood();
+    mood.status = 403;
+    await people.castOf('movie', 1);
+    clock.pass(TRIES_AGAIN_MS);
+    const both = await Promise.all([people.castOf('movie', 1), people.castOf('movie', 2)]);
+    expect([both, server.asked.length]).toEqual([[silent(), silent()], 2]);
+    clock.pass(TRIES_AGAIN_MS - 1);
+    expect(await people.castOf('movie', 1)).toEqual(silent());
+    expect(server.asked).toHaveLength(2);
+  });
+
+  it('the questions of one page wait for the one that tries it, and all have their answer', async () => {
+    const test = await startWithMood();
+    const { people, server, clock, mood, next } = test;
+    const person = await idIn(test, 1);
+    mood.status = 403;
+    next();
+    await people.castOf('movie', 2);
+    clock.pass(TRIES_AGAIN_MS);
+    delete mood.status;
+    const page = [people.personOf(person), people.personOf(person), people.castOf('movie', 2)];
+    // The third leaves after the first has its answer, and after the pause between two.
+    await vi.waitFor(() => expect(server.asked).toHaveLength(3), SOON);
+    await page[0];
+    next();
+    expect(await Promise.all(page)).toMatchObject([{ ok: true }, { ok: true }, { ok: true }]);
+    expect(server.asked).toHaveLength(4);
+  });
+
+  it('only a no costs another hour: after a 500 or a pause the next question tries it', async () => {
+    const { people, server, clock, mood, next } = await startWithMood();
+    mood.status = 403;
+    await people.castOf('movie', 1);
+    clock.pass(TRIES_AGAIN_MS);
+    mood.status = 500;
+    expect(await people.castOf('movie', 1)).toEqual(silent());
+    next();
+    Object.assign(mood, { status: 429, headers: { 'retry-after': '30' } });
+    expect(await people.castOf('movie', 1)).toEqual(silent({ retryAfterMs: 30_000 }));
+    clock.pass(10_000);
+    expect(await people.castOf('movie', 1)).toEqual(silent({ retryAfterMs: 20_000 }));
+    expect(server.asked).toHaveLength(3);
+    clock.pass(20_000);
+    delete mood.status;
+    expect(await people.castOf('movie', 1)).toMatchObject({ ok: true });
+  });
+
+  it('a key that a pass found refused is tried by the next page', async () => {
+    const { people, key, server } = await startWithMood({ state: 'refused' });
+    expect(people.isOn()).toBe(true);
+    expect(await people.castOf('movie', 1)).toMatchObject({ ok: true });
+    expect([key.now, server.asked.length]).toEqual(['present', 1]);
+  });
+
+  it.each([{ state: 'missing' }, { hasNotice: false }] as const)(
     '%j: nothing leaves',
     async (setting) => {
       const { people, server } = await start(setting);

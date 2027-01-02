@@ -104,6 +104,7 @@ class RemoteTest : WithSalon() {
         val before = provider.asked.size
         shell("monkey -p $APP -c android.intent.category.LEANBACK_LAUNCHER 1")
         onKey("Play again")
+        Thread.sleep(1000)
         assertEquals("it was asked for by itself", before, provider.asked.size)
         press(KEYCODE_DPAD_CENTER)
         watched("the film is asked for again") { provider.asked.size > before }
@@ -148,13 +149,14 @@ class RemoteTest : WithSalon() {
     /** A key of the remote. Held, it repeats as Android's do: from half a second on, every 50 ms. */
     private fun press(code: Int, heldMs: Long = 0) {
         val down = SystemClock.uptimeMillis()
-        fun give(action: Int, repeat: Int) = InstrumentationRegistry.getInstrumentation().uiAutomation.injectInputEvent(
-            KeyEvent(
+        fun give(action: Int, repeat: Int) {
+            val event = KeyEvent(
                 down, SystemClock.uptimeMillis(), action, code, repeat, 0, KeyCharacterMap.VIRTUAL_KEYBOARD, 0,
                 if (repeat == 1) KeyEvent.FLAG_LONG_PRESS else 0, InputDevice.SOURCE_KEYBOARD or InputDevice.SOURCE_DPAD,
-            ),
-            true,
-        )
+            )
+            val isGiven = InstrumentationRegistry.getInstrumentation().uiAutomation.injectInputEvent(event, true)
+            assertTrue("Android didn't take ${KeyEvent.keyCodeToString(code)}", isGiven)
+        }
         give(KeyEvent.ACTION_DOWN, 0)
         Thread.sleep(if (heldMs > 0) 500 else 80)
         var repeat = 0
@@ -197,9 +199,10 @@ class RemoteTest : WithSalon() {
             "(at.getAttribute('aria-label') || at.textContent).replace(/[\\u2066-\\u2069]/g, '').trim(); })()",
     ) as? String ?: "nothing"
 
+    /** From one channel to the next the player keeps the screen: there, that the new one is asked for is what is seen. */
     private fun plays(way: String) {
         watched("$way is asked", 60) { provider.asked.lastOrNull()?.startsWith(way) == true }
-        watched("$way plays", 60) { look { it.stage.visibility } == View.VISIBLE && focused() == "Show the controls" }
+        watched("the player has the screen for $way", 60) { look { it.stage.visibility } == View.VISIBLE && focused() == "Show the controls" }
         Thread.sleep(2000)
     }
 
