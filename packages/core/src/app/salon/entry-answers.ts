@@ -89,6 +89,8 @@ export interface EntryAnswers {
    * the rail's answers, unless they are among `already`; when nobody has, the first one says so.
    */
   whoIsAsked(what: AsksWhat, already?: readonly AskedTogether[]): readonly AskedTogether[];
+  /** By the rail: an index has answered for them, and none has a title of it. */
+  haveNothing(together: AskedTogether, what: AsksWhat): boolean;
   /** The index that would be asked; null: none can answer. */
   refOf(together: AskedTogether): IndexRef | null;
   /**
@@ -147,7 +149,6 @@ export function createEntryAnswers(
     return same.answers[kind].compare(a, b) === 'same';
   }
 
-  /** By the rail: an index has answered for them, and none has a title of it. */
   function haveNothing({ all }: AskedTogether, what: AsksWhat): boolean {
     const { from, where, lists } = what;
     // The rail has one by the names of its lists when its index didn't answer the last time.
@@ -161,6 +162,7 @@ export function createEntryAnswers(
   return {
     isThere,
     haveSameLists,
+    haveNothing,
 
     whoIsAsked(what, already = []) {
       const isByOrigin = what.from !== undefined;

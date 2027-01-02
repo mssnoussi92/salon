@@ -129,6 +129,37 @@ describe('an index that has nothing in a row', () => {
     expect(readyIn(visit)).toMatchObject({ rows: [], reading: { rest: 'none' }, notes: [] });
   });
 
+  it.each([
+    ['is broken', { status: () => 500 }],
+    ['is silent', { ms: () => 60_000 }],
+  ])('and %s, where nobody has anything: the row is empty with its note', async (_, how) => {
+    const both = (from: number): Title[] => [
+      filmOf(from, 2026, 'egypt'),
+      filmOf(from + 1, 2025, 'egypt', { genre: 'comedy' }),
+    ];
+    const s = await setupOrigins({ 1: { 'AR | FILMS': both(1) }, 2: { 'AR | CINEMA': both(3) } });
+    const rail = await s.open(YEAR);
+    rail.hold('movie/from/ar/2025');
+    rail.hold(YEAR);
+    rail.filter({ ...NO_FILTERS, genres: ['comedy'] });
+    await passing(s.t, 1_000);
+    const { ms, status } = s.answer;
+    Object.assign(s.answer, how);
+    const visit = s.cards.open(railIn(rail).open.opens);
+    const states: string[] = [];
+    visit.state.subscribe(() => states.push(visit.state.get().s));
+    await passing(s.t, 4_000);
+    expect(s.askedIndexes()).toEqual(['1 0']);
+    expect(readyIn(visit)).toMatchObject({ rows: [], reading: { rest: 'none' } });
+    expect(readyIn(visit).notes.map(({ accountId }) => accountId)).toEqual([s.t.id(1)]);
+    expect(cardsOf(visit.state.get(), railIn(rail))).toEqual({ count: 0, isWhole: false });
+    Object.assign(s.answer, { ms, status });
+    visit.retry();
+    await passing(s.t, 1_000);
+    expect(readyIn(visit)).toMatchObject({ rows: [], reading: { rest: 'none' }, notes: [] });
+    expect(states).not.toContain('failed');
+  });
+
   it('is asked while the rail has the account by its lists’ names: they would say more than it', async () => {
     const s = await setupOrigins({
       1: { 'AR | FILMS': egyptian(1, 2) },
@@ -153,6 +184,24 @@ describe('an index that has nothing in a row', () => {
     expect(s.askedIndexes()).toEqual(['1 0', '2 0']);
     expect(cardsNow(s.t, visit)).toEqual(['1:1', '1:2']);
     expect(asked(s.t)).toEqual([]);
+  });
+
+  it('is asked when the section opens hours later: it may have got its first film there', async () => {
+    const s = await setupOrigins({
+      1: { 'AR | FILMS': egyptian(1, 1) },
+      2: { 'AR | CINEMA': [filmOf(50, 2025, 'egypt')] },
+    });
+    (await s.open(YEAR)).close();
+    await passing(s.t, 3 * 60 * 60_000);
+    // The same build, which the film database has been over again.
+    s.panels[2] = { 'AR | CINEMA': [filmOf(50, 2025, 'egypt'), filmOf(51, 2026, 'egypt')] };
+    s.filled.set(2, 3);
+    const rail = s.origins.movie.open(YEAR);
+    const visit = showCards(s, rail);
+    await passing(s.t, 1_000);
+    expect(s.askedIndexes().sort()).toEqual(['1 0', '2 0']);
+    expect(cardsNow(s.t, visit()).sort()).toEqual(['1:1', '2:51']);
+    expect(cardsOf(visit().state.get(), railIn(rail))).toEqual({ count: 2, isWhole: true });
   });
 
   it('that the film database hasn’t been through is believed for some minutes only', async () => {
