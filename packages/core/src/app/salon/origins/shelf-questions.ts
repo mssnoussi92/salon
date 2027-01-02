@@ -51,7 +51,7 @@ export interface ShelfQuestions {
   hasIndex(id: AccountId): boolean;
   /** What it said to this question, while that still holds. */
   known(id: AccountId, where: RailWhere): Held | undefined;
-  /** The same for who won't ask that index: not for long while the film database is going through it. */
+  /** The same for who won't ask that index: for some minutes only. */
   sure(id: AccountId, where: RailWhere): Held | undefined;
   /**
    * What its answers depend on: another text when it has to be asked again. Undefined: it can't be asked,
@@ -76,7 +76,7 @@ interface Kept {
 
 /** Questions whose answers are kept: those of a few filters that were tried. */
 const QUESTIONS_KEPT = 8;
-/** What an index that isn't sorted yet has nothing of may be there some minutes later. */
+/** The film database goes over an index without a build: what it has nothing of may be there later. */
 const SURE_FOR_MS = 10 * 60_000;
 
 /** Nothing of ours is there: no answer, or the web server's in its place. */
@@ -184,8 +184,7 @@ export function createShelfQuestions(kind: SmartKind, deps: ShelfQuestionsDeps):
     known: (id, where) => keptOf(id, where)?.held,
     sure(id, where) {
       const { held, at } = keptOf(id, where) ?? {};
-      const isSure = held?.isSorted === true || clock.monotonic() - (at ?? 0) < SURE_FOR_MS;
-      return isSure ? held : undefined;
+      return clock.monotonic() - (at ?? 0) < SURE_FOR_MS ? held : undefined;
     },
 
     askedFor(id, ids) {

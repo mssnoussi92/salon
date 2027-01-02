@@ -97,6 +97,7 @@ type Phase = 'asking' | 'index' | 'after' | 'lists';
 const NOBODY: readonly AskedTogether[] = [];
 const NO_LISTS: CategoryGroup = { key: '', name: '', members: [] };
 const LOADING: SalonTitlesState = { s: 'loading' };
+const NOTHING = { read: 0, lists: 0, rest: 'none' } as const;
 const AWAY = appError('COMPANION_UNAVAILABLE', 'search');
 const ALWAYS = writable(true);
 
@@ -487,9 +488,12 @@ export function createSalonEntryTitles(deps: SalonEntryTitlesDeps): SalonEntryTi
       else if (phase === 'asking' || !mayShow()) next = LOADING;
       else if (tail !== undefined) next = withNotes(orOver(tail.state.get()));
       else if (phase === 'lists') {
-        // No index answers, and no name says it.
+        // No index answers, and no name says it. The rail may know that nobody has a title of it.
         const [one] = accounts.get();
-        next = one === undefined ? LOADING : { s: 'failed', accountId: one.id, error: AWAY };
+        const those = whoIsAsked();
+        const isEmpty = those.length > 0 && those.every((all) => answers.haveNothing(all, what));
+        if (isEmpty) next = { s: 'ready', rows: [], reading: NOTHING, notes: notesNow() };
+        else next = one === undefined ? LOADING : { s: 'failed', accountId: one.id, error: AWAY };
       } else next = index === undefined ? LOADING : indexState(index.state.get());
       next = inPlace(orComing(next));
       if (next.s === 'ready' && rowsUnder.length > 0) next = { ...next, narrowBy: rowsUnder };
