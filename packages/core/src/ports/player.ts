@@ -91,6 +91,12 @@ export interface PlayerEngine {
       readonly startAtSec?: number;
       /** Start without sound (a profile with `startsMuted`, or after `blocked`; US-20b). */
       readonly muted?: boolean;
+      /**
+       * Open without playing (AM-85): it resolves on the picture as ever, silent from the first moment,
+       * and plays at `play()`. An engine that can't, as the web's, starts playing: the controller asks
+       * `paused()` at the first picture, and pauses it.
+       */
+      readonly paused?: boolean;
       readonly signal: AbortSignal;
     },
   ): Promise<void>;

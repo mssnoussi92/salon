@@ -10,8 +10,9 @@
 //   app.back();  app.home();  app.player.fail({ kind: 'http', httpStatus: 403 });
 //   app.player.mostOpen;                                // 1 at most, or the lock doesn't hold
 //
-// By default a load plays: tracks, the first picture, `playing`. With `plays: false` the test says
-// what happens. Its answers come in a microtask, never inside `postMessage`, as in the real app.
+// By default a load plays: tracks, the first picture, `playing` (`paused` when it opens paused). With
+// `plays: false` the test says what happens. Its answers come in a microtask, never inside
+// `postMessage`, as in the real app.
 import type { AccountId, SourceSecrets } from '@salon/core/domain';
 import {
   NATIVE_HIDDEN_STOP_MS,
@@ -155,6 +156,8 @@ export interface FakeSalonNative {
 
 interface Playing {
   readonly load: PageSaid<'player.load'>;
+  /** Its first picture came: before it, nothing is said of a play or a pause. */
+  shown: boolean;
   paused: boolean;
   muted: boolean;
   sec: number;
@@ -186,6 +189,7 @@ export function createFakeSalonNative(options: FakeSalonNativeOptions = {}): Fak
     const read = readAppMessage(text);
     if (!read.ok)
       throw new Error(`the fake app breaks the contract: ${JSON.stringify(read.error)}`);
+    if (message.type === 'player.firstFrame' && now !== null) now.shown = true;
     const to = page;
     const during = visit;
     // A page that is gone hears nothing: its reply proxy died with it.
@@ -217,7 +221,8 @@ export function createFakeSalonNative(options: FakeSalonNativeOptions = {}): Fak
   const openIt = (load: PageSaid<'player.load'>): void => {
     now = {
       load,
-      paused: false,
+      shown: false,
+      paused: load.paused === true,
       muted: load.muted === true,
       sec: load.startAtSec ?? 0,
       audio: null,
@@ -303,10 +308,11 @@ export function createFakeSalonNative(options: FakeSalonNativeOptions = {}): Fak
       return now?.text ?? null;
     },
     start() {
-      const { seq } = playing().load;
+      const film = playing();
+      const { seq } = film.load;
       say({ type: 'player.tracks', seq, ...(options.tracks ?? NO_TRACKS) });
       say({ type: 'player.firstFrame', seq });
-      say({ type: 'player.playing', seq });
+      say({ type: film.paused ? 'player.paused' : 'player.playing', seq });
     },
     stall() {
       say({ type: 'player.stalled', seq: playing().load.seq });
@@ -364,15 +370,18 @@ export function createFakeSalonNative(options: FakeSalonNativeOptions = {}): Fak
       say({ type: 'player.released', seq });
       return;
     }
+    const pauses = message.type === 'player.pause';
+    // One that waits for the connection before it opens as the last of these said.
+    if (next?.seq === seq && (pauses || message.type === 'player.play')) {
+      next = { ...next, paused: pauses };
+      return;
+    }
     if (now?.load.seq !== seq || now.closing) return;
     switch (message.type) {
       case 'player.play':
-        now.paused = false;
-        say({ type: 'player.playing', seq });
-        break;
       case 'player.pause':
-        now.paused = true;
-        say({ type: 'player.paused', seq });
+        now.paused = pauses;
+        if (now.shown) say({ type: pauses ? 'player.paused' : 'player.playing', seq });
         break;
       case 'player.seek':
         player.time(message.sec);

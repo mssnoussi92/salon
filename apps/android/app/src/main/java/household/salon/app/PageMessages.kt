@@ -77,6 +77,7 @@ private val RULES: Map<String, Rule> = mapOf(
         "container" to text(10, Regex("^[a-z0-9]*$")),
         "startAtSec" to optional(seconds),
         "muted" to optional(flag),
+        "paused" to optional(flag),
     ),
     "player.play" to shape(seq),
     "player.pause" to shape(seq),

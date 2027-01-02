@@ -1843,7 +1843,7 @@ One player is reused for every play (US-42 AC6). Overlays live inside the safe a
   | Subtitles too early: +0.5 s. Too late: −0.5 s. | Sous-titres en avance : +0,5 s. En retard : −0,5 s. |
   | Part of Salon didn’t load. Check this device’s connection to the home server, then choose the file again. (a message for 8 s, when what reads the file didn’t load; the film plays on, `CHORE-SIZE-17`) | Une partie de Salon ne s’est pas chargée. Vérifiez la connexion de cet appareil au serveur de la maison, puis choisissez de nouveau le fichier. |
 
-- **Subtitles the app draws** stand 34 TV px above whatever covers the foot of the picture, and centre in the width a side sheet leaves (that second part: with the Android app's protocol 2, `AND-05b`). Everywhere they are light words (`color-text-primary`) on a band of `color-veil-mid`, without an edge. In the Android app their letters are 5.33 % of the height of a 16:9 picture in the same place (58 TV px), whatever the film's own shape, and never under 16 px: an upright phone's picture is small.
+- **Subtitles the app draws** stand 34 TV px above whatever covers the foot of the picture, and centre in the width a side sheet leaves (that second part: with a later protocol of the Android app, `AND-05b`). Everywhere they are light words (`color-text-primary`) on a band of `color-veil-mid`, without an edge. In the Android app their letters are 5.33 % of the height of a 16:9 picture in the same place (58 TV px), whatever the film's own shape, and never under 16 px: an upright phone's picture is small.
 
 ```text
 ┌─ TV · Player: film or episode (controls shown, focus on the seek bar) ───────────────────────────┐

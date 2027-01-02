@@ -981,7 +981,9 @@ interface EngineEvents {
 interface PlayerEngine {
   /** Starts playback and resolves on the first rendered frame. Rejects with an EngineFailure (an Error carrying the
    *  EngineError); 'blocked' when the platform wants a user gesture, and the controller retries muted. */
-  load(src: PlaybackSource, o: { startAtSec?: number; muted?: boolean; signal: AbortSignal }): Promise<void>;
+  load(src: PlaybackSource, o: { startAtSec?: number; muted?: boolean;
+    paused?: boolean;                   // open without playing (AM-85); an engine that can't plays, and the controller pauses it
+    signal: AbortSignal }): Promise<void>;
   play(): Promise<void>;                // resumes after pause()
   pause(): void; paused(): boolean; setMuted(muted: boolean): void; seek(sec: number): void;
   position(): number; duration(): number | undefined;

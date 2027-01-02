@@ -98,7 +98,7 @@ Nobody has published a fair WebView and Compose comparison on a cheap TV: `AND-0
 4. **The home server is optional:** its address is a setting, asked for when a feature needs it.
 
 ### 4. The player: one more engine
-- **Port change:** `presentation: 'underlay'`; `VideoHost` stands for a rectangle. `PlayerEngine` doesn't change. Two capability families, TV and touch, with `media3` first and another app as the way out.
+- **Port change:** `presentation: 'underlay'`; `VideoHost` stands for a rectangle. `PlayerEngine` gains one option: `load` may open paused (AM-85). Two capability families, TV and touch, with `media3` first and another app as the way out.
 - **The lease stays in the page** (ADR-0005), with a second lock in the app:
   - one player; a new `load` closes the old stream before it opens;
   - `released` means that the connection is closed;
@@ -116,7 +116,7 @@ JSON messages with a type, an id and a schema, checked on both sides; an unknown
 | Page → app | App → page |
 |---|---|
 | `hello`: protocol, build | `hello.ok`: protocol, versions, memory, `tv` or `touch`, what this app has, decoders, outputs |
-| `player.load` **S**: seq, address, live or file, start, muted | `player.firstFrame`, `.playing`, `.paused`, `.stalled`, `.ended`, `.released`: seq |
+| `player.load` **S**: seq, address, live or file, start, muted, paused | `player.firstFrame`, `.playing`, `.paused`, `.stalled`, `.ended`, `.released`: seq |
 | `player.play`, `.pause`, `.seek`, `.mute`, `.selectAudio`, `.selectText`, `.release` | `player.time`, `.tracks` |
 | `player.layout`: rectangle, fit, subtitle lift and size | `player.error`: kind, HTTP status, code; **never an address or an exception's text** |
 | `session.meta`: title, line, live; `session.mode`: picture-in-picture, sound only | `media`: play, pause, stop, seek, **nothing else** |
@@ -305,3 +305,4 @@ Read on 2026-12-22. The date is the page's own; "dev" is developer.android.com.
 | 2026-12-24 | §1.5: `AND-00`'s outcome; the way out is `UI-21`, then Compose; memory 350 MB on this TV, on the two hours; frames by the decoder's count. What may start before `UI-21`'s result | OD-28, [results](../qa/and-00-results.md), AM-44 |
 | 2026-12-25 | §4, §5: the contract is written (`core/ports/native.ts`). What it adds to the table: `error` both ways, `ok`, `secrets.clear`; `app.saveFile` is a secret (an export may hold logins); `released` comes for every load; a stream's address is in `app.openExternal` too, which the table already marked **S**; the downloads and the updates keep their names and get their fields later | `AND-01`; AM-47 |
 | 2026-12-25 | §1.5: `UI-21`'s outcome on the TV: the web stays for the TV's screens, with three rows over their limits and why they don't decide. New: the two hours decide the row of the dropped frames | OD-28, [results](../qa/and-00-results.md), AM-62 |
+| 2027-01-02 | §4, §5: protocol 2. `player.load` says whether the stream opens **paused**: its picture shows, no sound from the first moment, and the app asks Android for the sound only at `player.play`. Absent, it plays. An app of protocol 1 drops the field and plays, and the page pauses at the first picture as before, so the page sends it to any app. `PlayerEngine.load` has the same option. A call needs no message more: after 30 s the page itself stops the film and keeps its place, and Play again goes on from there | `AND-04`; AM-85 |

@@ -61,7 +61,7 @@ createUnderlay(place: (layout: PictureLayout) => void): Underlay // { video: Vid
 2. A swipe from the edge brings them back for a moment (how: [AND-04](AND-04.md) §3).
 3. Send as `insets` what the bars cover **when they are there** (`getInsetsIgnoringVisibility`), with the camera's hole. Else the controls jump each time the bars come or go.
 
-What does need a new field, in protocol 2: turning the phone by a key, and subtitles in the middle of what a side sheet leaves free (05 §4.11.1).
+What does need a new field, in a later protocol: turning the phone by a key, and subtitles in the middle of what a side sheet leaves free (05 §4.11.1).
 
 ## 4. Doc sections that apply
 ADR-0021 §1, §4, §6, §9 · 05 §3.5, §3.7 (rules 1 to 5), §4.11.1, §4.11.4 · `core/ports/native.ts`, "The player".
