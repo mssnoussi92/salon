@@ -945,6 +945,11 @@ export function createPlayerModel(
             if (left) return;
             if (next.item.kind === 'live') leaveRun();
             zapping.tune(next);
+            // The channel already there takes `next` and stays as it is: one that the platform paused
+            // (a call, another app's sound) plays, since it was chosen (AND-04).
+            const now = pausable();
+            const there = playback.state.get();
+            if (now?.paused === true && 'ctx' in there && there.ctx === next) togglePlayback(now);
           },
           relist: (next, from) => !left && zapping.relist(next, from),
         })
