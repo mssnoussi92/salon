@@ -41,23 +41,25 @@ export function browseFeature(section: BrowseSection, deps: BrowseDeps): Feature
   };
   /** Salon's own categories, once they are there. The next opening asks again for what didn't load. */
   let salon: BrowseSalon | null = null;
-  const loadSalon = async (): Promise<void> => {
+  const loadSalon = async (isTv: boolean): Promise<void> => {
     if (salon !== null || deps.salon === undefined) return;
-    const [lists] = await Promise.all([deps.salon(), ownList.load().catch(() => undefined)]);
+    const [lists] = await Promise.all([deps.salon(isTv), ownList.load().catch(() => undefined)]);
     const models = ownList.views.get();
     if (lists !== null && models !== null)
       salon = { lists, models, chosen: null, genres: new Map() };
   };
+  const isTv = (ctx: AppContext): boolean => ctx.ui.mode.get() === 'tv';
   /** With one account, the TV's rail by language and by year (UI-22), once the home server has it. */
   const isLacking = (ctx: AppContext): boolean =>
-    salon === null && deps.salon !== undefined && ctx.ui.mode.get() === 'tv';
+    salon === null && deps.salon !== undefined && isTv(ctx);
   const screen = acrossAccounts(async (ctx) => {
     const look = viewOf(ctx.ui.mode.get());
     // Asked again beside `acrossAccounts`: the answer is the same one.
     const lists = await ctx.services.across?.load();
     await Promise.all([
       look.load(),
-      ...(lists == null ? (isLacking(ctx) ? [loadSalon()] : []) : [several.load(), loadSalon()]),
+      ...(lists == null ? [] : [several.load()]),
+      ...(lists != null || isLacking(ctx) ? [loadSalon(isTv(ctx))] : []),
     ]);
     const parts = look.views.get();
     if (parts === null) throw new Error('Movies and Series have no look');

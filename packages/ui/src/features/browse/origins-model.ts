@@ -66,7 +66,7 @@ function createOriginRail(
     waiting.set(now.byNames);
     const shown = rows.all(now, withFavourites);
     const before = selected.get();
-    const row = isStarred ? FAVOURITES_ROW : shown.find(({ id }) => id === now.open?.id);
+    const row = isStarred ? FAVOURITES_ROW : shown.find(({ id }) => id === now.open.id);
     if (row === undefined) return;
     if (row.id !== before?.id) pause.cancel();
     selected.set(row);
@@ -82,7 +82,7 @@ function createOriginRail(
   function open(id: string): void {
     const now = railOf(visit);
     const entry = now === null ? undefined : entryIn(now, id);
-    if (entry !== undefined && entry.id !== now?.open?.id) visit.hold(entry.id);
+    if (entry !== undefined && entry.id !== now?.open.id) visit.hold(entry.id);
   }
 
   function select(id: string): void {
@@ -159,7 +159,7 @@ function readings(
       const is = {
         ...titles.reading,
         isWhole,
-        over: now.open?.row.by === 'all' ? older : undefined,
+        over: now.open.row.by === 'all' ? older : undefined,
       };
       last = { of: titles, in: now, is };
     }
@@ -225,7 +225,7 @@ export function createOriginsModel(
   );
   const places = createPlaces(names, visit, (place) => enter(() => visit.enter(place)));
   const say = sayOf(names, model, visit, ctx);
-  const openId = (): string | undefined => railOf(visit)?.open?.id;
+  const openId = (): string | undefined => railOf(visit)?.open.id;
   return {
     ...model,
     // Under Favourites too: Back finds the language that was open behind them.

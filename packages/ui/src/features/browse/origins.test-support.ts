@@ -198,9 +198,7 @@ export function fakeOrigins(
       },
       enter(place) {
         const rail = railNow();
-        const { row } = rail.open ?? { row: { by: 'all' } as const };
-        const was = rail.open === top ? 'all' : keyOf(row);
-        state.set({ s: 'ready', rail: open(place, was, rail) });
+        state.set({ s: 'ready', rail: open(place, keyOf(rail.open.row), rail) });
       },
       filter: () => undefined,
       retry: () => void (retried.times += 1),

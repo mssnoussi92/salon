@@ -97,7 +97,7 @@ export function createOriginsStage(
 
   function leave(): void {
     const state = visit?.state.get();
-    if (state?.s === 'ready') at = state.rail.open?.id ?? at;
+    if (state?.s === 'ready') at = state.rail.open.id;
     stop?.();
     visit?.close();
     visit = null;
@@ -152,7 +152,7 @@ export function createOriginsStage(
       const origin = originIn(saved);
       const state = visit?.state.get();
       if (origin === undefined || state === undefined || state.s === 'today') return false;
-      if (origin === (state.s === 'ready' ? state.rail.open?.id : at)) return false;
+      if (origin === (state.s === 'ready' ? state.rail.open.id : at)) return false;
       leave();
       at = origin;
       open();
