@@ -8,7 +8,7 @@
 | Reviewer | A different agent, one that starts from "what is lost when the app is hidden?" |
 | Design PR first? | no: the handoff exists (ADR-0012, `US-05a`, `US-05b`) |
 | Brief written by, date | FE for the orchestrator, 2027-01-02 |
-| Status | In review |
+| Status | In review: #298 |
 
 ## 1. Goal
 The household has about twenty accounts in its phone's browser. The Android app has a storage of its own, and there only a TV could receive. The same phone now sends from its browser to the app, by the code that exists. It is an opening of what is there: no server work, no second screen.
