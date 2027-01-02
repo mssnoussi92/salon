@@ -585,7 +585,7 @@ describe('the sound’s name on its key (AND-05b)', () => {
   it.each([...TV, ['desktop', 1366, 768] as const])(
     '%s %i×%i: an Arabic one stands as far from the word as a French one',
     async (mode, width, height) => {
-      const { p } = await open('film', mode, [width, height]);
+      const { p } = await open('film', mode, [width, height], 'en-GB');
       await play(p);
       const gap = async (trackLang: 'fr' | 'ar'): Promise<number> => {
         const track = { id: 'a0', kind: 'audio', lang: trackLang, trackLang } as const;
