@@ -153,6 +153,20 @@ class PlayerTest : InTheApp() {
         }
     }
 
+    /** As when its decoder hangs: the film is there, and nothing shows it. In silence, that is a dark screen for good. */
+    @Test
+    fun aPictureThatNeverComesIsSaid() {
+        look { it.stage.surface.visibility = View.GONE }
+        load(1, "movie/vod-long.mp4")
+        eventually("it is said", 20) { heard().endsWith("player.released 1") }
+        assertEquals("player.tracks 1,player.error 1003 timeout 1,player.released 1", heard())
+        assertEquals(0, panel.open)
+        look { it.stage.surface.visibility = View.VISIBLE }
+        load(2, "movie/vod-long.mp4")
+        playing(2)
+        oneAtATime()
+    }
+
     /** As channels are, in HLS: each has several lines open, and the next one waits for the end of all. */
     @Test
     fun fromPlaylistToPlaylistTheOldOneIsClosedFirst() {

@@ -70,6 +70,26 @@ internal class MediaStream(
         }
     }
 
+    /**
+     * A decoder can hang as it starts, when Android's own service for it falls: Media3 then waits for good
+     * and says nothing. So when there is enough of the film and its picture doesn't come, it is an error,
+     * and the page asks again.
+     */
+    private val firstPicture = object : Runnable {
+        private var fedMs = 0L
+
+        override fun run() {
+            if (closed || started) return
+            val isFed = player.totalBufferedDuration >= FED_MS || player.playbackState == Player.STATE_ENDED
+            fedMs = if (isFed) fedMs + LOOK_EVERY_MS else 0
+            if (fedMs < NO_PICTURE_AFTER_MS) {
+                main.postDelayed(this, LOOK_EVERY_MS)
+            } else {
+                to.failed(Failure("timeout", code = PlaybackException.ERROR_CODE_TIMEOUT))
+            }
+        }
+    }
+
     init {
         stage.dim()
         mute(load.muted)
@@ -81,6 +101,7 @@ internal class MediaStream(
         player.setMediaSource(source(), if (load.live) C.TIME_UNSET else (load.startAtSec * 1000).toLong())
         player.prepare()
         player.play()
+        main.postDelayed(firstPicture, LOOK_EVERY_MS)
     }
 
     private fun source(): MediaSource {
@@ -142,6 +163,7 @@ internal class MediaStream(
         this.closed = true
         player.removeListener(this)
         main.removeCallbacks(clock)
+        main.removeCallbacks(firstPicture)
         wake(false)
         stage.leave()
         player.stop()
@@ -246,6 +268,13 @@ internal class MediaStream(
 
     companion object {
         private const val TIME_EVERY_MS = 500L
+
+        /** More than Media3 waits for before it starts. */
+        private const val FED_MS = 2500L
+        private const val LOOK_EVERY_MS = 500L
+
+        /** Well under the page's own 15 s for a start. A decoder takes half a second, on a slow TV maybe two. */
+        private const val NO_PICTURE_AFTER_MS = 5000L
 
         init {
             // Before the first player: its lines tell the device, and an error's whole story.
