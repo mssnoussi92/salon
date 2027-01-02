@@ -13,7 +13,7 @@ import { FOCUS_RING_CLASSES, INTERACTION_CLASSES } from '../../styles/index.ts';
 import { hasMenu } from '../tracks/track-menu.tsx';
 import { useFilmsBeside } from './film-steps.tsx';
 import type { MoreMenu, MoreOptions } from './more.ts';
-import type { PlayerModel } from './player-model.ts';
+import { isPaused, type PlayerModel, type PlayerView } from './player-model.ts';
 import styles from './player.module.css';
 import { SKIP_SEC } from './seek.ts';
 import type { Sheets } from './sheets.ts';
@@ -69,7 +69,10 @@ export interface MoreMenuControl {
   open(): void;
 }
 
-/** A channel that the platform paused: Play in the middle (no pause on live, 05 §4.11.3). */
+/**
+ * A channel that the platform paused: Play in the middle (no pause on live, 05 §4.11.3). It stays while
+ * the channel reconnects, and goes once pressed.
+ */
 export function Resume({ model }: { readonly model: PlayerModel }) {
   const { t } = useTranslator();
   return (
@@ -112,18 +115,31 @@ export function ScrollHint() {
   );
 }
 
-/** −10 s, play or pause, +10 s (05 §4.11.1). */
-export function Transport({ model, paused }: { readonly model: PlayerModel; paused: boolean }) {
+/**
+ * −10 s, play or pause, +10 s (05 §4.11.1). While the film reconnects, play or pause alone, which
+ * says how it will open (§5.8): it can't be sought then.
+ */
+export function Transport({
+  model,
+  view,
+}: {
+  readonly model: PlayerModel;
+  readonly view: PlayerView;
+}) {
   const { t } = useTranslator();
+  const alone = view.s === 'recovering';
+  const paused = isPaused(view);
   return (
     <>
-      <PlayerButton
-        id="back10"
-        icon="skip-back-10"
-        label={t('player.back10')}
-        onPress={() => model.skip(-SKIP_SEC)}
-        big
-      />
+      {!alone && (
+        <PlayerButton
+          id="back10"
+          icon="skip-back-10"
+          label={t('player.back10')}
+          onPress={() => model.skip(-SKIP_SEC)}
+          big
+        />
+      )}
       <PlayerButton
         id="toggle"
         icon={paused ? 'play' : 'pause'}
@@ -131,13 +147,15 @@ export function Transport({ model, paused }: { readonly model: PlayerModel; paus
         onPress={() => model.togglePause()}
         big
       />
-      <PlayerButton
-        id="forward10"
-        icon="skip-forward-10"
-        label={t('player.forward10')}
-        onPress={() => model.skip(SKIP_SEC)}
-        big
-      />
+      {!alone && (
+        <PlayerButton
+          id="forward10"
+          icon="skip-forward-10"
+          label={t('player.forward10')}
+          onPress={() => model.skip(SKIP_SEC)}
+          big
+        />
+      )}
     </>
   );
 }
