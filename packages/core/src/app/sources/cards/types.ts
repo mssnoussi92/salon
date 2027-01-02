@@ -146,8 +146,8 @@ export interface TitleCardsDeps extends Pick<
 > {
   /** Movies' and Series' lists: one category of one account, in the account's turn. */
   readonly titles: Readonly<Record<TitleKind, Pick<GroupedTitles, 'items' | 'onChanged'>>>;
-  /** Whether copies are joined (`joinsCopies`): not while one account alone is left. Absent: they are. */
-  readonly view?: Pick<AccountsView, 'together' | 'takingPart'>;
+  /** Whether copies are joined (`joinsCopies`): not while one account alone is left. */
+  readonly view: Pick<AccountsView, 'together' | 'takingPart'>;
   readonly limits: CardLimits;
 }
 

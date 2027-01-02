@@ -103,7 +103,7 @@ export interface AcrossTitles {
 }
 
 /** What the TV draws of the rail by language and by year, besides what every rail has. */
-export interface OriginsView {
+interface OriginsView {
   /** What changes the words of `say`, besides the model's stores. */
   readonly follow: ReadableStore<unknown>;
   /**
