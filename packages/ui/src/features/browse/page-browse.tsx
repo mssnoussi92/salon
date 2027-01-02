@@ -29,6 +29,7 @@ import { CategorySelect, CategorySlot, useFooted } from '../live/page-parts.tsx'
 import { useSwitched, useSwitchedFocus } from '../live/switched.ts';
 import type { BrowseHost } from './browse-host.ts';
 import type { BrowseModel } from './browse-view.ts';
+import { SortSelect, Source } from './laptop-keys.tsx';
 import { LAPTOP_GRID, TOUCH_GRIDS } from './page-layouts.ts';
 import styles from './page.module.css';
 import {
@@ -37,7 +38,6 @@ import {
   Panel,
   posterTile,
   RailPanel,
-  SortSelect,
   StatusLine,
   useCanSort,
   useChoices,
@@ -54,7 +54,7 @@ import {
   WORDS,
   type Restore,
 } from './rules.tsx';
-import { Source, useSource } from './source.tsx';
+import { useSource } from './source.ts';
 import { useStill } from './still.ts';
 
 /** Two columns on the laptop's table: 240 for the categories, and two posters at least. */
