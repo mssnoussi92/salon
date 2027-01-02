@@ -7,8 +7,6 @@
 
 /* ---- The seasons: one line that a finger flings, out to the page's edges ---- */
 .seasons {
-  display: flex;
-  overflow: auto hidden;
   margin-block-start: var(--space-4);
   margin-block-end: var(--space-3);
   margin-inline-start: calc(-1 * var(--space-4));
@@ -23,15 +21,6 @@
   margin-block-start: 0;
 }
 
-:root[data-ui='touch'] .seasons {
-  /* stylelint-disable-next-line plugin/no-unsupported-browser-features -- Safari takes the rule below */
-  scrollbar-width: none;
-}
-
-:root[data-ui='touch'] .seasons::-webkit-scrollbar {
-  display: none;
-}
-
 /* What scrolls drops its end padding in some engines: the last chip's space is a box of its own. */
 .seasons::after {
   flex: none;
@@ -44,7 +33,6 @@
   --focus-ring-radius: var(--radius-pill);
 
   position: relative;
-  flex: none;
   min-block-size: 2.75rem;
   padding-block-start: 0;
   padding-block-end: 0;
@@ -54,7 +42,6 @@
   border-radius: var(--radius-pill);
   background-color: transparent;
   color: var(--color-text-secondary);
-  font: inherit;
   white-space: nowrap;
   cursor: pointer;
 }
@@ -206,16 +193,6 @@
 :root[data-ui='desktop'] .box {
   margin-inline-start: -0.5rem;
   margin-inline-end: -0.5rem;
-}
-
-.fill {
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  /* stylelint-disable-next-line logical-css/require-logical-properties -- full width */
-  left: 0;
-  /* stylelint-disable-next-line logical-css/require-logical-properties -- full width */
-  right: 0;
 }
 
 /* As tall as its rows: no scroller at all, as a px of spill would take the whole gesture. */

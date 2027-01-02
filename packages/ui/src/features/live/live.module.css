@@ -1,18 +1,9 @@
-/* Live TV on the TV (S10; US-19; 05 §3.2, §4.6) on the design tokens (UI-02a). Where its lists stand is
-   shell/tv's (UI-21); here is what stands in them, and the panel of a rail that can't be shown.
-   Logical longhands only, no flexbox gap, no inset-* (04 §1.6): an absolutely placed box uses top,
-   bottom, left and right, the same in both writing directions. The virtualiser's viewport takes its
-   parent's size, so each list sits in an absolutely placed box (.fill) inside a box of a set size. */
+/* What stands with the lists of channels, films and series (05 §4.6, §4.7), on every look: the line over them,
+   a panel in their place, the lines under them, "From: Backup ▾". Where the TV's lists stand is shell/tv's
+   (UI-21), the other looks' is frame.module.css's. Each screen gives `--ring-room`, the room that its rows keep
+   for their ring. Logical longhands only, no flexbox gap, no inset-* (04 §1.6). */
 
-.fill {
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  /* stylelint-disable-next-line logical-css/require-logical-properties -- see the header */
-  left: 0;
-  /* stylelint-disable-next-line logical-css/require-logical-properties -- see the header */
-  right: 0;
-}
+/* ---- On the TV (S10, S11; 05 §3.2) ---- */
 
 /* The rail while the languages stand in its place (US-72). */
 .behind {
@@ -46,4 +37,142 @@
   flex: 1 1 auto;
   min-block-size: 0;
   user-select: none;
+}
+
+/* ---- Over a list ---- */
+
+/* "From “Trial Monday”" (US-67; 05 §4.6): whose channels these are, over the toolbar. */
+.from {
+  flex: none;
+  margin-block-end: var(--space-1);
+  padding-inline-start: var(--ring-room);
+  padding-inline-end: var(--ring-room);
+}
+
+/* One line while it loads (05 §4.15.1). */
+.status {
+  display: flex;
+  flex: none;
+  align-items: center;
+  min-block-size: var(--type-body-line);
+  margin-block-start: 0;
+  margin-block-end: var(--space-2);
+  padding-inline-start: var(--ring-room);
+  padding-inline-end: var(--ring-room);
+}
+
+.status > * {
+  margin-block-start: 0;
+  margin-block-end: 0;
+}
+
+/* "The provider is slow to answer." and Cancel (05 §4.15.1). */
+.slow {
+  min-block-size: var(--control-height);
+}
+
+.slowText {
+  margin-inline-end: var(--space-4);
+}
+
+/* A panel in place of the list, or of the whole screen (05 §4.14). */
+.panelArea {
+  flex: 1 1 auto;
+  min-block-size: 0;
+  overflow-y: auto;
+  padding-block-start: var(--space-5);
+  padding-inline-start: var(--ring-room);
+  padding-inline-end: var(--ring-room);
+}
+
+/* The panel, and under it the way to the other list (US-72). */
+.stuck {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  align-items: center;
+  min-block-size: 0;
+}
+
+.stuck > .panelArea {
+  flex: 0 1 auto;
+  align-self: stretch;
+}
+
+.stuck > button {
+  flex-shrink: 0;
+  margin-block-end: var(--space-4);
+}
+
+/* A list's foot across the accounts (US-67; 05 §4.6), right under the last row of a short list: the
+   accounts still being read, then one quiet line for each account left out. With many of them the
+   list keeps most of the column. `--foot-inset`: where its words start, the list's ring room unless
+   the panel around it says otherwise (the channel list over the video, CHORE-LIVE-15). */
+.foot {
+  flex: none;
+  max-block-size: 30%;
+  overflow-y: auto;
+  margin-block-start: var(--space-2);
+  padding-block-end: var(--space-3);
+  padding-inline-start: var(--foot-inset, var(--ring-room));
+  padding-inline-end: var(--foot-inset, var(--ring-room));
+}
+
+/* The lines under the posters: these go on below their own place, down to the edge of the picture.
+   Its words begin where the posters do. */
+.under {
+  --foot-inset: 1rem;
+
+  position: relative;
+  z-index: 1;
+  flex: none;
+  max-block-size: 30%;
+  overflow-y: auto;
+  background: var(--color-table-low);
+}
+
+.under > div {
+  max-block-size: none;
+}
+
+/* "From: Backup ▾" before Sort ▾, on the TV and the laptop (US-69; 05 §4.7). Its least width keeps the
+   label, the chevron and the padding whole: a set one, because a flex button counts its whole name, and a
+   button can't be a grid at the engine floor (from Chromium 83). */
+.cell {
+  display: grid;
+  grid-template-columns: minmax(calc(10.5 * var(--type-body-size)), auto);
+  justify-items: end;
+}
+
+/* The account's name is what gives way, whatever its line says of its keys. */
+:root .cell {
+  flex: 0 1 auto;
+}
+
+.cell > * {
+  max-inline-size: 100%;
+}
+
+/* On the laptop's wall the category's name keeps the room of a few words beside a long nickname. */
+:root[data-ui='desktop'] .cell {
+  max-inline-size: 21rem;
+}
+
+/* Where there is nothing to choose: as tall as the switch it stands in for, its words on Sort ▾'s line. */
+.source {
+  display: flex;
+  align-items: center;
+  min-inline-size: 0;
+  min-block-size: var(--control-height);
+  margin-block-start: 0;
+  margin-block-end: 0;
+  color: var(--color-text-secondary);
+  white-space: pre;
+}
+
+.name {
+  overflow: hidden;
+  max-inline-size: 14em;
+  color: var(--color-text-primary);
+  text-overflow: ellipsis;
 }

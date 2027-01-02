@@ -310,7 +310,7 @@ export function ChannelList<E extends LiveEntry, R>(props: ChannelListProps<E, R
             onPointerLeave: () => onHover(null),
           })}
     >
-      <div class={frame.fill}>
+      <div class={UTILITY_CLASSES.cover}>
         <VirtualList
           key={listId}
           id={listId}

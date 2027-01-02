@@ -11,8 +11,8 @@ import { ProviderText } from '../../i18n/provider-text.tsx';
 import { useTranslator } from '../../i18n/use-translator.ts';
 import { useApp } from '../../shell/context.ts';
 import { useStore } from '../../shell/use-store.ts';
+import styles from '../live/live.module.css';
 import type { BrowseModel, SourceName, SourceShown } from './browse-view.ts';
-import styles from './source.module.css';
 
 const SOURCE_MENU = 'browse-source';
 const NO_SOURCE: ReadableStore<SourceShown | null> = writable(null);

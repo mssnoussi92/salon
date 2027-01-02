@@ -5,11 +5,13 @@
 import type { AccountId } from '@salon/core/domain';
 import { writable, type ReadableStore } from '@salon/core/ports';
 import type { ComponentChildren } from 'preact';
+import { cx } from '../../components/control.ts';
 import { useTranslator } from '../../i18n/use-translator.ts';
 import { useNicknames } from '../../shell/nicknames.ts';
 import { useStore } from '../../shell/use-store.ts';
+import { UTILITY_CLASSES } from '../../styles/index.ts';
 import { AboutAccount } from '../errors/index.ts';
-import styles from './from.module.css';
+import styles from './live.module.css';
 import type { AcrossAccounts } from './live-view.ts';
 
 const NO_ACCOUNT: ReadableStore<AccountId | null> = writable(null);
@@ -19,7 +21,11 @@ type Failing = Pick<AcrossAccounts<never>, 'failing'> | undefined;
 /** "From “Trial Monday”" (05 §4.6): one account's channels, or its failure, under All accounts. */
 export function FromLine({ name }: { readonly name: string | null }) {
   const { t } = useTranslator();
-  return name === null ? null : <p class={styles.from}>{t('live.from', name)}</p>;
+  return name === null ? null : (
+    <p class={cx(styles.from, UTILITY_CLASSES.secondary, UTILITY_CLASSES.truncate)}>
+      {t('live.from', name)}
+    </p>
+  );
 }
 
 /** The nickname of the account a failure on screen is about; null when there is none. */

@@ -10,7 +10,7 @@ import { useTranslator } from '../../i18n/use-translator.ts';
 import { FocusZone, useFocusEngine } from '../../shell/focus/index.ts';
 import { useStore } from '../../shell/use-store.ts';
 import type { LiveEntry, OtherList, RailState } from './live-view.ts';
-import styles from './rules.module.css';
+import styles from './live.module.css';
 import { RAIL_PANEL } from './switched.ts';
 
 const NOT_LATE: ReadableStore<boolean> = writable(false);

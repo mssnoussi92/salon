@@ -189,13 +189,6 @@
   overflow-wrap: anywhere;
 }
 
-/* "Year unknown", "Other language version": under the copy's name. */
-.label {
-  color: var(--color-text-secondary);
-  font-size: var(--type-secondary-size);
-  line-height: var(--type-secondary-line);
-}
-
 .foot {
   margin: 0;
   margin-block-start: var(--space-5);
@@ -247,4 +240,25 @@
 
 :root[data-ui='tv'] .subtitle {
   margin-block-end: var(--space-4);
+}
+
+/* The options sheet's own parts (UI-18; J6): the plate before the title. */
+.art {
+  flex: none;
+  inline-size: 4rem;
+}
+
+:root[data-ui='tv'] .art {
+  inline-size: 6rem;
+  margin-inline-end: 1.25rem;
+}
+
+.plate {
+  --plate-radius: var(--radius-sm);
+}
+
+.details {
+  padding-inline-start: var(--space-3);
+  padding-inline-end: var(--space-3);
+  color: var(--color-text-secondary);
 }

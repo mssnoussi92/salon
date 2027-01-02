@@ -32,6 +32,7 @@ import {
   type LiveOptions,
 } from '../live/test-support.tsx';
 import rowsCss from '../../components/rows.module.css?raw';
+import baseCss from '../../styles/base.css?raw';
 import focusRingCss from '../../styles/focus-ring.css?raw';
 import { EPG_DELAY_MS } from '../live/now-next.ts';
 import { playerEn } from './messages.en.ts';
@@ -418,7 +419,8 @@ describe('now and next on the rows (US-23b; 05 §4.11.3)', () => {
     const soft = (part: string): RegExp =>
       new RegExp(`\\n\\.${part} \\{[^}]*\\scolor: var\\(--color-text-secondary\\);`);
     expect(rowsCss).toMatch(soft('number'));
-    expect(rowsCss).toMatch(soft('secondary'));
+    // The programme wears the shared class (UTILITY_CLASSES.secondary), the number the row's own.
+    expect(baseCss).toMatch(soft('secondaryText'));
     expect(focusRingCss).toMatch(
       /\.focusFill\.is-focused \{[^}]*--color-text-secondary: var\(--color-text-inverse-soft\);/,
     );

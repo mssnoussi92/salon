@@ -25,7 +25,7 @@ import { createFavourite, type FavouriteToggle } from '../movie-detail/favourite
 import { openExternal } from './external.ts';
 import { useFilmsBeside } from './film-steps.tsx';
 import { useIdleClose } from './idle-close.ts';
-import styles from './options-sheet.module.css';
+import styles from './sources.module.css';
 import type { MoreMenu, MoreOptions } from './more.ts';
 import type { PlayerModel } from './player-model.ts';
 import { filmKey, zapKey } from './keys.ts';

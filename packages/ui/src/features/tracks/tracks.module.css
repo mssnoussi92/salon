@@ -12,9 +12,6 @@
 
 .timingLabel {
   display: block;
-  color: var(--color-text-secondary);
-  font-size: var(--type-secondary-size);
-  line-height: var(--type-secondary-line);
 }
 
 .timingRow {
@@ -34,10 +31,6 @@
 
 .timingHint {
   margin-block-start: var(--space-2);
-  margin-block-end: 0;
-  color: var(--color-text-secondary);
-  font-size: var(--type-secondary-size);
-  line-height: var(--type-secondary-line);
 }
 
 /* ---- Settings → Playback → Audio and subtitles (UX §4.12.2): inside the safe area ---- */
@@ -101,12 +94,8 @@
 
 .hint {
   margin-block-start: var(--space-2);
-  margin-block-end: 0;
   padding-inline-start: var(--space-4);
   padding-inline-end: var(--space-4);
-  color: var(--color-text-secondary);
-  font-size: var(--type-secondary-size);
-  line-height: var(--type-secondary-line);
 }
 
 .footer {

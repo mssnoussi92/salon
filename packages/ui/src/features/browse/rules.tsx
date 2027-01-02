@@ -1,7 +1,7 @@
 // What the two looks of Movies and Series share (US-26, US-32, US-69; 05 §4.7, §4.14, §4.15): the TV's
 // (./browse-screen.tsx) and the page of the phone, the Fold and the laptop (./page-browse.tsx). A poster,
 // the words of a count and of what loads, the lines and panels in the grid's place, Sort ▾, and the rules
-// that read the focus. The panels' and lines' own look is Live TV's (../live/rules.module.css).
+// that read the focus. The panels' and lines' own look is Live TV's (../live/live.module.css).
 import type { GroupNote, LibraryBadge, ReadingState } from '@salon/core/app';
 import type { ItemSummary, SortOrder } from '@salon/core/domain';
 import { writable, type InputEvent, type ReadableStore } from '@salon/core/ports';
@@ -21,6 +21,7 @@ import { FocusZone, useFocusEngine } from '../../shell/focus/index.ts';
 import type { ChoiceRow } from '../../shell/stage/types.ts';
 import { useCategoryChoices } from '../../shell/stage/use-stage.ts';
 import { useStore } from '../../shell/use-store.ts';
+import { UTILITY_CLASSES } from '../../styles/index.ts';
 import type { TileProps } from '../../virtual/types.ts';
 import { AppErrorPanel } from '../errors/index.ts';
 import { Foot } from '../live/foot.tsx';
@@ -29,7 +30,7 @@ import { useCategoryName } from '../live/entries.ts';
 import { useKeptPlace } from '../live/kept-place.ts';
 import { isFavourites, LANGUAGES } from '../live/lists.ts';
 import { OtherWay, SilentRail } from '../live/rail-panel.tsx';
-import styles from '../live/rules.module.css';
+import styles from '../live/live.module.css';
 import { SalonFoot, useSalonLines } from '../live/salon-foot.tsx';
 import type { BrowseModel, ListState, TitleNote } from './browse-view.ts';
 import { markerOf } from './markers.ts';
@@ -351,7 +352,7 @@ export function StatusLine({ model }: { readonly model: BrowseModel }) {
   if (list.s === 'loading' && list.slow) {
     return (
       <FocusZone id="slow" layout="row" order={1} class={cx(styles.status, styles.slow)}>
-        <p class={styles.slowText} role="status">
+        <p class={cx(styles.slowText, UTILITY_CLASSES.secondary)} role="status">
           {t('browse.slow')}
         </p>
         <Button

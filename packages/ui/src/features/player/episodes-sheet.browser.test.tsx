@@ -191,6 +191,26 @@ describe('the sheet of the seasons and the episodes', () => {
     expect(box(document.activeElement as Element).bottom).toBeLessThanOrEqual(540 - 54 / 2 + 1);
   });
 
+  it('the TV: more seasons than the line holds, the open one stands in the safe area (05 §2.16)', async () => {
+    const counts = Array.from({ length: 16 }, () => 3);
+    for (const season of [14, 16]) {
+      const p = await open(['tv', 1920, 1080], counts, season, 1);
+      const tab = tabsOf()[season - 1] as HTMLElement;
+      expect(tab.getAttribute('aria-selected')).toBe('true');
+      expect(box(tab).left).toBeGreaterThanOrEqual(box(sheet()).left);
+      expect(box(tab).right).toBeLessThanOrEqual(1824 + 0.5);
+      // And the one that the focus goes to, back along the line.
+      p.press('up');
+      p.press('left');
+      await atRest();
+      const at = box(document.activeElement as Element);
+      expect(document.activeElement).toBe(tabsOf()[season - 2]);
+      expect(at.left).toBeGreaterThanOrEqual(box(sheet()).left);
+      expect(at.right).toBeLessThanOrEqual(1824 + 0.5);
+      stopPlayers();
+    }
+  });
+
   it('a phone: another season doesn’t move the sheet', async () => {
     await open(['touch', 412, 915], [3, 12], 1, 2);
     const before = box(sheet().querySelector('h2') as Element).top;

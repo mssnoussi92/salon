@@ -7,7 +7,7 @@ import { cx } from '../../components/control.ts';
 import { useTranslator } from '../../i18n/use-translator.ts';
 import { useStore } from '../../shell/use-store.ts';
 import type { FavouriteToggle } from './favourite.ts';
-import styles from './favourite-button.module.css';
+import styles from './more-menu.module.css';
 
 export function FavouriteButton(props: {
   readonly favourite: FavouriteToggle;
