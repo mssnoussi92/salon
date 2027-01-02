@@ -1,4 +1,4 @@
-// The actors over HTTP (UI-23 PR 4a: A5, A6, A7; US-75; ADR-0024 §9.2): who plays in a title of an index,
+// The actors over HTTP (UI-23 PR 4a: A2, A6, A7; US-75; ADR-0024 §9.2): who plays in a title of an index,
 // who somebody is, and the titles with them. The index files are put in the folder as a build and a
 // stretch leave them; a server on loopback stands for the film database, and the test says the time.
 // Every title and every person is invented.
@@ -141,7 +141,7 @@ async function titlesOf(person: PersonId, more: Partial<TitlesRequest> = {}): Pr
 }
 const idsOf = ({ items }: TitlesPage) => items.map(({ id }) => id);
 
-describe('A5 who plays in a title of an index', () => {
+describe('A2 who plays in a title of an index', () => {
   it('a film’s and a series’, each by its own number of the film database', async () => {
     await put();
     await start();
