@@ -20,13 +20,13 @@ import kotlin.concurrent.thread
  * - `cut/<file>`: breaks in the middle, once; `cuts/<file>`: there, and at once each time after.
  * `/player_api.php?…` gets what [api] says. A `live` playlist is one of `hls`.
  *
- * [isHeld]: whether a caller still has its end of the line, told by its port, when its goodbye hasn't come
- * yet. On a busy emulator some were missing for 4 to 17 ms after the next caller: a test that runs in the
- * caller's own process can look there.
+ * [callersPorts]: the ports of the lines that the caller's own process has open. On a busy emulator a goodbye
+ * was seen missing for 4 to 17 ms after the next caller; a test that runs in that process can look at its
+ * end of the line instead. Without it, what is seen from here counts.
  */
 internal class Panel(
     private val api: (String) -> String? = { null },
-    private val isHeld: (port: Int) -> Boolean = { true },
+    private val callersPorts: (() -> Set<Int>)? = null,
     private val file: (String) -> ByteArray,
 ) : AutoCloseable {
     private val door = ServerSocket(0, 50, InetAddress.getByName("127.0.0.1"))
@@ -50,9 +50,18 @@ internal class Panel(
     /** Who was still there when another one came, and for how long after: for a test that fails. */
     val overlaps = CopyOnWriteArrayList<String>()
 
+    /** How often one came after another, with a look at the caller's own ports. */
+    @Volatile private var looks = 0
+
+    /** How often the caller still had the line before it open then. */
+    @Volatile private var held = 0
+
     /** How many had left when the next one came, and their goodbye hadn't arrived. */
-    @Volatile var lateGoodbyes = 0
-        private set
+    @Volatile private var lateGoodbyes = 0
+    private var lastPort = 0
+
+    /** For the run's log. */
+    val story: String get() = "$looks times one line after another: the old one still held $held times, its goodbye late $lateGoodbyes times"
     private val cutOnce = CopyOnWriteArrayList<String>()
 
     private class Call(val socket: Socket) {
@@ -68,8 +77,15 @@ internal class Panel(
                 val call = Call(runCatching { door.accept() }.getOrNull() ?: break)
                 val came = System.nanoTime()
                 // The one before has said goodbye before this one came, or it hasn't.
-                val (before, late) = there.partition { isHeld(it.socket.port) }
-                lateGoodbyes += late.size
+                val seen = there
+                val ports = callersPorts?.invoke()
+                val before = seen.filter { ports == null || it.socket.port in ports }
+                lateGoodbyes += seen.size - before.size
+                if (ports != null && lastPort != 0) {
+                    looks += 1
+                    if (lastPort in ports) held += 1
+                }
+                lastPort = call.socket.port
                 most = maxOf(most, before.size + 1)
                 // Read before anyone looks at it: [isOver] is for what comes after a request.
                 val lines = try {

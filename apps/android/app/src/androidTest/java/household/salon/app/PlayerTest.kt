@@ -2,6 +2,7 @@ package household.salon.app
 
 import android.graphics.Bitmap
 import android.graphics.Color
+import android.os.Bundle
 import android.os.ParcelFileDescriptor
 import android.os.SystemClock
 import android.system.ErrnoException
@@ -22,37 +23,42 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
+import org.junit.Rule
 import org.junit.Test
+import org.junit.rules.TestName
 import org.junit.runner.RunWith
 
 /** The player and its lock, with a provider on this emulator: what it counts is what counts. */
 @RunWith(AndroidJUnit4::class)
 class PlayerTest : InTheApp() {
-    private val panel = Panel(isHeld = ::isHeld) { name ->
+    private val panel = Panel(callersPorts = ::openPorts) { name ->
         // The repository keeps `.ts` files under another name.
         val stored = name.replace(Regex("\\.ts$"), ".mpegts")
         InstrumentationRegistry.getInstrumentation().context.assets.open(stored).use { it.readBytes() }
     }
     private var id = 10
 
-    /** The app and its tests are one process: an end of a line that is still open is open here. */
-    private fun isHeld(port: Int): Boolean = File("/proc/self/fd").list().orEmpty().any { number ->
+    @get:Rule
+    val test = TestName()
+
+    /** The app and its tests are one process: the app's end of a line, while it is open, is open here. */
+    private fun openPorts(): Set<Int> = File("/proc/self/fd").list().orEmpty().mapNotNull { number ->
         try {
-            ParcelFileDescriptor.fromFd(number.toInt()).use { (Os.getsockname(it.fileDescriptor) as? InetSocketAddress)?.port == port }
+            ParcelFileDescriptor.fromFd(number.toInt()).use { (Os.getsockname(it.fileDescriptor) as? InetSocketAddress)?.port }
         } catch (_: IOException) {
-            false // Closed meanwhile.
+            null // Closed meanwhile.
         } catch (_: ErrnoException) {
-            false // Not a socket.
+            null // Not a socket.
         }
-    }
+    }.toSet()
 
     @Before
     fun greet() = openAndGreet()
 
     @After
     fun closePanel() {
-        // Under the name that the workflow prints.
-        if (panel.lateGoodbyes > 0) Log.i("TestRunner", "late goodbyes, the app had left: ${panel.lateGoodbyes}")
+        // In the run's output, green or not. The parts of a playlist may come side by side.
+        InstrumentationRegistry.getInstrumentation().sendStatus(2, Bundle().apply { putString("lines", "${test.methodName}: ${panel.story}") })
         panel.close()
     }
 
@@ -225,11 +231,11 @@ class PlayerTest : InTheApp() {
         load(1, "hang/film.mkv")
         eventually("it is asked") { panel.asked.size == 1 }
         val port = panel.callers.single()
-        assertTrue("isHeld sees a line that is open", isHeld(port))
+        assertTrue("a line that is open is seen here", port in openPorts())
         val from = SystemClock.elapsedRealtime()
         tell("release")
         eventually("released") { heard() == "player.released 1" }
-        assertFalse("and one that is closed", isHeld(port))
+        assertFalse("and one that is closed is not", port in openPorts())
         assertTrue(SystemClock.elapsedRealtime() - from < 1500)
         assertEquals(0, panel.open)
     }
