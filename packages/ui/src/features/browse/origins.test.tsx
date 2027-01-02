@@ -14,10 +14,8 @@ import { liveEn } from '../live/messages.en.ts';
 import { railOf } from '../live/salon.test-support.ts';
 import {
   BACKUP,
-  fakeTitles,
   favourite,
   filmsOf,
-  group,
   MONDAY,
   sharedFilm,
   starsOf,
@@ -26,7 +24,14 @@ import {
 } from './grouped.test-support.ts';
 import { MOVIES, SERIES } from './index.ts';
 import { browseEn } from './messages.en.ts';
-import { fakeOrigins, PLACES, ROWS, type FakeOrigins } from './origins.test-support.ts';
+import {
+  accounts,
+  answered,
+  fakeOrigins,
+  FILMS,
+  ROWS,
+  type FakeOrigins,
+} from './origins.test-support.ts';
 import { cardFor, titlesEntry, titlesOf } from './salon.test-support.ts';
 import {
   cached,
@@ -55,10 +60,6 @@ afterEach(() => {
   dom.restore();
 });
 
-const FILMS = [
-  cardFor(sharedFilm(MONDAY, 90, { rating: 8.64 }), [MONDAY, BACKUP]),
-  ...filmsOf(MONDAY, 79).map((item) => cardFor(item)),
-];
 const of = (
   genres: OriginFilters['genres'],
   ratingMin: OriginFilters['ratingMin'] = null,
@@ -69,39 +70,6 @@ const WAY = 'From the provider';
 /** Its name, where it has room: the wall, a screen reader. */
 const WHOLE = liveEn['live.salon.to.provider'];
 const BACK = liveEn['live.salon.to.salon'];
-
-/** Every entry of every place answered, each with the same eighty films. */
-function answered(o: Parameters<typeof fakeOrigins>[0] = {}): FakeOrigins {
-  const fake = fakeOrigins(o);
-  const kind: BrowseKind = o.kind ?? 'movie';
-  const rows = ['all', 'best', 'before-1950', 'undated'];
-  for (const row of ROWS) {
-    if (row.by === 'theme') rows.push(row.theme);
-    if (row.by === 'years') {
-      const { from, to } = row;
-      rows.push(from === to ? String(from) : `${String(from)}-${String(to)}`);
-    }
-  }
-  for (const place of PLACES) {
-    for (const row of rows) {
-      fake.salon.setTitles(`${kind}/from/${place}/${row}`, titlesOf(FILMS));
-    }
-  }
-  return fake;
-}
-
-/** The accounts, whose own list has two categories. */
-function accounts(): Together {
-  const titles = fakeTitles();
-  titles.rail.mockResolvedValue({
-    groups: [group('Westerns', { n: 3, in: [MONDAY] }), group('Dramas', { n: 4, in: [BACKUP] })],
-    notes: [],
-  });
-  titles.items.mockImplementation(({ accountId }) =>
-    Promise.resolve(filmsOf(accountId === MONDAY.id ? MONDAY : BACKUP, 3)),
-  );
-  return together({ titles });
-}
 
 /** Two saved accounts or more. */
 const start = (
@@ -903,17 +871,29 @@ describe('the filters (B5 to B7)', () => {
   });
 
   it.each(['sub', 'dub-ar'] as const)(
-    'in %s no “available in”, nor what it says',
+    'in %s no “available in”, nor what it says, but over the Top 500, which it rules there too',
     async (place) => {
-      const fake = answered({ facts: { filters: of([], null, 'ar') } });
+      const fake = answered({ facts: { filters: of([], null, 'ar'), availableIn: ['ar', 'fr'] } });
       leaves(fake, fake.id('ar', 'all'), 'ar', 12);
+      leaves(fake, fake.id('all', 'best'), 'ar', 12);
+      leaves(fake, fake.id(place, 'all'), 'ar', 12);
       const b = await start(fake);
       expect(written(b)[1]).toBe('In Arabic');
-      fake.set({ place, availableIn: [] });
+      fake.enter(place);
       await settle();
       expect(written(b)[1]).toBe('Filters');
-      await press(b, ...toFilters(1));
+      await press(b, 'up', 'ok');
       expect(sheet().slice(0, 2)).toEqual(['RatingAll', 'All genres (in use)']);
+      b.press('back');
+      await settle();
+      await press(b, 'up', 'up');
+      await rested(b);
+      expect(written(b).slice(0, 2)).toEqual(['Top 500In Arabic', 'In Arabic']);
+      await press(b, 'down', 'ok');
+      expect(sheet().slice(0, 3)).toEqual(['Clear the filters', 'RatingAll', 'Available inArabic']);
+      await press(b, 'up', 'ok');
+      expect(fake.filtered).toEqual([of([])]);
+      expect(written(b).slice(0, 2)).toEqual(['Top 500', 'Filters']);
     },
   );
 
@@ -1561,33 +1541,31 @@ describe('leaving and coming back', () => {
 });
 
 describe('who has it', () => {
-  it.each(['desktop', 'touch'] as const)(
-    'not the %s yet: today’s rail, whole, and the service isn’t asked',
+  it.each(['tv', 'touch', 'desktop'] as const)(
+    'one account, %s, and a home server without the years: Back finds the screen there at once',
     async (uiMode) => {
-      const today = railOf([titlesEntry('movie/all/2026', null)]);
-      const fake = answered({ today });
-      fake.salon.setTitles('movie/all/2026', titlesOf(FILMS));
-      const b = await start(fake, { uiMode });
-      expect(b.heading()).toBe('Films 2026 · 80 films');
-      expect(fake.opened).toEqual([]);
-    },
-  );
-
-  it.each(['desktop', 'touch'] as const)(
-    'with one account on the %s: the provider’s',
-    async (uiMode) => {
-      const { fake, b: starting } = startAlone({}, { uiMode });
-      const b = await starting;
+      const ask = vi.fn(() => Promise.resolve(null));
+      const catalogue = fakeCatalogue();
+      catalogue.categories.mockResolvedValue(cached(categories(3)));
+      catalogue.items.mockResolvedValue(cached(films(4)));
+      const b = await startBrowse({ uiMode, catalogue, salon: ask, offersSalon: () => false });
       expect(b.heading()).toBe('Category 1 · 4 films');
-      expect(main(b)).not.toContain(BACK);
-      expect(fake.opened).toEqual([]);
+      await b.open('/settings');
+      sync(() => void b.shell.context.navigation.back());
+      // In the same turn: the page isn't empty while something is asked for.
+      expect(b.host.querySelector('main section')).not.toBeNull();
+      expect(b.host.querySelector('[aria-busy="true"]')).toBeNull();
+      await settle();
+      expect(b.heading()).toBe('Category 1 · 4 films');
+      expect(ask).toHaveBeenCalledOnce();
     },
   );
 
-  it('with one account the TV alone asks for it, and again at each opening until it is there', async () => {
+  it('with one account it is asked for again once the home server has the years', async () => {
     const { salon } = answered({ across: together({ accounts: [MONDAY] }) });
-    const ask = vi.fn<(alsoForOne?: boolean) => Promise<typeof salon | null>>();
+    const ask = vi.fn<() => Promise<typeof salon | null>>();
     ask.mockResolvedValue(null);
+    const offers = vi.fn(() => false);
     const catalogue = fakeCatalogue();
     catalogue.categories.mockResolvedValue(cached(categories(3)));
     catalogue.items.mockResolvedValue(cached(films(4)));
@@ -1595,11 +1573,13 @@ describe('who has it', () => {
       uiMode: 'tv',
       catalogue,
       salon: ask,
+      offersSalon: offers,
       sections: [MOVIES, SERIES],
     });
-    expect(ask.mock.calls).toEqual([[true]]);
+    expect(ask).toHaveBeenCalledOnce();
     expect(b.heading()).toBe('Category 1 · 4 films');
     // The home server has sorted them since.
+    offers.mockReturnValue(true);
     ask.mockResolvedValue(salon);
     await b.open('/series');
     await b.open('/movies');

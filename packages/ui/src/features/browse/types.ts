@@ -160,9 +160,14 @@ export interface BrowseDeps {
   /**
    * Salon's own categories (US-72), a lazy chunk of the root's with two or more saved accounts, or with one
    * and a home server that sorts films by language and by year (UI-22). Null: neither, or the chunk didn't
-   * load; the providers' lists alone are then there. `alsoForOne`: this screen has something for one account.
+   * load; the providers' lists alone are then there.
    */
-  readonly salon?: (alsoForOne?: boolean) => Promise<SalonTitleLists | null>;
+  readonly salon?: () => Promise<SalonTitleLists | null>;
+  /**
+   * Whether it would be there when asked again, without asking: read each time Movies or Series opens with no
+   * such categories. Absent: no.
+   */
+  readonly offersSalon?: () => boolean;
 }
 
 /**

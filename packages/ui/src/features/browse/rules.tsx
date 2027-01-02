@@ -106,13 +106,14 @@ function useBadge(model: BrowseModel, item: ItemSummary): LibraryBadge | undefin
  * (US-29a), and the library's watched tick or progress bar (US-31).
  */
 export function posterTile(model: BrowseModel) {
-  return function PosterTile({ item, control }: TileProps<ItemSummary>) {
+  return function PosterTile({ item, index, control }: TileProps<ItemSummary>) {
     const marker = markerOf(useBadge(model, item));
     const chips = useStore(model.chips);
     return (
       <PosterCard
         control={control}
         title={item.title}
+        rank={model.origins?.page?.rank(index)}
         {...(item.year === undefined ? {} : { year: String(item.year) })}
         {...(item.image === undefined ? {} : { art: item.image })}
         chips={chips.card(item)}
@@ -173,6 +174,10 @@ export function useOrders(model: BrowseModel): {
   };
 }
 
+/** Follows what an entry of Salon's own has read: `isWhole` then says it of now. */
+export const useReading = (model: BrowseModel): void =>
+  void useStore(model.across?.salon?.reading ?? NO_READING);
+
 /** Nothing more comes to the grid: not while an entry of Salon's own is still read (US-72). */
 export function isWhole({ across }: BrowseModel): boolean {
   const reading = across?.salon?.reading.get() ?? null;
@@ -197,7 +202,7 @@ export function useCount(model: BrowseModel): string | null {
   const { t } = useTranslator();
   const list = useStore(model.list);
   const items = useStore(model.items);
-  useStore(model.across?.salon?.reading ?? NO_READING);
+  useReading(model);
   return list.s === 'ready' ? countOf(t, model, items.length) : null;
 }
 

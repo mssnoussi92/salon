@@ -101,6 +101,13 @@
   text-overflow: ellipsis;
 }
 
+/* Never what an ellipsis takes: the title is. */
+.rank {
+  flex-shrink: 0;
+  margin-inline-end: var(--space-1);
+  color: var(--color-text-secondary);
+}
+
 .year {
   flex-shrink: 0;
   margin-inline-start: var(--space-2);

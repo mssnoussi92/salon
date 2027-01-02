@@ -1,7 +1,7 @@
 // Sheet (UI-02b, UI-13c; 05 §2.13, §2.16, §8.2): menus and pickers on touch, in the shell's overlay
 // layer as the Dialog is (overlays.tsx).
 import type { ComponentChildren } from 'preact';
-import { useRef } from 'preact/hooks';
+import { useLayoutEffect, useRef } from 'preact/hooks';
 import { useTranslator } from '../i18n/use-translator.ts';
 import { useUiMode } from '../shell/context.ts';
 import { FocusZone } from '../shell/focus/index.ts';
@@ -9,6 +9,7 @@ import { useTouchLayout } from '../shell/touch-layout.ts';
 import { Button } from './button.tsx';
 import { cx } from './control.ts';
 import styles from './overlays.module.css';
+import sides from './side-sheet.module.css';
 
 export interface SheetProps {
   /** The trap's focus ID; the ✕ is `<id>.close`. */
@@ -18,6 +19,12 @@ export interface SheetProps {
   readonly title: string;
   /** Before the title: a channel's plate (05 §4.6). */
   readonly art?: ComponentChildren;
+  /** After the title, before the ✕: a key for the whole of it, Clear (05 §4.7.1). */
+  readonly aside?: ComponentChildren;
+  /** Under what scrolls, always in sight: a key that closes it with a word (05 §4.7.1). */
+  readonly foot?: ComponentChildren;
+  /** The laptop: from the inline-end edge, 420 px wide, as `SideSheet` is there (05 §2.13). */
+  readonly side?: true;
   /** The ✕: closes it, as Back does. */
   readonly onClose: () => void;
   /** The local focus ID entered first (the chosen option); default the ✕. */
@@ -92,6 +99,28 @@ function useSheetDrag(onClose: () => void, still: boolean) {
 }
 
 /**
+ * What scrolls over a foot says that more is under it (`data-more`): it fades out there, until its end.
+ * Without that a line that ends right over the foot looks like the last.
+ */
+function useMore(hasFoot: boolean) {
+  const ref = useRef<HTMLDivElement>(null);
+  const look = (): void => {
+    const body = ref.current;
+    if (body === null || !hasFoot) return;
+    const { scrollTop, clientHeight, scrollHeight } = body;
+    body.toggleAttribute('data-more', scrollTop + clientHeight < scrollHeight - 1);
+  };
+  // What is in it may be another with each render.
+  useLayoutEffect(look);
+  useLayoutEffect(() => {
+    if (!hasFoot) return undefined;
+    addEventListener('resize', look);
+    return () => removeEventListener('resize', look);
+  }, [hasFoot]);
+  return { ref, onScroll: look };
+}
+
+/**
  * A sheet of the table's matter, menus and pickers, with a ✕ at the end of its title (05 §2.13, §2.16).
  * On the phone it rises from the foot: a drag down by its title closes it, as ✕, Back and a tap beside
  * it do; on the Fold and on a phone held sideways it comes from the inline-end edge. It keeps clear of
@@ -100,15 +129,18 @@ function useSheetDrag(onClose: () => void, still: boolean) {
 export function Sheet(props: SheetProps) {
   const { t } = useTranslator();
   const { id } = props;
-  const layout = useTouchLayout(useUiMode());
-  const drag = useSheetDrag(props.onClose, layout === 'tablet' || layout === 'landscape');
+  const mode = useUiMode();
+  const layout = useTouchLayout(mode);
+  const isSide = props.side === true && mode === 'desktop';
+  const drag = useSheetDrag(props.onClose, isSide || layout === 'tablet' || layout === 'landscape');
+  const more = useMore(props.foot !== undefined);
   return (
     <FocusZone
       id={id}
       type="trap"
       layout="column"
       defaultChild={props.defaultChild ?? `${id}.close`}
-      class={styles.sheet}
+      class={cx(styles.sheet, isSide && sides.side)}
     >
       <div
         ref={drag.ref}
@@ -122,6 +154,7 @@ export function Sheet(props: SheetProps) {
         <h2 id={props.titleId} class={cx(styles.title, styles.sheetTitle)}>
           {props.title}
         </h2>
+        {props.aside}
         <Button
           id={`${id}.close`}
           label={t('components.close')}
@@ -131,7 +164,12 @@ export function Sheet(props: SheetProps) {
           onPress={props.onClose}
         />
       </div>
-      <div class={styles.sheetBody}>{props.children}</div>
+      <div class={cx(styles.sheetBody, props.foot !== undefined && styles.overFoot)} {...more}>
+        {props.children}
+      </div>
+      {props.foot !== undefined && (
+        <div class={cx(styles.sheetFoot, isSide && sides.sheetFoot)}>{props.foot}</div>
+      )}
     </FocusZone>
   );
 }

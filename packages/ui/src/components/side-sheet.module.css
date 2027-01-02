@@ -139,6 +139,11 @@
   padding-block-start: var(--space-3);
 }
 
+/* The kit's Sheet from the side (`side`): its foot ends over the window's own. */
+.sheetFoot {
+  padding-block-end: var(--space-4);
+}
+
 /* The value, or the tick of the one in use, at the row's end. */
 .end {
   display: inline-flex;

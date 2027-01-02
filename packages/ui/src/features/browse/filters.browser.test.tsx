@@ -6,22 +6,14 @@
 import { ORIGIN_GENRES, type OriginFilters } from '@salon/core/app';
 import { afterEach, beforeAll, expect, it } from 'vitest';
 import { page } from 'vitest/browser';
-import { addGlobalStyles } from '../../components/press.test-support.ts';
 import { atRest } from '../../shell/test-support.tsx';
-import { appFontCss, latinFontLoaded } from '../../styles/test-support.ts';
 import { filmsOf, MONDAY, together } from './grouped.test-support.ts';
+import { addStylesAndFont, expectWhole } from './layout.test-support.ts';
 import { fakeOrigins, PLACES, type FakeOrigins } from './origins.test-support.ts';
 import { cardFor, titlesOf } from './salon.test-support.ts';
 import { plain, settle, startBrowse, stopBrowses, type Browse } from './test-support.tsx';
 
-// In the app's own font: what fits is so many letters of it, and each machine falls back on another one.
-beforeAll(async () => {
-  addGlobalStyles();
-  const font = document.createElement('style');
-  font.textContent = appFontCss();
-  document.head.append(font);
-  await latinFontLoaded();
-});
+beforeAll(addStylesAndFont);
 afterEach(() => {
   stopBrowses();
   document.documentElement.removeAttribute('data-ui');
@@ -84,24 +76,6 @@ const rows = (b: Browse): HTMLElement[] => [
 ];
 const heightOf = (row: Element): number => row.getBoundingClientRect().height;
 
-/** Each run of words in it is whole, and inside its box. */
-function expectWhole(box: Element): void {
-  const { left, right, top, bottom } = box.getBoundingClientRect();
-  for (const each of box.querySelectorAll<HTMLElement>('*')) {
-    const isWords = [...each.childNodes].some(
-      (node) => node.nodeType === Node.TEXT_NODE && plain(node.textContent) !== '',
-    );
-    if (!isWords) continue;
-    const said = plain(each.textContent);
-    const at = each.getBoundingClientRect();
-    expect(each.scrollWidth, said).toBeLessThanOrEqual(Math.ceil(at.width));
-    expect(at.left, said).toBeGreaterThanOrEqual(left - 0.5);
-    expect(at.right, said).toBeLessThanOrEqual(right + 0.5);
-    expect(at.top, said).toBeGreaterThanOrEqual(top - 0.5);
-    expect(at.bottom, said).toBeLessThanOrEqual(bottom + 0.5);
-  }
-}
-
 const isOnlyLanguage = ({ genres, ratingMin }: OriginFilters): boolean =>
   genres.length === 0 && ratingMin === null;
 
@@ -140,20 +114,34 @@ it.each(EACH)('$width, $locale: beside the name of a language, whole', async (o)
   expectWhole(openRow(b));
 });
 
-// The narrower page alone: the same words at the same scale.
-it.each(EACH.slice(0, 2))(
-  '$width, $locale: beside any place, a filter’s name is whole or a number is said',
-  async (o) => {
-    const { b, fake } = await opened(o, 'all', NONE);
-    const filters: readonly OriginFilters[] = [
-      ...ORIGIN_GENRES.flatMap((genre) => [
-        { ...NONE, genres: [genre] },
-        { ...ALL, genres: [genre] },
-      ]),
-      { ...NONE, ratingMin: 8 },
-      { ...NONE, availableIn: 'fr' },
-      { ...NONE, ratingMin: 7, availableIn: 'ar' },
-    ];
+const BESIDE: readonly OriginFilters[] = [
+  ...ORIGIN_GENRES.map((genre) => ({ ...NONE, genres: [genre] })),
+  ...ORIGIN_GENRES.map((genre) => ({ ...ALL, genres: [genre] })),
+  { ...NONE, ratingMin: 8 },
+  { ...NONE, availableIn: 'fr' },
+  { ...NONE, ratingMin: 7, availableIn: 'ar' },
+];
+/** So many in one test: each stands beside every place, and that takes its time on a busy machine. */
+const AT_ONCE = 4;
+/** A place gives way, never a filter: the wall says it whole. */
+const GIVES_WAY = {
+  en: ['Dubbed into Arabic', 'Language not said', 'Other languages', 'Syria, Lebanon'],
+  fr: ['Autres langues', 'Doublés en arabe', 'Langue non indiquée', 'Toutes les langues'],
+};
+
+// The narrower page alone: the same words at the same scale. A few posters: the rail is what is looked at.
+it.each(
+  EACH.slice(0, 2).flatMap((o) =>
+    BESIDE.filter((_, at) => at % AT_ONCE === 0).map((_, part) => ({
+      ...o,
+      part: part + 1,
+      filters: BESIDE.slice(part * AT_ONCE, (part + 1) * AT_ONCE),
+    })),
+  ),
+)(
+  '$width, $locale: beside any place, a filter’s name is whole or a number is said ($part)',
+  async ({ filters, ...o }) => {
+    const { b, fake } = await opened(o, 'all', NONE, 12);
     const cut = new Set<string>();
     for (const each of filters) {
       fake.choose(each);
@@ -174,12 +162,7 @@ it.each(EACH.slice(0, 2))(
         if (name.scrollWidth > name.clientWidth) cut.add(plain(name.textContent));
       }
     }
-    // A place gives way, never a filter: the wall says it whole.
-    expect([...cut].sort()).toEqual(
-      o.locale === 'en'
-        ? ['Dubbed into Arabic', 'Language not said', 'Other languages', 'Syria, Lebanon']
-        : ['Autres langues', 'Doublés en arabe', 'Langue non indiquée', 'Toutes les langues'],
-    );
+    expect(GIVES_WAY[o.locale]).toEqual(expect.arrayContaining([...cut]));
   },
 );
 
@@ -254,4 +237,19 @@ it.each(EACH)('$width, $locale: nothing with them: the sentence and its key, who
     expect(right).toBeLessThanOrEqual(o.width);
     expect(bottom).toBeLessThanOrEqual(o.height);
   }
+});
+
+it.each(EACH)('$width, $locale: the rail’s last line, whole', async (o) => {
+  const { b } = await opened(o, '2026', NONE);
+  await press(b, ...new Array<'up'>(5).fill('up'));
+  b.press('down');
+  // To the last row, where no row is cut by the table's edge.
+  for (let i = 0; i < 40; i++) b.press('down', 'repeat');
+  b.press('down', 'up');
+  await settle();
+  await atRest();
+  const last = rows(b).slice(-1)[0];
+  if (last === undefined) throw new Error('no rows');
+  expect(plain(last.textContent)).toBe(o.locale === 'en' ? 'From the provider' : 'Du fournisseur');
+  expectWhole(last);
 });
