@@ -60,7 +60,7 @@ class RemoteTest : WithSalon() {
     }
 
     @Test
-    fun aHeldArrowStopsWithTheKeyAndTheChannelKeysChangeTheChannel() {
+    fun aHeldArrowStopsWithTheKeyAndAChannelChangesAResumedOneToo() {
         signIn()
         press(KEYCODE_DPAD_CENTER)
         onKey("Invented News 1")
@@ -78,9 +78,28 @@ class RemoteTest : WithSalon() {
         plays("live/102.m3u8")
         press(KEYCODE_CHANNEL_DOWN)
         plays("live/101.m3u8")
+        // A minute makes it the channel watched last, for Home.
+        Thread.sleep(60_000)
         press(KEYCODE_BACK)
         isLetGo()
         onKey("Invented News 1")
+
+        press(KEYCODE_DPAD_UP)
+        onKey("Live TV")
+        press(KEYCODE_DPAD_LEFT)
+        onKey("Home")
+        press(KEYCODE_DPAD_CENTER)
+        press(KEYCODE_DPAD_DOWN)
+        watched("the focus on the channel's card", 60) { focused().contains("Invented News 1") }
+        press(KEYCODE_DPAD_CENTER)
+        plays("live/101.m3u8")
+        // Resumed, it has the list it was watched from, and it changes as before.
+        press(KEYCODE_DPAD_UP)
+        plays("live/102.m3u8")
+        press(KEYCODE_DPAD_DOWN)
+        plays("live/101.m3u8")
+        press(KEYCODE_BACK)
+        isLetGo()
     }
 
     @Test

@@ -34,7 +34,6 @@ import {
   writable,
   type InputAction,
   type InputEvent,
-  type PlayContext,
   type UiMode,
   type WritableStore,
 } from '@salon/core/ports';
@@ -52,12 +51,12 @@ import type {
   AcrossAccounts,
   FeatureModule,
   HeaderAccountView,
-  Navigation,
 } from '../../shell/types.ts';
 import { createUiMode } from '../../shell/ui-mode.ts';
 import { installDom, type Dom } from '../../virtual/test-support.tsx';
 import type { ExpiryLineSlot } from '../accounts/index.ts';
 import { manualClock, type ManualClock } from '../player/test-support.tsx';
+import type { PlayerLauncher } from '../player/types.ts';
 import { seriesDetailFeature } from '../series-detail/index.ts';
 import { homeFeature } from './index.ts';
 import pageStyles from './page.module.css';
@@ -391,9 +390,9 @@ export function fakeCatalogue(details: readonly SeriesDetail[] = []): FakeCatalo
 
 /** A stand-in launcher: records what Home plays, and opens nothing. */
 export function fakePlayer(): {
-  readonly play: Mock<(nav: Navigation, ctx: PlayContext) => boolean>;
+  readonly play: Mock<PlayerLauncher['play']>;
 } {
-  return { play: vi.fn<(nav: Navigation, ctx: PlayContext) => boolean>(() => true) };
+  return { play: vi.fn<PlayerLauncher['play']>(() => true) };
 }
 
 type FakeOpener = {

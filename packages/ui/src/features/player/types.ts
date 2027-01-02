@@ -12,6 +12,7 @@ import type {
 import type { PlayContext, ReadableStore, UiMode } from '@salon/core/ports';
 import type { Navigation, PageAccount } from '../../shell/types.ts';
 import type { LoadChannelCopies } from '../live/elsewhere.ts';
+import type { LiveAccounts } from '../live/types.ts';
 import type { GroupedZapLists } from '../live/zap-rows.ts';
 import type { LinkWarning } from '../stream-link/link-warning.ts';
 
@@ -76,6 +77,19 @@ export interface PlayerGrouped {
   readonly lists: () => GuideGroupedLists | null;
   /** Which other accounts have a favourite channel: asked when its sheet opens (US-72). */
   readonly copies?: LoadChannelCopies;
+  /** Live TV's own lists, for a channel that was resumed without its list (./find-list.ts). */
+  readonly accounts?: LiveAccounts | undefined;
+}
+
+/**
+ * Where a channel that starts without its list was watched from (US-16): the player finds the list
+ * while it plays (./find-list.ts).
+ */
+export interface WatchedFrom {
+  /** The list it was watched from, by its ID (`LastChannel.listId`). Absent: none was kept. */
+  readonly listId?: string | undefined;
+  /** The favourites, when it is one of two or more: its list when that one is gone. */
+  readonly favourites?: PlayContext['zapList'];
 }
 
 /**
@@ -108,8 +122,9 @@ export interface PlayerLauncher {
   /**
    * Hands `ctx` to the player and opens it on top (`/play/:kind/:id`). The route holds IDs only
    * (03 §3.6), so the item itself comes this way, in memory. False when the route didn't open.
+   * `from`: for a channel handed over without a list.
    */
-  play(navigation: Navigation, ctx: PlayContext): boolean;
+  play(navigation: Navigation, ctx: PlayContext, from?: WatchedFrom): boolean;
 }
 
 /** What a film's page takes: the launcher, and the film Next or Previous film left (US-70 AC10). */
@@ -137,6 +152,7 @@ export interface LiveLauncher extends PlayerLauncher {
  */
 export interface Handoff {
   ctx: PlayContext | null;
+  from?: WatchedFrom | undefined;
   channel?: PlayContext | null;
   /** The film the closed player was on, when it isn't the one handed over (US-70 AC10). */
   film?: PlayContext | null;

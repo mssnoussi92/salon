@@ -15,6 +15,9 @@
 // changed since). A copy from another account (PLY-28, ADR-0020 §3.9) counts as the channel the
 // person chose, as the controller's history counts it (`sameChosen`): it takes its failed origin's
 // place, and Last channel goes to the channel before.
+// A channel resumed without its list (US-16) has one once it is found (./list-behind.ts): the channel
+// playing goes on in it with no new stream, and a press made before waits for it. What the controller
+// keeps of the channel from before, a failure or the channel before this one, takes it at the next press.
 import { bannerOf, chosenOf, contextAt, sameChosen, zapTarget } from '@salon/core/app';
 import type { ItemKey } from '@salon/core/domain';
 import {
@@ -29,6 +32,7 @@ import {
   type Unsubscribe,
   type ZapEntry,
 } from '@salon/core/ports';
+import type { ListBehind } from './list-behind.ts';
 import type { Handoff } from './types.ts';
 
 /** The banner shows this long after a press, and again once the channel plays (05 §4.11.3). */
@@ -44,7 +48,10 @@ export interface Beside {
 }
 
 export interface Zapping {
-  /** A live channel opened from a list of two or more: the keys and ▲ ▼ step through it. */
+  /**
+   * A live channel opened from a list of two or more, or whose list is looked for: the keys and ▲ ▼ step
+   * through it.
+   */
   readonly canZap: boolean;
   /** The channel the top bar names: the one handed over, then each press's target at once. */
   readonly channel: ReadableStore<ChannelBanner | null>;
@@ -66,7 +73,10 @@ export interface Zapping {
   aiming(banner: ChannelBanner | null): boolean;
   /** The context Try again and Play again start: the last one the controller tuned for us. */
   current(): PlayContext;
-  /** One press: the controller zaps and the banner shows. False when there is no list. */
+  /**
+   * One press: the controller zaps and the banner shows; while the list is looked for, it waits with the
+   * banner of the channel playing. False when there is no list.
+   */
   zap(step: 1 | -1): boolean;
   /**
    * Last channel (US-22 AC1, AC2): the controller goes to `last`, with its own list, through the
@@ -163,16 +173,31 @@ function chosenChannel(ctx: PlayContext): PlayContext {
   };
 }
 
+const NO_LIST: ReadableStore<null> = writable(null);
+
 export function createZapping(deps: {
   readonly playback: PlaybackController;
   readonly clock: Clock;
   readonly item: PlayContext;
   readonly handoff: Handoff;
+  /** The list of the channel handed over, when it came without one. */
+  readonly behind?: ListBehind | null;
+  /** A zap is about to go: nothing else is tried for the channel it leaves (`leaveRun`). */
+  readonly onLeave?: () => void;
 }): Zapping {
-  const { playback, clock, item, handoff } = deps;
+  const { playback, clock, item, handoff, behind = null, onLeave } = deps;
   const live = item.item.kind === 'live';
   const list = item.zapList;
-  const canZap = live && list !== undefined && list.entries.length > 1;
+  const canZap = live && (behind !== null || (list !== undefined && list.entries.length > 1));
+  const found = behind?.list ?? NO_LIST;
+
+  /** The channel handed over, a copy of it too, in the list found for it since. */
+  const listed = (ctx: PlayContext): PlayContext => {
+    const late = found.get();
+    return late === null || ctx.zapList !== undefined || !sameChosen(ctx, item)
+      ? ctx
+      : { ...ctx, zapList: late };
+  };
 
   const mine = (banner: ChannelBanner | null): ItemKey =>
     live && banner !== null ? banner.itemKey : item.itemKey;
@@ -208,8 +233,8 @@ export function createZapping(deps: {
     handoff.channel = chosenChannel(ctx);
   });
 
-  const beside = derived([channel, history], ([on]): Beside => {
-    const ctx = tuned(playback.state.get()) ?? current;
+  const beside = derived([channel, history, found], ([on]): Beside => {
+    const ctx = listed(tuned(playback.state.get()) ?? current);
     const list = ctx.zapList;
     const index = list?.entries.findIndex((entry) => entry.itemKey === on?.itemKey) ?? -1;
     const from = index < 0 ? ctx : (contextAt(ctx, index) ?? ctx);
@@ -248,6 +273,31 @@ export function createZapping(deps: {
     arm();
   };
 
+  /** The channel playing, or starting, goes on in the list found for it. False: another one is on, or none. */
+  function joinFound(): boolean {
+    const now = started(playback.state.get());
+    if (now === null) return false;
+    const next = listed(now);
+    if (next !== now && playback.banner.get()?.itemKey === now.itemKey) void playback.play(next);
+    return true;
+  }
+  const stopFound = found.subscribe(joinFound);
+
+  function zapNow(step: 1 | -1): void {
+    onLeave?.();
+    const on = tuned(playback.state.get()) ?? current;
+    const next = listed(on);
+    if (next === on || joinFound()) {
+      // The controller sets its banner within this call (US-20 AC3): the top bar follows it.
+      playback.zap(step);
+    } else {
+      // Failed or stopped before its list was there: the controller has none to step through.
+      const target = zapTarget(next, step);
+      if (target !== null) void playback.play(target);
+    }
+    reveal();
+  }
+
   return {
     canZap,
     channel,
@@ -256,16 +306,21 @@ export function createZapping(deps: {
     beside,
     mine,
     aiming: (banner) => live && banner !== null,
-    current: () => current,
+    current: () => listed(current),
     zap(step) {
       if (!canZap) return false;
-      // The controller sets its banner within this call (US-20 AC3): the top bar follows it.
-      playback.zap(step);
-      reveal();
+      // Another channel has been chosen since, with a list of its own.
+      const hasList = (tuned(playback.state.get()) ?? current).zapList !== undefined;
+      if (behind === null || hasList) zapNow(step);
+      else {
+        behind.whenThere(() => zapNow(step));
+        if (found.get() === null) reveal();
+      }
       return true;
     },
     back() {
       if (last.get() === null) return false;
+      behind?.forget();
       // The controller sets its banner within this call, as for a zap (DESIGN.md §8.3, §8.4).
       playback.previousChannel();
       reveal();
@@ -276,6 +331,7 @@ export function createZapping(deps: {
     },
     tune(ctx) {
       if (!live || ctx.item.kind !== 'live') return;
+      behind?.forget();
       // `play()` never rejects (PlaybackController); it sets the banner within this call.
       void playback.play(ctx);
       reveal();
@@ -312,6 +368,7 @@ export function createZapping(deps: {
     },
     dispose() {
       cancel();
+      stopFound();
       stopChannel();
       stopTuned();
       stopHistory();

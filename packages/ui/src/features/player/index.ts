@@ -102,8 +102,9 @@ export function playerFeature(deps: PlayerDeps): PlayerFeature {
       },
     ],
     // `nav`, not `navigation`: that name is the browser's Navigation API to the compat lint.
-    play(nav, ctx) {
+    play(nav, ctx, from) {
       handoff.ctx = ctx;
+      handoff.from = from;
       handoff.channel = ctx.item.kind === 'live' ? ctx : null;
       handoff.film = null;
       handoff.onPage = nav.path.get().startsWith(MOVIE_PATH);

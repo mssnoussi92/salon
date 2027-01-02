@@ -155,7 +155,7 @@ export interface ChannelGuide {
    * Across the accounts: who is still being read and who is left out (CHORE-LIVE-15), and the
    * account a failure on screen is about.
    */
-  readonly across?: Pick<AcrossAccounts<never>, 'notes' | 'awaiting' | 'failing'>;
+  readonly across?: Pick<AcrossAccounts<never>, 'notes' | 'awaiting' | 'failing'> | undefined;
   /** The row's key in its list, the same when an account that answers later becomes its first. */
   readonly keyOf: (entry: ZapEntry) => string;
   /** Each channel's programmes, by `ItemSummary.id`, for the rows on screen (US-23b). */

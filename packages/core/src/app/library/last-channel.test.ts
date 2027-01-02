@@ -104,6 +104,7 @@ function setup(servers?: readonly (readonly [AccountId, LibraryKey])[], before?:
 const HERE = [[ACCOUNT, LIBRARY]] as const;
 const OTHER_ACCOUNT = accountIdFromBytes(new Array<number>(16).fill(2));
 
+const LIST_ID = liveContext(LIST, 0).zapList?.listId ?? '';
 /** What is kept of channel `n`, counted at `watchedAt`. */
 const kept = (n: number, watchedAt = NOW + LAST_CHANNEL_AFTER_MS): LastChannel => ({
   itemKey: ch(n).itemKey,
@@ -111,6 +112,7 @@ const kept = (n: number, watchedAt = NOW + LAST_CHANNEL_AFTER_MS): LastChannel =
   kind: 'live',
   snapshot: { title: `Channel ${String(n)}`, num: n, categoryIds: ['1'], langTags: ['fr'] },
   watchedAt,
+  listId: LIST_ID,
 });
 
 describe('when a channel counts as watched', () => {
@@ -217,12 +219,14 @@ describe('when a channel counts as watched', () => {
 describe('what is kept', () => {
   /** Channel 1 as another account's copy of it plays. */
   const copyOf1 = (): PlayContext => {
-    const { accountId, item, itemKey } = ch(1);
+    const { accountId, item, itemKey, zapList } = ch(1);
     return {
       accountId: OTHER_ACCOUNT,
       item: { ...item, id: '900', title: 'The copy' },
       itemKey: itemKeyOf(OTHER_LIBRARY, 'live', '900'),
       langHint: ['en'],
+      // A copy goes on in the list of the channel chosen (other-sources.ts).
+      ...(zapList === undefined ? {} : { zapList }),
       origin: { accountId, item, itemKey, langHint: ['fr'] },
     };
   };
@@ -260,6 +264,59 @@ describe('what is kept', () => {
     playback.set(playing(ch(1)));
     clock.advance(60_000);
     expect(writes).toEqual([kept(1)]);
+  });
+});
+
+describe('the list it was watched from', () => {
+  const SALON = 'group:live/ar/sport';
+  /** Channel `n` with no list, as a resumed one starts. */
+  const alone = (n: number): PlayContext => {
+    const { zapList, ...rest } = ch(n);
+    expect(zapList).toBeDefined();
+    return rest;
+  };
+  const inList = (n: number, listId: string): PlayContext => ({
+    ...alone(n),
+    zapList: { listId, entries: LIST, index: n - 1 },
+  });
+  const count = ({ clock, playback }: ReturnType<typeof setup>, ctx: PlayContext): void => {
+    playback.set(playing(ctx));
+    clock.advance(LAST_CHANNEL_AFTER_MS);
+  };
+
+  it('is kept by its ID, and a channel without one says none', () => {
+    const one = setup(HERE);
+    count(one, inList(1, SALON));
+    expect(one.writes.map((record) => record?.listId)).toEqual([SALON]);
+    count(one, alone(2));
+    expect(one.writes[1]).not.toHaveProperty('listId');
+  });
+
+  it('a channel resumed before its list is found keeps the one it had', () => {
+    const one = setup(HERE, { ...kept(1), listId: SALON });
+    count(one, alone(1));
+    expect(one.writes).toEqual([{ ...kept(1), listId: SALON }]);
+  });
+
+  it('a list that joins the channel while it counts is the one kept, in the same write', () => {
+    const one = setup(HERE);
+    one.playback.set(playing(alone(1)));
+    one.clock.advance(30_000);
+    one.playback.set(playing(inList(1, SALON)));
+    one.clock.advance(30_000);
+    expect(one.writes).toEqual([{ ...kept(1), listId: SALON }]);
+  });
+
+  it('one that takes its place later too, and the date stays', () => {
+    const one = setup(HERE);
+    count(one, inList(1, SALON));
+    one.clock.advance(60_000);
+    one.playback.set(playing(inList(1, 'favourites')));
+    one.playback.set(playing(inList(1, 'favourites')));
+    expect(one.writes.slice(1)).toEqual([{ ...kept(1), listId: 'favourites' }]);
+    // Cleared meanwhile: nothing comes back.
+    one.playback.set(playing(inList(1, 'favourites')));
+    expect(one.writes).toHaveLength(2);
   });
 });
 
@@ -305,6 +362,8 @@ describe('when it is forgotten', () => {
 describe('a stored value', () => {
   it('is one when it names a channel of its library, with a title and a date', () => {
     expect(isLastChannel(kept(1))).toBe(true);
+    // One from before 2 January 2027 says no list.
+    expect(isLastChannel({ ...kept(1), listId: undefined })).toBe(true);
     const { itemKey, ...rest } = kept(1);
     const damaged: readonly unknown[] = [
       null,
@@ -319,6 +378,7 @@ describe('a stored value', () => {
       { ...rest, itemKey, watchedAt: Number.NaN },
       { ...rest, itemKey, snapshot: { num: 1 } },
       { ...rest, itemKey, snapshot: null },
+      { ...rest, itemKey, listId: 7 },
     ];
     for (const value of damaged) expect(isLastChannel(value)).toBe(false);
   });

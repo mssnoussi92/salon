@@ -19,6 +19,7 @@ import { createLiveModel, type LiveModel } from './live-model.ts';
 import type { LiveEntry, LiveTv, OtherList } from './live-view.ts';
 import type { HostShared } from './salon-part.ts';
 import type { LiveVisit } from './types.ts';
+import { hasSalon as canBeSalon, isGrouped as areGrouped } from './which-list.ts';
 
 /** Which list it is. */
 interface Which {
@@ -71,18 +72,9 @@ export function createLiveHost(ctx: AppContext, shared: HostShared, params: Rout
   /** Where each list was left while this screen was open. */
   const left = new Map<string, LiveVisit | null>();
 
-  const isGrouped = (): boolean => lists !== null && accounts?.grouped.get() === true;
-  /**
-   * Whether Salon's own can be here. Not while "Live TV from every account" is off under All accounts:
-   * the household asked for one account's Live TV then, whose list is its provider's.
-   */
-  const hasSalon = (): boolean =>
-    shared.salon !== null &&
-    lists !== null &&
-    accounts !== undefined &&
-    (isGrouped() ||
-      accounts.view.view.get() === 'one' ||
-      accounts.view.takingPart.get().length < 2);
+  const there = { accounts, lists, salon: shared.salon?.live ?? null };
+  const isGrouped = (): boolean => areGrouped(there);
+  const hasSalon = (): boolean => canBeSalon(there);
   const isSalon = (): boolean =>
     hasSalon() && (shared.chosen ?? shared.salon?.live.view()) === 'salon';
   const listNow = (): string =>

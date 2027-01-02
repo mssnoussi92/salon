@@ -781,6 +781,7 @@ The stories are grouped into twelve epics. Every v0.1 and v0.2 feature ID is cov
 - **AC3** Home is usable within **2.5 s (P50)** of a launch with a warm cache, on the reference TV.
 - **AC4** Rows show only items from the active account's provider host. Rows draw from saved details (name, poster, duration), so they don't need to load categories.
 - **AC5** Rows leave out items from categories that the language choices (US-63) or the adult rule (US-49) hide. (amended 2026-12-25, `CORE-18c`, AM-48: what I starred or began stays, on Home and in Favourites, whatever language Salon reads in its category's name. Only a category that I unticked myself, the adult rule and my choice of accounts take it away)
+- **AC6** Given I resume the channel watched last, from its card, from the slot or at the start ("When Salon opens"), then it plays at once and changes as if I had chosen it in Live TV: Up, Down, CH±, the swipe and the channel list use the list it was watched from. If that list is gone, or none was kept: the favourites when it is one of two or more, then the category where Live TV would show it (Salon's own, or the providers'), then its provider's category. A press made before the list is there waits for it. (added 2027-01-02, the owner's remark of that day: a resumed channel couldn't be changed. The list it was watched from wins over the favourites, which came first until then)
 
 #### US-17 · iPhone Home Screen app — `DIST-03` (M)
 *As P2, I want Salon to open like an app on my iPhone.*
@@ -818,7 +819,7 @@ The stories are grouped into twelve epics. Every v0.1 and v0.2 feature ID is cov
 
 #### US-20 · Zapping — `LIVE-02`, `LIVE-07` (M)
 *As P1, I want to change channels the way I do on normal TV, and quickly.*
-- **AC1** Given a live channel is playing and no overlay is open, then **Up** plays the next channel and **Down** the previous one, within the list I started from (a category or Favourites). It wraps around at both ends.
+- **AC1** Given a live channel is playing and no overlay is open, then **Up** plays the next channel and **Down** the previous one, within the list I started from (a category or Favourites; for a resumed channel, US-16 AC6). It wraps around at both ends.
 - **AC2** Given the device delivers ChannelUp/ChannelDown (or PageUp/PageDown on desktop), then they do the same.
 - **AC3** Given I press Up several times with gaps under 400 ms, then the banner updates **within 100 ms** of each press, but only the **last** channel's stream is requested, 400 ms after the last press.
 - **AC4** Given a zap, then the previous stream is completely stopped and detached **before** the new request goes out. The network log shows no two stream requests at the same time.
