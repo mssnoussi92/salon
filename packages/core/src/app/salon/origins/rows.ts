@@ -85,9 +85,15 @@ const isSameOpening = (a: SalonEntry, b: SalonEntry): boolean =>
   JSON.stringify(a.where) === JSON.stringify(b.where) &&
   sameList(a.lists?.members ?? [], b.lists?.members ?? []);
 
+interface MadeOf {
+  readonly parts: readonly unknown[];
+  /** The accounts that an index answers for. */
+  readonly who: string;
+}
+
 export function createRows(kind: SmartKind, deps: RowsDeps) {
   /** By ID, as last given: one that didn't change stays the same object. `of`: what it was made of. */
-  const given = new Map<string, { readonly entry: OriginEntry; readonly of: readonly unknown[] }>();
+  const given = new Map<string, { readonly entry: OriginEntry; readonly of: MadeOf }>();
   const byNames = new WeakMap<
     readonly NamedList[],
     { readonly where: RailWhere; readonly held: Held }
@@ -171,13 +177,15 @@ export function createRows(kind: SmartKind, deps: RowsDeps) {
   }
 
   /** What every opening is made of: when none of it has changed, none of them has. */
-  let madeOf: readonly unknown[] = [];
-  function basisOf({ main, filters }: RowFacts): readonly unknown[] {
-    const names = [...main.said].flatMap(([id, said]) =>
-      said === 'names' ? [deps.named(id)] : [],
-    );
-    const now = [main.said, filters, ...names];
-    if (!sameList(madeOf, now)) madeOf = now;
+  let madeOf: MadeOf = { parts: [], who: '' };
+  function basisOf({ main, filters }: RowFacts): MadeOf {
+    const said = [...main.said];
+    const names = said.flatMap(([id, one]) => (one === 'names' ? [deps.named(id)] : []));
+    const parts = [main.said, filters, ...names];
+    if (!sameList(madeOf.parts, parts)) {
+      const who = said.flatMap(([id, one]) => (typeof one === 'object' ? [id] : [])).join();
+      madeOf = { parts, who };
+    }
     return madeOf;
   }
 
@@ -200,7 +208,10 @@ export function createRows(kind: SmartKind, deps: RowsDeps) {
     } else if (before !== undefined && last?.of === of) opens = before.opens;
     else {
       const now = openingOf(at, facts);
-      opens = before !== undefined && isSameOpening(before.opens, now) ? before.opens : now;
+      // With one more index the question is the same, and it is asked of one more.
+      const isSame =
+        before !== undefined && last?.of.who === of.who && isSameOpening(before.opens, now);
+      opens = isSame ? before.opens : now;
     }
     const isSame = before?.opens === opens && (before.isEmpty === true) === isEmpty;
     const entry: OriginEntry = isSame

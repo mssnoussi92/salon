@@ -45,8 +45,8 @@ export interface OriginEntry {
   readonly place: OriginPlace;
   readonly row: OriginRow;
   /**
-   * What `SalonEntryTitles.open` and `update` take. Another object when what it asks has changed. Its
-   * `category` names nothing, but for a theme: the words are `place`'s and `row`'s.
+   * What `SalonEntryTitles.open` and `update` take. Another object when what it asks has changed, or whom:
+   * an account has joined. Its `category` names nothing, but for a theme: the words are `place`'s and `row`'s.
    */
   readonly opens: SalonEntry;
   /** Nothing with the filters that are on: it is there only for as long as it is held. */
