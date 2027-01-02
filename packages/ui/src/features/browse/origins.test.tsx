@@ -751,7 +751,7 @@ describe('what is missing (B9)', () => {
     fake.salon.setTitles(fake.id('ar', 'ramadan'), {
       s: 'failed',
       accountId: MONDAY.id,
-      error: appError('PROVIDER_UNREACHABLE', 'catalog'),
+      error: appError('PROVIDER_UNREACHABLE', 'load-category'),
     });
     await press(b, 'left', ...times(ROWS.findIndex(({ by }) => by === 'theme') - 2, 'down'));
     await rested(b);
