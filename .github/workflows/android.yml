@@ -3,8 +3,9 @@
 # nothing real. "Salon" is built unsigned and not kept. "Salon staging" is kept unsigned for 7 days,
 # except for a pull request: the laptop signs it (scripts/android-app.sh, docs/06 §5.3). "Salon check"
 # is for the tests, with its own id and a key this run makes and throws away.
-# A change of shared code alone (packages/ui, packages/core, app.ts) starts no run, though SalonTest presses
-# keys by their words there: run it by hand, or the next Android pull request finds it (AND-07: nightly).
+# A change of shared code alone (packages/ui, packages/core, app.ts) starts no run, though SalonTest and
+# RemoteTest press keys by their words there: run it by hand, or the next Android pull request finds it
+# (AND-07: nightly).
 name: Android
 
 on:
@@ -209,7 +210,13 @@ jobs:
           - name: Android TV 11
             image: system-images;android-30;android-tv;x86
             device: tv_1080p
-            tests: -e notClass household.salon.app.OldWebViewTest
+            tests: -e notClass household.salon.app.RemoteTest,household.salon.app.OldWebViewTest
+          # Salon with a remote's keys alone, on a TV with little memory.
+          - name: Android TV 11, the remote
+            image: system-images;android-30;android-tv;x86
+            device: tv_1080p
+            memory: 1400
+            tests: -e class household.salon.app.RemoteTest
           # Google's image has the WebView people have. The "default" one has a developers' build of the
           # same version, which ends the app in one run out of five when Chromium checks itself. With
           # the other software GPU, this emulator dies as soon as Salon is drawn.
@@ -230,7 +237,7 @@ jobs:
             device: pixel_6
             gpu: swangle_indirect
             tests: >-
-              -e notClass household.salon.app.PlayerTest,household.salon.app.FilmTest,household.salon.app.OneSoundTest,household.salon.app.SalonTest,household.salon.app.OldWebViewTest
+              -e notClass household.salon.app.PlayerTest,household.salon.app.FilmTest,household.salon.app.OneSoundTest,household.salon.app.SalonTest,household.salon.app.RemoteTest,household.salon.app.OldWebViewTest
           # A WebView of 2018, under the floor of 83.
           - name: Android 9, old WebView
             image: system-images;android-28;default;x86
@@ -250,6 +257,7 @@ jobs:
       IMAGE: ${{ matrix.image }}
       DEVICE: ${{ matrix.device }}
       GPU: ${{ matrix.gpu || 'swiftshader_indirect' }}
+      MEMORY: ${{ matrix.memory || 3072 }}
       TESTS: ${{ matrix.tests }}
     steps:
       - name: Let the runner use KVM
@@ -275,7 +283,7 @@ jobs:
           echo no | "${tools}/avdmanager" create avd --name salon --package "${IMAGE}" --device "${DEVICE}"
           "${adb}" start-server
           nohup "${ANDROID_HOME}/emulator/emulator" -avd salon -port 5554 -no-window -no-audio -no-boot-anim \
-            -skip-adb-auth -no-snapshot -gpu "${GPU}" -memory 3072 > "${log}" 2>&1 &
+            -skip-adb-auth -no-snapshot -gpu "${GPU}" -memory "${MEMORY}" > "${log}" 2>&1 &
           emulator=$!
           for _ in $(seq 1 100); do
             if ! kill -0 "${emulator}" 2> /dev/null; then echo 'the emulator died'; tail -n 40 "${log}"; exit 1; fi
@@ -373,7 +381,7 @@ jobs:
             tail -n 200 | cut -c 1-300 || true
           timeout 60 adb -s emulator-5554 pull /data/local/tmp/salon-seen seen || true
 
-      # SalonTest takes it when it gives up waiting. Invented data only, as all that these tests show.
+      # SalonTest and RemoteTest take it when they give up waiting. Invented data only, as all that these tests show.
       - name: The screen at that moment
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
