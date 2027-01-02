@@ -23,7 +23,8 @@ import {
   startOn,
   type Device,
 } from './accounts.test-support.ts';
-import { createPageSession, createRedactor, createSavedSession, nicknameOf } from './session.ts';
+import { createPageSession } from './page-session.ts';
+import { createRedactor, createSavedSession, nicknameOf } from './session.ts';
 
 const signal = () => new AbortController().signal;
 const accountIdOf = (n: number) => accountIdFromBytes(new Uint8Array(16).fill(n));

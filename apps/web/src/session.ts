@@ -28,96 +28,40 @@
 // Status (US-50) gets its user name from here, read from the SecretStore and masked (`US•••`):
 // the whole name never reaches a screen.
 import {
-  countdownOf,
   LIBRARY_STORES,
-  maskHost,
-  maskNickname,
-  UNCHECKED,
-  type AccountDraft,
-  type AccountService,
   type AccountView,
   type ActiveSession,
   type AppLogger,
-  type SessionService,
 } from '@salon/core/app';
-import type { DataClient } from '@salon/core/data';
-import {
-  accountIdFromBytes,
-  appError,
-  libraryKeyOf,
-  parseAccountId,
-  parseSourceKey,
-  sourceKeyOf,
-  splitSourceKey,
-  toAppError,
-  type AccountId,
-  type AccountState,
-  type AccountStatus,
-  type ErrorCode,
-} from '@salon/core/domain';
+import { parseAccountId, toAppError, type AccountId } from '@salon/core/domain';
 import {
   derived,
   writable,
-  type Clock,
   type Db,
   type ReadableStore,
-  type SecretStore,
-  type Unsubscribe,
   type WritableStore,
 } from '@salon/core/ports';
-import {
-  normaliseServerUrl,
-  parseXtreamConfig,
-  splitXtreamAccount,
-  xtreamSourceKey,
-  type XtreamConfig,
-  type XtreamSecrets,
-} from '@salon/core/sources/xtream';
+import { parseXtreamConfig } from '@salon/core/sources/xtream';
 import type {
   AccountChange,
   AccountRemoval,
-  AccountSession,
-  AccountToSave,
-  CheckResult,
-  CleanServer,
-  HeaderAccount,
   HeaderAccountView,
-  LoginFields,
   ManagedAccount,
   ReplaceTarget,
-  Replacement,
-  SaveResult,
   SavedAccounts,
-  SignedInAccount,
   WelcomeProblem,
 } from '@salon/ui';
 import { maskUser } from '@salon/ui';
 import type { SettingRecord } from './device-settings.ts';
+import {
+  cleanServerOver,
+  hostOf,
+  type Redactor,
+  type SavedSessionDeps,
+  type WebSession,
+} from './session-base.ts';
 
-/**
- * The account form's session, the header's account (UI-07) and the Accounts manager's saved
- * accounts (US-06), over the same accounts.
- */
-export interface WebSession extends AccountSession {
-  readonly header: HeaderAccount;
-  readonly saved: SavedAccounts;
-  /**
-   * The provider hosts of the accounts this page has known (US-10): Diagnostics masks each one
-   * wherever it would show (05 P8). Never shown, never logged.
-   */
-  hosts(): readonly string[];
-}
-
-/**
- * The logger's secrets (CORE-03) from two sources, since `setSecrets` replaces its list: the
- * account services' own (every saved account's and every draft's) and what the login read itself.
- */
-export interface Redactor {
-  /** CORE-11a's `setSecrets`: the services' whole list, replacing the last one. */
-  accounts(values: readonly string[]): void;
-  /** Credentials the login read (a paste, a link in the server field): kept for the page's life. */
-  typed(...values: readonly string[]): void;
-}
+export { nicknameOf, type Redactor, type WebSession } from './session-base.ts';
 
 export function createRedactor(log: Pick<AppLogger, 'setSecrets'>): Redactor {
   let saved: readonly string[] = [];
@@ -134,92 +78,6 @@ export function createRedactor(log: Pick<AppLogger, 'setSecrets'>): Redactor {
       if (typed.size !== before) push();
     },
   };
-}
-
-/** An account the provider answered for but that can't be used (US-04 AC3). */
-const REFUSED: Readonly<Partial<Record<AccountState, ErrorCode>>> = {
-  expired: 'ACCOUNT_EXPIRED',
-  banned: 'ACCOUNT_DISABLED',
-  disabled: 'ACCOUNT_DISABLED',
-};
-
-/**
- * The check's outcome for the card (US-04): usable (`checked`), refused by the provider with its
- * status, for the date (AC3), or, when the check got no answer, the account Save anyway saves
- * unchecked (AC4: checked again at its first use).
- */
-function outcome(
-  checked: AccountStatus | { readonly failure: unknown },
-  toSave: (status: AccountStatus) => AccountToSave,
-): CheckResult {
-  if ('failure' in checked) {
-    return {
-      kind: 'failed',
-      error: toAppError(checked.failure, 'check-account'),
-      unchecked: toSave(UNCHECKED),
-    };
-  }
-  const refused = REFUSED[checked.state];
-  if (refused !== undefined) {
-    return { kind: 'failed', error: appError(refused, 'check-account'), status: checked };
-  }
-  return { kind: 'checked', status: checked, account: toSave(checked) };
-}
-
-/** Smart paste (its parser is a lazy chunk) and the server clean-up, the same for both sessions. */
-function loginTools(redactor: Redactor): Pick<AccountSession, 'pasteReader' | 'cleanServer'> {
-  return {
-    pasteReader: () =>
-      import('./paste-reader.ts').then((m) =>
-        m.pasteReaderOver((...values) => redactor.typed(...values)),
-      ),
-
-    cleanServer(text): CleanServer {
-      const clean = normaliseServerUrl(text);
-      if (!clean.ok) return clean;
-      const { baseUrl, changes, https, credentials } = clean.value;
-      redactor.typed(credentials.username ?? '', credentials.password ?? '');
-      return {
-        ok: true,
-        server: baseUrl,
-        // What changed, for the hint under the field (05 §4.2: "Added http:// and …").
-        changes,
-        https,
-        ...(credentials.username === undefined ? {} : { username: credentials.username }),
-        ...(credentials.password === undefined ? {} : { password: credentials.password }),
-      };
-    },
-  };
-}
-
-/** The login form as the Xtream source's form: `{ baseUrl, username, password }`. */
-const formOf = (fields: LoginFields) => ({
-  baseUrl: fields.server,
-  username: fields.username,
-  password: fields.password,
-});
-
-const twoDigits = (n: number): string => (n < 10 ? `0${String(n)}` : String(n));
-
-/** The server as the check card shows it (05 §4.2, P8): `http://pro•••:8080`. */
-function serverShown(server: string): string {
-  const clean = normaliseServerUrl(server);
-  return clean.ok ? maskHost(sourceKeyOf('xtream', clean.value.origin)) : '•••';
-}
-
-/**
- * US-04 AC1's nickname pre-fill: the server's host and today's date, the host partly hidden as in
- * every nickname (05 P8, US-10: core's `maskNickname`), "pro••• 2026-12-10": the nickname is what
- * the header's account chip shows (05 §4.4), and it showed the whole address (CHORE-UI-8). Never a
- * user name. US-04's check card lets the user change it.
- */
-export function nicknameOf(server: string, now: number): string {
-  const clean = normaliseServerUrl(server);
-  const day = new Date(now);
-  const date = `${String(day.getFullYear())}-${twoDigits(day.getMonth() + 1)}-${twoDigits(day.getDate())}`;
-  if (!clean.ok) return date;
-  const { origin } = clean.value;
-  return maskNickname(`${origin.host} ${date}`, sourceKeyOf('xtream', origin));
 }
 
 function headerViewOf(
@@ -307,11 +165,6 @@ function previousAccountOf(
 /** An object's own fields, for a stored record read back. */
 const fieldsOf = (value: unknown): Readonly<Record<string, unknown>> =>
   typeof value === 'object' && value !== null ? (value as Record<string, unknown>) : {};
-
-/** The host a SourceKey's (or a LibraryKey's: the same text, CORE-01) text names. */
-function hostOf(key: unknown): string | undefined {
-  return typeof key === 'string' ? splitSourceKey(key)?.host : undefined;
-}
 
 /**
  * The provider hosts of the accounts this page has known (US-10): the one in use (its library
@@ -433,128 +286,9 @@ function savedAccountsOf(
   };
 }
 
-export interface SavedSessionDeps {
-  readonly session: Pick<SessionService, 'active' | 'accounts' | 'activate' | 'refreshStatus'>;
-  readonly accounts: Pick<
-    AccountService,
-    'draft' | 'validate' | 'save' | 'removeAll' | 'rename' | 'remove' | 'replace' | 'hostChange'
-  >;
-  readonly clock: Pick<Clock, 'now'>;
-  readonly log: Pick<AppLogger, 'warn'>;
-  readonly redactor: Redactor;
-  /** Why the start opened no saved account (accounts.ts); null when it did, or had none. */
-  readonly problem: WelcomeProblem | null;
-  /** salon-library's `settings` store: the account in use before (US-07). None: the page's life. */
-  readonly settings?: Pick<Db, 'get' | 'put'>;
-  /**
-   * Where a saved account's details are (CORE-08), for replace in place (US-08): salon-library's
-   * `accounts` store (the record's credential-free server, which the replace form fills in) and
-   * the SecretStore (the user name a login repeats). None: the replace form's server starts
-   * empty, and a login is never found to repeat a saved account.
-   */
-  readonly details?: { readonly db: Pick<Db, 'get'>; readonly secrets: Pick<SecretStore, 'get'> };
-}
-
 export function createSavedSession(deps: SavedSessionDeps): WebSession {
   const { session, accounts, clock, log } = deps;
   const problem = writable<WelcomeProblem | null>(deps.problem);
-
-  /** The card's Save account, or Save anyway with an unchecked status (US-04 AC4). */
-  const save = async (
-    draft: AccountDraft,
-    status: AccountStatus,
-    nickname: string,
-  ): Promise<SaveResult> => {
-    const before = session.active.get()?.id;
-    const known = new Set(session.accounts.get().map((view) => view.id));
-    try {
-      // The browser deleted Salon's data (03 §6.5): what is left of the accounts can't open (their
-      // secrets are gone), so they go before the new one is saved. Otherwise every login stays.
-      if (problem.get() === 'storage-lost' && known.size > 0) await accounts.removeAll();
-      await accounts.save(draft, status, nickname);
-    } catch (caught) {
-      const error = toAppError(caught, 'save-account');
-      log.warn('session: the account was not saved', { code: error.code, op: error.op });
-      // Written but its session didn't open: it goes, so Save account again doesn't save it twice,
-      // and the account in use before opens again (CORE-11a leaves none in use).
-      const written = session.accounts.get().filter((view) => !known.has(view.id));
-      await Promise.all(written.map((view) => accounts.remove(view.id).catch(noop)));
-      if (before !== undefined && session.active.get() === null) {
-        await session.activate(before).catch(noop);
-      }
-      return { kind: 'failed', error };
-    }
-    problem.set(null);
-    return { kind: 'saved' };
-  };
-
-  /**
-   * The card's Replace (US-08): CORE-11a writes the checked draft into the saved account (no second
-   * login; playback stops first when it is in use). Another server moves the account to that
-   * server's library ("Replace anyway", AC3). `open`: from the add form, the account then becomes
-   * the one in use, as a save makes it; the replace form keeps whether it was (AC1).
-   */
-  const replaceWith = async (
-    id: AccountId,
-    draft: AccountDraft,
-    open: boolean,
-  ): Promise<SaveResult> => {
-    const before = session.active.get()?.id;
-    try {
-      await accounts.replace(id, draft, { keepLibrary: false });
-      if (open && session.active.get()?.id !== id) await session.activate(id);
-    } catch (caught) {
-      const error = toAppError(caught, 'replace-account');
-      log.warn('session: the account was not replaced', { code: error.code, op: error.op });
-      // A session that didn't open again leaves none in use: the one before comes back.
-      if (before !== undefined && session.active.get() === null) {
-        await session.activate(before).catch(noop);
-      }
-      return { kind: 'failed', error };
-    }
-    problem.set(null);
-    return { kind: 'saved' };
-  };
-
-  /** The saved account `id` as the card's Replace; undefined once it isn't saved any more. */
-  const replacementOf = (
-    id: AccountId,
-    draft: AccountDraft,
-    open: boolean,
-  ): Replacement | undefined => {
-    const view = session.accounts.get().find((each) => each.id === id);
-    if (view === undefined) return undefined;
-    return {
-      id,
-      nickname: view.nickname,
-      // US-08 AC3: the saved account's host, partly hidden, when the draft is on another one.
-      from: accounts.hostChange(id, draft)?.from ?? null,
-      replace: () => replaceWith(id, draft, open),
-    };
-  };
-
-  /**
-   * The saved account a login repeats (US-06's review: no second identical account): the first on
-   * the same server (CORE-11a's `hostChange` says none) whose stored user name is the draft's.
-   * Compared here only. After the browser deleted Salon's data, the leftovers go instead (`save`).
-   * With none, the first on that server whose login is lost, or can't be read now (AND-03b): nobody can
-   * tell whether it is this one, so the card asks (`lost`).
-   */
-  const sameAccount = async (draft: AccountDraft): Promise<Replacement | undefined> => {
-    const user = draft.secrets.username;
-    if (deps.details === undefined || user === undefined || problem.get() === 'storage-lost') {
-      return undefined;
-    }
-    let lost: AccountId | undefined;
-    for (const view of session.accounts.get()) {
-      if (accounts.hostChange(view.id, draft) !== null) continue;
-      const stored = await deps.details.secrets.get(view.id).catch(() => undefined);
-      if (stored?.username === user) return replacementOf(view.id, draft, true);
-      if (stored === undefined) lost ??= view.id;
-    }
-    const maybe = lost === undefined ? undefined : replacementOf(lost, draft, true);
-    return maybe === undefined ? undefined : { ...maybe, lost: true };
-  };
 
   /**
    * An account's user name partly hidden (US-50 AC2: `US•••`), from the SecretStore; null with
@@ -591,230 +325,23 @@ export function createSavedSession(deps: SavedSessionDeps): WebSession {
     hosts: knownHostsOf(session, deps.details?.db),
     keeping: 'device',
     problem,
-    ...loginTools(deps.redactor),
+    cleanServer: cleanServerOver(deps.redactor),
+    // Smart paste, whose parser is in the lazy chunk.
+    pasteReader: async () =>
+      (await import('./login-parts.ts')).pasteReaderOver((...values) => {
+        deps.redactor.typed(...values);
+      }),
 
-    async check(fields, signal, replacing): Promise<CheckResult> {
-      // The draft's credentials go to the redactor before anything is sent (CORE-11a).
-      const draft = accounts.draft('xtream', formOf(fields));
-      if (!draft.ok) return { kind: 'invalid', fields: draft.error };
-      const toSave = (status: AccountStatus): AccountToSave => ({
-        host: serverShown(fields.server),
-        nickname: nicknameOf(fields.server, clock.now()),
-        save: (nickname) => save(draft.value, status, nickname),
-      });
-      const checked = await accounts
-        .validate(draft.value, signal)
-        .then(undefined, (failure: unknown) => ({ failure }));
-      const result = outcome(checked, toSave);
-      if (result.kind !== 'checked') return result;
-      // US-08: the account the replace form is for, or the saved one these details repeat.
-      const replace =
-        replacing === undefined
-          ? await sameAccount(draft.value)
-          : replacementOf(replacing, draft.value, false);
-      return replace === undefined ? result : { ...result, replace };
-    },
+    // The form asked for the chunk as it opened (`pasteReader`). One that doesn't load is a check that
+    // failed, as any other rejection of it; the next one asks again.
+    check: async (...asked) =>
+      (await import('./login-parts.ts')).savedCheck(deps, problem)(...asked),
 
     async target(id): Promise<ReplaceTarget | null> {
       const view = session.accounts.get().find((each) => each.id === id);
       if (view === undefined) return null;
       const server = await serverOf(id);
       return { id, nickname: view.nickname, server };
-    },
-  };
-}
-
-export interface PageSessionDeps {
-  readonly data: Pick<DataClient, 'checkDraft' | 'openSession' | 'closeSession'>;
-  /** The nickname's date and the header's countdown, renewed each minute (US-09 AC1). */
-  readonly clock: Pick<Clock, 'now' | 'after'>;
-  readonly log: Pick<AppLogger, 'info' | 'warn'>;
-  readonly redactor: Redactor;
-  /** 16 bytes from `crypto.getRandomValues` (no secure context needed, ADR-0013): an AccountId. */
-  readonly randomBytes: () => Uint8Array;
-}
-
-const MINUTE_MS = 60_000;
-
-export function createPageSession(deps: PageSessionDeps): WebSession {
-  const { data, log, redactor, clock } = deps;
-  const active = writable<SignedInAccount | null>(null);
-
-  // The header's view of the account: its countdown by the provider's clock (US-09 AC3), renewed
-  // each minute while it counts down (no SessionService here to do it).
-  const view = writable<HeaderAccountView | null>(null);
-  let stopMinutes: Unsubscribe = () => undefined;
-  const show = (shown: Omit<HeaderAccountView, 'countdown'>): void => {
-    stopMinutes();
-    const countdown = countdownOf(shown.status, clock.now() + (shown.status.clockOffsetMs ?? 0));
-    view.set({ ...shown, countdown });
-    const { band } = countdown;
-    stopMinutes =
-      band === 'never' || band === 'unknown' || band === 'expired'
-        ? () => undefined
-        : clock.after(MINUTE_MS, () => show(shown));
-  };
-
-  /** The page's account's nickname as screens show it (US-10): its host and credentials masked. */
-  let masked = (nickname: string): string => nickname;
-  /** The hosts this page's accounts were on, for Diagnostics (US-10). */
-  const hosts = new Set<string>();
-  /** The page's account's user name, for its Status (US-50), shown only masked; '' with none. */
-  let user = '';
-
-  const close = async (): Promise<void> => {
-    const previous = active.get();
-    if (previous === null) return;
-    stopMinutes();
-    view.set(null);
-    active.set(null);
-    await data.closeSession(previous.id).catch(() => undefined);
-  };
-
-  /**
-   * The Accounts manager's list (US-06): the page's one account, always the one in use; no check
-   * of its own (no SessionService here), a rename for the page's life, and a delete (or Remove all
-   * accounts, US-10) that closes it.
-   */
-  const saved: SavedAccounts = {
-    list: derived([active, view], ([signed, shown]): readonly ManagedAccount[] =>
-      signed === null || shown === null
-        ? []
-        : [
-            {
-              id: signed.id,
-              nickname: shown.nickname,
-              maskedHost: shown.maskedHost,
-              status: shown.status,
-              countdown: shown.countdown,
-              isActive: true,
-              checking: false,
-              checkError: null,
-            },
-          ],
-    ),
-    // One account: none in use before it.
-    previous: writable<AccountId | null>(null),
-    keeping: 'page',
-    refresh: () => Promise.resolve(),
-    // The page's account's user name, masked (US-50 AC2); none for another ID.
-    maskedUser: (id) =>
-      Promise.resolve(active.get()?.id === id && user !== '' ? maskUser(user) : null),
-    activate: () => Promise.resolve({ kind: 'done' }),
-    rename(id, nickname) {
-      const shown = view.get();
-      // One line, at most 60 characters, as CORE-11a stores a nickname.
-      const name = Array.from(nickname.replace(/\s+/g, ' ').trim()).slice(0, 60).join('').trim();
-      if (shown === null || active.get()?.id !== id || name === '') {
-        return Promise.resolve({ kind: 'failed', error: appError('UNKNOWN', 'rename-account') });
-      }
-      const { maskedHost, status, checking } = shown;
-      show({ nickname: masked(name), maskedHost, status, checking });
-      return Promise.resolve({ kind: 'done' });
-    },
-    async remove(id) {
-      if (active.get()?.id === id) await close();
-      return { kind: 'removed', left: active.get() === null ? 0 : 1 };
-    },
-    async removeAll() {
-      await close();
-      return { kind: 'done' };
-    },
-  };
-
-  /** The page's account's server, for the replace form (US-08); '' with none. */
-  let server = '';
-
-  /**
-   * The card's Save account (or Save anyway): the data worker's session, for the page's life. A
-   * replace (US-08) opens the new details under the same ID, so the account stays what it was.
-   */
-  const open = async (
-    config: XtreamConfig,
-    account: XtreamSecrets,
-    status: AccountStatus,
-    nickname: string,
-    same?: AccountId,
-  ): Promise<SaveResult> => {
-    await close();
-    const id = same ?? accountIdFromBytes(deps.randomBytes());
-    const sourceKey = xtreamSourceKey(config);
-    const libraryKey = libraryKeyOf(sourceKey);
-    try {
-      await data.openSession({
-        accountId: id,
-        libraryKey,
-        sourceType: 'xtream',
-        config,
-        secrets: account,
-      });
-    } catch (caught) {
-      log.warn('session: the session did not open');
-      return {
-        kind: 'failed',
-        error: toAppError(caught, same === undefined ? 'save-account' : 'replace-account'),
-      };
-    }
-    server = config.baseUrl;
-    user = account.username.trim();
-    const host = hostOf(sourceKey);
-    if (host !== undefined) hosts.add(host);
-    const secrets = [account.username, account.password];
-    masked = (text) => maskNickname(text, sourceKey, secrets);
-    active.set({ id, libraryKey });
-    show({ nickname: masked(nickname), maskedHost: maskHost(sourceKey), status, checking: false });
-    log.info('session: account opened');
-    return { kind: 'saved' };
-  };
-
-  return {
-    active,
-    header: { active: view },
-    saved,
-    keeping: 'page',
-    problem: writable<WelcomeProblem | null>(null),
-    hosts: () => [...hosts],
-    ...loginTools(redactor),
-
-    async check(fields, signal, replacing): Promise<CheckResult> {
-      const parts = splitXtreamAccount(formOf(fields));
-      if (!parts.ok) return { kind: 'invalid', fields: parts.error };
-      const { config, secrets: account } = parts.value;
-      redactor.typed(account.username, account.password);
-      const sourceKey = xtreamSourceKey(config);
-      const toSave = (status: AccountStatus): AccountToSave => ({
-        host: maskHost(sourceKey),
-        nickname: nicknameOf(fields.server, clock.now()),
-        save: (nickname) => open(config, account, status, nickname),
-      });
-      const checked = await data
-        .checkDraft('xtream', config, account, signal)
-        .then(undefined, (failure: unknown) => ({ failure }));
-      const result = outcome(checked, toSave);
-      // US-08: the page's one account, replaced under its own ID and nickname. A new account
-      // takes its place anyway, so the add form has nothing to repeat.
-      const signed = active.get();
-      const shown = view.get();
-      if (result.kind !== 'checked' || replacing === undefined) return result;
-      if (signed === null || shown === null || signed.id !== replacing) return result;
-      const { status } = result;
-      // The library key is the source key's text (CORE-01): the same server's is the same.
-      const before = parseSourceKey(signed.libraryKey);
-      const same = before === null || libraryKeyOf(sourceKey) === signed.libraryKey;
-      const replace: Replacement = {
-        id: signed.id,
-        nickname: shown.nickname,
-        from: same ? null : maskHost(before),
-        replace: () => open(config, account, status, shown.nickname, signed.id),
-      };
-      return { ...result, replace };
-    },
-
-    target(id): Promise<ReplaceTarget | null> {
-      const signed = active.get();
-      const shown = view.get();
-      if (signed === null || shown === null || signed.id !== id) return Promise.resolve(null);
-      return Promise.resolve({ id, nickname: shown.nickname, server });
     },
   };
 }

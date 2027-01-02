@@ -40,6 +40,8 @@ export interface Variant {
   /** Under dist/. */
   readonly dir: string;
   readonly base: (buildId: string) => string;
+  /** Rolldown's pattern of an asset's name, without its extension. */
+  readonly assetName: string;
   /** Beside dist/web, and so never deployed: what each short class name stands for. */
   readonly classNames: string;
   readonly plugins?: readonly Plugin[];
@@ -51,6 +53,10 @@ export interface Variant {
 const WEB: Variant = {
   dir: 'web',
   base: (buildId) => `/r/${buildId}/`,
+  // No hash: each build has a folder of its own, and a buildId is never used again (ADR-0009). Vite writes
+  // the name of every lazy file into the entry, for its preloads, and a hash is what gzip can't shorten:
+  // 2.5 KB of the first download for about 230 files (CHORE-BUDGET-3).
+  assetName: 'assets/[name]',
   classNames: 'class-names.json',
   // The literal drops what it guards: the web's files have nothing of the app's (ui/src/assets.d.ts).
   define: () => ({ 'import.meta.env.SALON_ANDROID': 'false' }),
@@ -123,6 +129,9 @@ export function appConfig(variant: Variant, { command }: ConfigEnv): UserConfig 
       rolldownOptions: {
         checks,
         output: {
+          entryFileNames: `${variant.assetName}.js`,
+          chunkFileNames: `${variant.assetName}.js`,
+          assetFileNames: `${variant.assetName}[extname]`,
           codeSplitting: {
             // Only the parts themselves: what they import stays where it is.
             includeDependenciesRecursively: false,
@@ -137,7 +146,7 @@ export function appConfig(variant: Variant, { command }: ConfigEnv): UserConfig 
               },
               {
                 name: 'small',
-                test: /\/core\/src\/(?:domain\/(?:adult\/(?:match|rules)|catalogue|errors|language-prefs|library|ids\/ids|language\/(?:plain-letters|visibility)|progress\/progress|text\/(?:channel-name|marks|normalise))|ports\/(?:capabilities|logger|player|store)|data\/upgrade|app\/(?:diagnostics\/redactor|library\/(?:library-db|records|snapshot|storage-abort)|playback\/(?:types|zap))|sources\/xtream\/server-url)\.ts$|\/ui\/src\/(?:features\/accounts\/(?:status-path|usable)|i18n\/(?:bidi|provider-text|use-translator)|shell\/(?:header\/sections|lazy-part|nicknames|screen|stage\/use-stage|touch-layout)|styles\/classes)\.tsx?$/,
+                test: /\/core\/src\/(?:domain\/(?:account|adult\/(?:match|rules)|catalogue|errors|language-prefs|library|ids\/ids|language\/(?:plain-letters|visibility)|progress\/progress|text\/(?:channel-name|marks|normalise))|ports\/(?:capabilities|logger|player|store)|data\/upgrade|app\/(?:accounts\/(?:countdown|nickname|records|sources)|diagnostics\/redactor|library\/(?:library-db|records|snapshot|storage-abort)|playback\/(?:types|zap))|sources\/xtream\/(?:config|server-url))\.ts$|\/ui\/src\/(?:features\/(?:accounts\/(?:status-path|usable)|onboarding\/mask)|i18n\/(?:bidi|provider-text|use-translator)|shell\/(?:header\/sections|lazy-part|nicknames|screen|stage\/use-stage|touch-layout)|styles\/classes)\.tsx?$/,
               },
             ],
           },
