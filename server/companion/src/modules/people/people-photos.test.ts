@@ -39,12 +39,20 @@ afterEach(async () => {
   for (const one of undo.splice(0).reverse()) await one();
 });
 
-async function start({
-  photo = ((_req, res) => void res.end(PHOTO)) as RequestListener,
-  facts = ((_req, res, say) => void say(res)) as (
+interface Servers {
+  readonly photo?: RequestListener;
+  /** The film database itself: `say` gives the answer that it has. */
+  readonly facts?: (
     ...args: [...Parameters<RequestListener>, say: (res: Parameters<RequestListener>[1]) => void]
-  ) => void,
-} = {}) {
+  ) => void;
+}
+
+async function start({
+  photo = (_req, res) => void res.end(PHOTO),
+  facts = (_req, res, say) => {
+    say(res);
+  },
+}: Servers = {}) {
   const say = mockTmdb(TITLES, PEOPLE);
   const server = await startMockTmdb((req, res) => {
     facts(req, res, (to) => {

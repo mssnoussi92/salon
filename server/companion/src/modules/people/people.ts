@@ -8,8 +8,9 @@
 //   took: its wait, and two requests where one isn't enough.
 // - Answers stay in this process's memory alone: 7 days, 4 MB, and 12 MB of photos. The start of a build
 //   empties it, and while one runs an answer stays for a minute, for the questions of the page that
-//   asked, and a photo not at all: the process has little room then (search-index/DESIGN.md §12). A
-//   failure is never kept, nor taken for "none".
+//   asked, and a photo not at all: the process has little room then (search-index/DESIGN.md §12). So does
+//   each stretch of the passes, when it starts and at each index file that it writes again. A failure is
+//   never kept, nor taken for "none".
 // - Without the owner's key, or without the notice in About, nothing is asked and nothing stays.
 //
 // The log has numbers and codes, never whom or what somebody looked at.
@@ -17,6 +18,7 @@ import { Agent } from 'node:https';
 import type { PersonId, Result, SmartKind } from '@salon/core/domain';
 import type { CastMember, Clock, Logger, PhotoSize } from '@salon/core/ports';
 import type { TmdbKey } from '../../tmdb-key.ts';
+import { giveMemoryBack } from '../search-index/collect-garbage.ts';
 import { createTmdbClient, type TmdbClient, type TmdbFailure } from '../tmdb/client.ts';
 import { faceOf, playersOf, somebodyOf, type Face, type Player, type Somebody } from './credits.ts';
 import { createKept, type Kept } from './kept.ts';
@@ -38,6 +40,8 @@ const MAX_ANSWER_BYTES = 2 * 1024 * 1024;
 const IDLE_MS = 15_000;
 /** As `CAST` has them: names and roles aren't translated there. */
 const IN_ENGLISH = { language: 'en-US' };
+/** Less than this isn't worth a collection, which stops the thread for some 20 ms. */
+const WORTH_BYTES = 1024 * 1024;
 
 /** No answer, or no key. `retryAfterMs`: the film database said for how long. */
 export interface Silence {
@@ -63,7 +67,9 @@ export interface People {
   personOf(person: PersonId): Promise<Result<Somebody, Silence | Nobody>>;
   /** A JPEG. */
   photoOf(person: PersonId, size: PhotoSize): Promise<Result<Buffer, Silence | Nobody>>;
-  /** An index is built from now on: what is kept goes. */
+  /** Something else needs the process's memory now: what is kept goes. */
+  makeRoom(): void;
+  /** An index is built from now on: what is kept goes too. */
   buildStarts(): void;
   buildEnds(): void;
   /** What is asked stops, and nothing is asked any more. */
@@ -135,6 +141,14 @@ export function createPeople(deps: PeopleDeps): People {
   const clear = (): void => {
     facts.kept.clear();
     photos.kept.clear();
+  };
+
+  const bytes = (): number => facts.kept.bytes() + photos.kept.bytes();
+  const makeRoom = (): void => {
+    const held = bytes();
+    clear();
+    // Left to itself, the engine would keep it: this thread does next to nothing meanwhile.
+    if (held >= WORTH_BYTES) giveMemoryBack();
   };
 
   const isOn = (): boolean => hasNotice && key?.state() === 'present' && !closing.signal.aborted;
@@ -343,9 +357,10 @@ export function createPeople(deps: PeopleDeps): People {
       if (!photo.ok) return photo;
       return photo.value === null ? nobody('nobody') : { ok: true, value: photo.value };
     },
+    makeRoom,
     buildStarts() {
       isBuilding = true;
-      clear();
+      makeRoom();
     },
     buildEnds() {
       isBuilding = false;
@@ -356,6 +371,6 @@ export function createPeople(deps: PeopleDeps): People {
       photoClient.close();
       clear();
     },
-    bytes: () => facts.kept.bytes() + photos.kept.bytes(),
+    bytes,
   };
 }

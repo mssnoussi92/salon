@@ -52,7 +52,7 @@ const givesPhoto: RequestListener = (_req, res) => void res.end(photoOf(9_000));
 export async function startWithPeople(
   folder: string,
   answer: RequestListener,
-  { isOn = true, photo = givesPhoto as RequestListener } = {},
+  { isOn = true, photo = givesPhoto }: { isOn?: boolean; photo?: RequestListener } = {},
 ): Promise<WithPeople> {
   const server = await startMockTmdb(answer);
   const photos = await startMockTmdb(photo, 'image.tmdb.org');

@@ -1,4 +1,4 @@
-// The actors over HTTP (UI-23 PR 4a: A2, A6, A7; US-75; ADR-0024 §9.2): who plays in a title of an index,
+// The actors over HTTP (UI-23 PR 4a and 4b: A2, A5 to A7; US-75; ADR-0024 §9.2): who plays in a title of an index,
 // who somebody is, and the titles with them. The index files are put in the folder as a build and a
 // stretch leave them; a server on loopback stands for the film database, and the test says the time.
 // Every title and every person is invented.
@@ -8,9 +8,16 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { IndexId, ItemSummary, PersonId, SmartKind } from '@salon/core/domain';
 import type { Cast, Person, TitlesPage, TitlesRequest } from '@salon/core/ports';
-import { CastSchema, parseWith, PersonSchema, TitlesPageSchema } from '@salon/core/schemas';
+import {
+  CastSchema,
+  parseWith,
+  PersonPhotoSchema,
+  PersonSchema,
+  TitlesPageSchema,
+} from '@salon/core/schemas';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { ask } from '../../test-support.ts';
+import { REQUESTS_PER_MINUTE } from '../../limits.ts';
+import { ask, limitOf } from '../../test-support.ts';
 import { asFormat1, category, item, searchFor } from '../search-index/index.test-support.ts';
 import { indexFileOf } from '../search-index/index-file.ts';
 import { GAP_MS } from '../tmdb/client.ts';
@@ -20,7 +27,9 @@ import {
   type InventedPerson,
   type MockServer,
 } from '../tmdb/tmdb.test-support.ts';
-import { putTitles, startWithPeople, type WithPeople } from './people.test-support.ts';
+import { PHOTOS_PER_MINUTE } from './module.ts';
+import { photoOf, putTitles, startWithPeople, type WithPeople } from './people.test-support.ts';
+import { MAX_PHOTO_BYTES } from './photo-client.ts';
 
 vi.setConfig({ testTimeout: 60_000 });
 const SOON = { timeout: 10_000 };
@@ -72,10 +81,13 @@ const FILM_OF: Readonly<Record<string, number>> = {
 let folder: string;
 let server: MockServer;
 let answer: RequestListener;
+/** Of the image server. Undefined: one of 9 KB. */
+let photo: RequestListener | undefined;
 let clock: WithPeople['clock'];
 let test: WithPeople;
 beforeEach(() => {
   folder = mkdtempSync(join(tmpdir(), 'salon-people-'));
+  photo = undefined;
   const say = mockTmdb(TITLES, PEOPLE);
   answer = (req, res) => {
     const { status, body } = say(req.url ?? '');
@@ -101,7 +113,7 @@ async function start(isOn = true): Promise<void> {
   const now: RequestListener = (req, res) => {
     answer(req, res);
   };
-  test = await startWithPeople(folder, now, { isOn });
+  test = await startWithPeople(folder, now, { isOn, ...(photo && { photo }) });
   ({ server, clock } = test);
 }
 
@@ -211,6 +223,58 @@ describe('A7 who somebody is', () => {
       expect([said.statusCode, said.json()]).toEqual([404, { error: 'not-found' }]);
     }
     expect(server.asked).toEqual([]);
+  });
+});
+
+describe('A5 their photo', () => {
+  it('in two sizes, in base64, and no browser keeps it', async () => {
+    await put();
+    await start();
+    const person = await idOf('1');
+    const said = await get(`people/${person}/photo?size=row`);
+    const photo = parseWith(PersonPhotoSchema, said.json());
+    if (!photo.ok) throw new Error('no photo');
+    const bytes = Buffer.from(photo.value.data, 'base64');
+    expect([bytes.byteLength, bytes.toString('hex', 0, 3)]).toEqual([9_000, 'ffd8ff']);
+    expect(said.headers['cache-control']).toBe('no-store');
+    expect((await get(`people/${person}/photo?size=window`)).statusCode).toBe(200);
+    expect(test.photos.asked).toEqual(['GET /t/p/w185/aB3.jpg', 'GET /t/p/h632/aB3.jpg']);
+  });
+
+  it('the largest one there may be is within what the device takes', async () => {
+    await put();
+    photo = (_req, res) => void res.end(photoOf(MAX_PHOTO_BYTES));
+    await start();
+    const said = await get(`people/${await idOf('1')}/photo?size=window`);
+    expect(said.statusCode).toBe(200);
+    // `PHOTO.maxBytes` of core/app/companion.
+    expect(said.rawPayload.byteLength).toBeLessThan(1024 * 1024);
+  });
+
+  it('404 without one and for nobody, 400 for another size: no address is asked', async () => {
+    await put();
+    await start();
+    const without = await idOf('1', 1);
+    for (const person of [without, '0123456789abcdef'.repeat(2), 'x']) {
+      const said = await get(`people/${person}/photo?size=row`);
+      expect([said.statusCode, said.json()]).toEqual([404, { error: 'not-found' }]);
+    }
+    const person = await idOf('1');
+    for (const query of ['', '?size=w500', '?size=original', '?size=row&size=window']) {
+      expect((await get(`people/${person}/photo${query}`)).statusCode).toBe(400);
+    }
+    expect(test.photos.asked).toEqual([]);
+  });
+
+  it('503 while the image server is silent, and the limit of a device is the photos’ own', async () => {
+    await put();
+    photo = (_req, res) => void res.writeHead(500).end();
+    await start();
+    const person = await idOf('1');
+    const said = await get(`people/${person}/photo?size=row`);
+    expect([said.statusCode, said.json()]).toEqual([503, { error: 'film-database' }]);
+    expect(limitOf(said)).toEqual([PHOTOS_PER_MINUTE, PHOTOS_PER_MINUTE - 1]);
+    expect(limitOf(await get(`people/${person}`))[0]).toBe(REQUESTS_PER_MINUTE);
   });
 });
 
@@ -376,13 +440,15 @@ it('the log says neither whom, nor what, nor the film database’s numbers', asy
   const person = await idOf('1');
   await titlesOf(person);
   await get(`people/${person}`);
+  await get(`people/${person}/photo?size=row`);
   const all = test.lines.join('');
-  for (const word of [person, 'Marchelin', 'Brumeval', '101', 'credits', A]) {
+  for (const word of [person, 'Marchelin', 'Brumeval', '101', 'credits', 'aB3', 'size=', A]) {
     expect(all).not.toContain(word);
   }
   expect(test.requests().map(({ route }) => route)).toEqual([
     '/api/v1/index/:indexId/cast',
     '/api/v1/index/:indexId/titles',
     '/api/v1/people/:person',
+    '/api/v1/people/:person/photo',
   ]);
 });

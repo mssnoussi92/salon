@@ -15,6 +15,7 @@ import type {
   TitlesRequest,
 } from '@salon/core/ports';
 import {
+  CastSchema,
   parseWith,
   SearchResultsSchema,
   ShelvesSchema,
@@ -178,6 +179,28 @@ export async function askTitles(
     throw new Error(`a page of titles: ${String(items.length)} from ${String(offset)}`);
   }
   return { ms, bytes: answer.byteLength, total };
+}
+
+/**
+ * Somebody who plays in a film of this index (US-75), whose films were asked about once already: what
+ * they played in is there. `itemIds`: where to look.
+ */
+export async function someoneIn(
+  companion: Companion,
+  indexId: string,
+  itemIds: readonly string[],
+): Promise<Asked> {
+  for (const itemId of itemIds) {
+    const answer = await ask(companion, `index/${indexId}/cast`, { kind: 'movie', itemId });
+    const cast = parseWith(CastSchema, JSON.parse(answer.toString('utf8')));
+    if (!cast.ok) throw new Error(`a cast: ${answer.toString('utf8', 0, 200)}`);
+    const [first] = cast.value.people;
+    if (first === undefined) continue;
+    const theirs = { kind: 'movie', where: { person: first.person }, order: 'year' } as const;
+    await askTitles(companion, indexId, theirs, 0, {});
+    return theirs;
+  }
+  throw new Error('a film with an actor: none');
 }
 
 /** A rail of films or of series, with its filters (US-74). */
