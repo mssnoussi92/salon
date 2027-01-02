@@ -107,7 +107,10 @@ const isSameOpening = (a: SalonEntry, b: SalonEntry): boolean =>
 
 interface MadeOf {
   readonly parts: readonly unknown[];
-  /** The accounts that are there. One by names has an index too when that was silent: the cards ask it. */
+  /**
+   * The accounts that are there, those by names with `?`: one that was silent has an index too, which the
+   * cards ask, and one may get an index while the section is open.
+   */
   readonly who: string;
   /** What the names of lists say of each place, once it was asked for. */
   readonly named: Map<OriginPlace, readonly NamedList[]>;
@@ -225,7 +228,9 @@ export function createRows(kind: SmartKind, deps: RowsDeps) {
     const names = said.flatMap(([id, one]) => (one === 'names' ? [deps.named(id)] : []));
     const parts = [main.said, filters, ...names];
     if (!sameList(madeOf.parts, parts)) {
-      const who = said.flatMap(([id, one]) => (one === 'nobody' ? [] : [id])).join();
+      const who = said
+        .flatMap(([id, one]) => (one === 'nobody' ? [] : [one === 'names' ? `${id}?` : id]))
+        .join();
       madeOf = { parts, who, named: new Map() };
     }
     return madeOf;

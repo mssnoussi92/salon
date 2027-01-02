@@ -348,6 +348,120 @@ describe('what is there stays while somebody is asked again', () => {
   });
 });
 
+describe('after Try again', () => {
+  it('back at the top, the late films come first, also with more pages below', async () => {
+    const { t, visit, ids, answer } = await openLate(
+      { 1: { 'AR | FILMS': egyptian(1, 400) }, 2: { 'AR | CINEMA': egyptian(1_001, 5, 5_000) } },
+      YEAR,
+      60_000,
+    );
+    await passing(t, 4_000);
+    visit.hold(50);
+    await passing(t, 500);
+    expect(readyIn(visit).notes).toHaveLength(1);
+    const before = ids();
+    answer.ms = () => 20;
+    visit.retry();
+    await passing(t, 500);
+    expect(ids().slice(0, before.length)).toEqual(before);
+    visit.settle();
+    visit.hold(0);
+    await passing(t, 500);
+    expect(readyIn(visit).reading.rest).toBe('below');
+    expect(ids().length).toBeGreaterThanOrEqual(before.length);
+    expect(ids().slice(0, 45)).toEqual([...idsOf(1_001, 5), ...idsOf(1, 40)]);
+    for (let count = 40; count <= 440; count += 40) {
+      visit.hold(Math.min(count, ids().length));
+      await passing(t, 300);
+    }
+    expect(ids()).toEqual([...idsOf(1_001, 5), ...idsOf(1, 400)]);
+  });
+
+  it.each(Array.from({ length: 12 }, (_, seed) => seed))(
+    'back at the top of a long entry, the newest are first, whoever was late (run %i)',
+    async (seed) => {
+      const random = randomOf(seed + 500);
+      const upTo = (most: number): number => Math.floor(random() * most);
+      const added = new Map<string, number>();
+      const panelOf = (n: number): Panel => ({
+        'AR | FILMS': Array.from({ length: 220 + upTo(60) }, (_, at): Title => {
+          const id = n * 1_000 + at;
+          const day = 1 + upTo(5_000) + id / 10_000;
+          added.set(`${String(n)}:${String(id)}`, day);
+          return filmOf(id, 2026, 'egypt', { added: day });
+        }),
+      });
+      const s = await setupOrigins({ 1: panelOf(1), 2: panelOf(2), 3: panelOf(3) });
+      const { t, answer, cards } = s;
+      const rail = await s.open(YEAR);
+      const silent = new Set([1 + upTo(3), 1 + upTo(3)]);
+      if (silent.size === 2 && random() < 0.5) silent.delete([...silent][0] ?? 0);
+      answer.ms = (n) => (silent.has(n) ? 60_000 : 20 + upTo(300));
+      const visit = cards.open(railIn(rail).open.opens);
+      await passing(t, 4_000);
+      visit.hold(10 + upTo(60));
+      await passing(t, upTo(600));
+      silent.clear();
+      visit.retry();
+      const seen = watch(visit);
+      await passing(t, upTo(1_000));
+      visit.settle();
+      visit.hold(0);
+      await passing(t, 2_000);
+      // One that answered after that waits: the first 40 stay for it (ADR-0024 §6).
+      visit.settle();
+      await passing(t, 500);
+      const counts = seen.map((one) => (one.s === 'ready' ? one.rows.length : 0));
+      expect(counts.every((count, at) => at === 0 || count >= (counts[at - 1] ?? 0))).toBe(true);
+      const newest = [...added.keys()].sort((a, b) => (added.get(b) ?? 0) - (added.get(a) ?? 0));
+      expect(cardsNow(t, visit).slice(0, 40)).toEqual(newest.slice(0, 40));
+    },
+  );
+
+  it('an account that has an index by now is asked, and the number is right', async () => {
+    const s = await setupOrigins(
+      { 1: { 'AR | FILMS': egyptian(1, 5) }, 2: { 'AR | CINEMA': egyptian(50, 3, 500) } },
+      { indexed: [1] },
+    );
+    const rail = await s.open(YEAR);
+    const visit = showCards(s, rail);
+    await passing(s.t, 500);
+    expect(cardsOf(visit().state.get(), railIn(rail))).toEqual({ count: 5, isWhole: false });
+    s.have.add(2);
+    rail.retry();
+    visit().retry();
+    await passing(s.t, 1_000);
+    expect(railIn(rail).byNames).toEqual([]);
+    expect(cardsNow(s.t, visit())).toHaveLength(8);
+    expect(cardsOf(visit().state.get(), railIn(rail))).toEqual({ count: 8, isWhole: true });
+  });
+
+  it.each([YEAR, TOP])(
+    'in %s it isn’t whole while the account is asked, and its note is back when it is silent again',
+    async (id) => {
+      const { t, visit, number, answer } = await openLate(
+        { 1: { 'AR | FILMS': scored(1, 5, 800) }, 2: { 'AR | CINEMA': scored(50, 2, 900) } },
+        id,
+        60_000,
+      );
+      await passing(t, 4_000);
+      expect(readyIn(visit).notes).toHaveLength(1);
+      visit.retry();
+      expect(readyIn(visit).notes).toEqual([]);
+      expect(number()).toEqual({ count: 5, isWhole: false });
+      await passing(t, 1_000);
+      expect(number()).toEqual({ count: 5, isWhole: false });
+      await passing(t, 3_000);
+      expect(readyIn(visit).notes).toHaveLength(1);
+      expect(readyIn(visit).reading.rest).toBe('none');
+      answer.ms = () => 20;
+      visit.retry();
+      await passing(t, 1_000);
+      expect(number()).toEqual({ count: 7, isWhole: true });
+    },
+  );
+});
+
 describe('whatever happens to an entry that is open', () => {
   const FILMS: Readonly<Record<number, Panel>> = {
     1: { 'AR | FILMS': egyptian(1, 50) },

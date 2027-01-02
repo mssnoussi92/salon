@@ -48,7 +48,7 @@ The reader of US-72 (`../entry-titles.ts`) with the question of the rail: no lis
 
 **The Top 500 and Best rated are by rank:** once all have answered, the first card is the best one. A late title takes its place at once while nobody is among the cards; else it waits (`waiting`, and not whole) until `settle`. So the place that a screen says is right as soon as the list is whole. **A title is there once, with one account too** (05 §4.7.1): its copies in HD and 4K are one card, the first in the index's order; in every other entry with one account each copy is a card (US-71 AC12).
 
-**What is there stays while somebody is asked again:** by Try again, or because an account with an index joins, also an entry that the lists opened or that has failed. No card goes or moves meanwhile, and what comes goes after them. `settle` puts them in order: the titles of the indexes, then the lists. What the household hides is gone at once all the same.
+**What is there stays while somebody is asked again:** by Try again, or because an account with an index joins, also an entry that the lists opened or that has failed. No card goes or moves meanwhile, and what comes goes after them. `settle` puts them in order: the titles of the indexes, then the lists; in a long entry those that were read again go first, and the others stay below until they are read. The entry isn't whole while an index that gave nothing is asked again, and its note is back when it fails again. What the household hides is gone at once all the same.
 
 Two pages of two writings (`builtAt`, `filledAt`): that index is asked again from the start, as far as it had come; what it gave already is passed over and the rest goes to the end. The entry isn't whole meanwhile.
 
@@ -81,6 +81,7 @@ Two pages of two writings (`builtAt`, `filledAt`): that index is asked again fro
 - with one account a title is among the best once, and each copy is a card elsewhere
 - an index joins an entry that the lists opened, or that has failed
 - Try again at the foot, an account that joins, a Back: no card less, none moves; what is hidden goes
-- random steps, by seed, over both; twenty accounts that come one after another: one first page each
+- after Try again, back at the top: the newest first, also with more pages below; an index that was built meanwhile is asked; one that is silent again has its note back
+- random steps, by seed, over all three; twenty accounts that come one after another: one first page each
 
 *The cards (`origin-titles.test.ts`):* each title once over the accounts; the Top 500 by its scores, 500 cards at most (B11); `isWhole` (B12); another writing between two pages; an index that is silent; the lists of an account without one; more than 2,000 cards.

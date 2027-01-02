@@ -200,6 +200,8 @@ export function createSalonEntryTitles(deps: SalonEntryTitlesDeps): SalonEntryTi
      * places too, until `settle`. `read`: until all is read and nobody is among them.
      */
     let stays: 'still' | 'read' | null = null;
+    /** Whose index had given nothing at the last drawing, and who of them had failed. */
+    let lacked = '';
     /** The lists that showed when it was left with the person among the cards. */
     let leftLists: readonly string[] = [];
 
@@ -232,6 +234,7 @@ export function createSalonEntryTitles(deps: SalonEntryTitlesDeps): SalonEntryTi
         // By rank, the first cards are right only once all have answered.
         keep: isTop ? 0 : limits.aheadCards,
         drawEveryMs: limits.drawEveryMs,
+        onDrawn,
       });
     }
 
@@ -409,28 +412,59 @@ export function createSalonEntryTitles(deps: SalonEntryTitlesDeps): SalonEntryTi
       const was = state.get();
       if (stays === null || was.s !== 'ready' || next.s === 'failed') return next;
       const isRead = next.s === 'ready' && ['none', 'over'].includes(next.reading.rest);
-      if (isRead && stays === 'read' && held === 0) {
-        stays = null;
-        return next;
-      }
       const found = next.s === 'ready' ? next.rows : [];
-      const left = new Set(found);
-      const idOf = ({ accountId, itemKey }: AccountItem): string => `${accountId} ${itemKey}`;
-      const byCopy = new Map(
-        found.flatMap((card) => card.sources.map((copy) => [idOf(copy), card] as const)),
-      );
       const byKey = new Map(found.map((card) => [card.key, card]));
+      const idOf = ({ accountId, itemKey }: AccountItem): string => `${accountId} ${itemKey}`;
+      /** Made for the first card that has another key now: nearly none has. */
+      let byCopy: ReadonlyMap<string, TitleCard> | undefined;
+      const nowOf = ({ key, sources }: TitleCard): TitleCard | undefined => {
+        const now = byKey.get(key);
+        if (now !== undefined) return now;
+        byCopy ??= new Map(
+          found.flatMap((card) => card.sources.map((copy) => [idOf(copy), card] as const)),
+        );
+        return byCopy.get(idOf(sources[0]));
+      };
       const isHere = ({ accountId, libraryKey }: AccountItem): boolean =>
         takePart.get().includes(accountId) && account(accountId)?.libraryKey === libraryKey;
-      const kept = was.rows.flatMap((card): readonly TitleCard[] => {
-        const now = byKey.get(card.key) ?? byCopy.get(idOf(card.sources[0]));
-        if (now !== undefined) return left.delete(now) ? [renewed(card, now)] : [];
-        return isRead || !card.sources.every(isHere) ? [] : [card];
-      });
-      const rows = [...kept, ...left];
+      const isUnread = (card: TitleCard): boolean => !isRead && card.sources.every(isHere);
+      let rows: readonly TitleCard[];
+      if (stays === 'read' && held === 0) {
+        // Nobody is among them: what was read has its order, and the others go as they are read.
+        const unread = was.rows.filter((card) => nowOf(card) === undefined && isUnread(card));
+        if (unread.length === 0) {
+          stays = null;
+          return next;
+        }
+        rows = [...found, ...unread];
+      } else {
+        const left = new Set(found);
+        const kept = was.rows.flatMap((card): readonly TitleCard[] => {
+          const now = nowOf(card);
+          if (now !== undefined) return left.delete(now) ? [renewed(card, now)] : [];
+          return isUnread(card) ? [card] : [];
+        });
+        rows = [...kept, ...left];
+      }
       if (next.s === 'ready') return { ...next, rows };
       const reading = { read: 0, lists: listsLeft()?.members.length ?? 0, rest: 'coming' } as const;
       return { s: 'ready', rows, reading, notes: notesNow() };
+    }
+
+    /** An index that gave nothing is asked again beside the cards: nobody can say that they are all. */
+    function orComing(next: SalonTitlesState): SalonTitlesState {
+      if (from === undefined || next.s !== 'ready' || next.reading.rest !== 'none') return next;
+      const isAsked = (list?.lacking().length ?? 0) > (list?.failed().length ?? 0);
+      return isAsked ? { ...next, reading: { ...next.reading, rest: 'coming' } } : next;
+    }
+
+    /** One that fails again changes no card, and its note is back all the same. */
+    function onDrawn(): void {
+      if (from === undefined) return;
+      const now = JSON.stringify([list?.lacking(), list?.failed()]);
+      if (now === lacked) return;
+      lacked = now;
+      draw();
     }
 
     /** What is there stays while somebody is asked again. By rank, the list itself sees to it. */
@@ -450,7 +484,7 @@ export function createSalonEntryTitles(deps: SalonEntryTitlesDeps): SalonEntryTi
         const [one] = accounts.get();
         next = one === undefined ? LOADING : { s: 'failed', accountId: one.id, error: AWAY };
       } else next = index === undefined ? LOADING : indexState(index.state.get());
-      next = inPlace(next);
+      next = inPlace(orComing(next));
       if (next.s === 'ready' && rowsUnder.length > 0) next = { ...next, narrowBy: rowsUnder };
       if (next.s === 'loading' && state.get().s === 'loading') return;
       state.set(next);

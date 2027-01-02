@@ -58,6 +58,8 @@ export interface SmartListDeps {
    * 22 accounts takes 20 ms and more, at each answer. Absent: each at once.
    */
   readonly drawEveryMs?: number;
+  /** After each drawing, also one that changes no card: who lacks may be another (`SmartList.lacking`). */
+  readonly onDrawn?: () => void;
 }
 
 export interface SmartList {
@@ -148,6 +150,7 @@ export function createSmartList({
   serverOf,
   keep = 0,
   drawEveryMs,
+  onDrawn,
 }: SmartListDeps): SmartList {
   const { view, accounts, indexes, clock, log } = deps;
   const state = writable(LOADING, sameState);
@@ -228,6 +231,7 @@ export function createSmartList({
     } else {
       state.set({ s: 'failed', ...(error === undefined ? {} : { error }) });
     }
+    onDrawn?.();
   }
 
   /** Cards that may be shown: `ahead` at a time, so a grid that scrolls isn't merged at every row. */
