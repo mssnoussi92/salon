@@ -9,6 +9,7 @@ import {
   type LangTag,
   type Origin,
   type SalonCategoryId,
+  type SmartKind,
 } from '../../domain/index.ts';
 import { writable, type PlaybackState } from '../../ports/index.ts';
 import { createSmartSetting } from '../smart/setting.ts';
@@ -51,6 +52,8 @@ export type Title =
       readonly score?: number;
       /** Who plays in it: the number of somebody of `IndexedOptions.people`, with the role (US-75). */
       readonly cast?: readonly (readonly [who: number, role?: string])[];
+      /** A panel is that of the films and of the series: its index has this one for one of the two alone. */
+      readonly only?: SmartKind;
     };
 /** An account's lists by name, in order. The list `n` has the ID `n`, its titles `n001`, `n002`… */
 export type Panel = Readonly<Record<string, readonly Title[]>>;

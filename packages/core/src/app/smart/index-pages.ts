@@ -1,14 +1,15 @@
-// The pages of one index for an entry of the rail by language and by year (US-74; ADR-0024 §1.3, §6.1):
-// each title once, and a number that puts it in order beside other accounts' titles, also when the home
-// server has written the index again between two pages (`TitlesPage.builtAt`, `filledAt`).
+// The pages of one index for an entry of the rail by language and by year (US-74; ADR-0024 §1.3, §6.1),
+// and for an actor's page (US-75; §9.2): each title once, and a number that puts it in order beside other
+// accounts' titles, also when the home server has written the index again between two pages
+// (`TitlesPage.builtAt`, `filledAt`).
 //
 // - **Another writing:** it is asked again from the start, as far as it had come. What it gave already is
 //   passed over by its ID, and what is new there goes to the very end: no card that is drawn moves.
-// - The best first: by the scores, which stay in the list that puts the pages in order. None is larger
-//   than the one before it, whatever two writings say.
-import { fail } from '../../../domain/index.ts';
-import type { TitlesPage } from '../../../ports/index.ts';
-import { addedAt } from '../../smart/merge.ts';
+// - In an order of its own (`TitlesRequest.order`): by the scores, which stay in the list that puts the
+//   pages in order. None is larger than the one before it, whatever two writings say.
+import { fail } from '../../domain/index.ts';
+import type { TitlesPage } from '../../ports/index.ts';
+import { addedAt } from './merge.ts';
 
 type IndexItem = TitlesPage['items'][number];
 
@@ -29,7 +30,8 @@ const MOST_WRITINGS = 3;
 const writingOf = ({ builtAt, filledAt = 0 }: TitlesPage): string =>
   `${String(builtAt)} ${String(filledAt)}`;
 
-export function createIndexPages(isBest: boolean) {
+/** `byScore`: the question has an `order`. Else by the day each title was added. */
+export function createIndexPages(byScore: boolean) {
   let writing: string | undefined;
   const seen = new Set<string>();
   /** What another writing has among the titles that were passed already. */
@@ -83,7 +85,7 @@ export function createIndexPages(isBest: boolean) {
       const items = page.items.flatMap((item, at) => {
         if (seen.has(item.id)) return [];
         seen.add(item.id);
-        lowest = Math.min(lowest, isBest ? (scores?.[at] ?? 0) : addedAt(item));
+        lowest = Math.min(lowest, byScore ? (scores?.[at] ?? 0) : addedAt(item));
         return [{ item, value: lowest }];
       });
       const given = page.items.length;

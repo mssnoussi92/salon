@@ -45,6 +45,11 @@ export interface MergeOptions {
    * was added.
    */
   readonly orderBy?: ((copy: KeyedCopy['copy']) => number) | undefined;
+  /**
+   * What isn't among the held cards goes after them all, newest first, and nothing waits (US-75: an
+   * actor's page). Absent: below them, or above.
+   */
+  readonly lateLast?: boolean | undefined;
 }
 
 export interface MergedCards {
@@ -169,9 +174,9 @@ function* copiesOf(
  */
 export function* mergeSteps(
   accounts: readonly AccountPages[],
-  { together, wanted, maxCards, held = [], serverOf, orderBy = byDay }: MergeOptions,
+  { together, wanted, maxCards, held = [], serverOf, orderBy = byDay, lateLast }: MergeOptions,
 ): Steps<MergedCards> {
-  const last = held[held.length - 1]?.sources[0];
+  const last = lateLast === true ? undefined : held[held.length - 1]?.sources[0];
   const isAbove = (copy: AccountItem): boolean =>
     last !== undefined && orderBy(copy) > orderBy(last);
   const isLate = ({ copies, hasMore }: AccountPages): boolean => {

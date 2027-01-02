@@ -12,6 +12,7 @@
 // (`salonTitles`): they have the parts then, and no other screen changes.
 // Salon's own categories of Live TV (US-72) are a chunk beside it (./salon-live-parts.ts), over the same
 // parts, for every look; what the household chose about them is a third, which Settings has too.
+// The actors (US-75) come with these parts, which load a chunk for them, with one saved account too.
 import type {
   AcrossAccounts,
   GroupedLists,
@@ -19,8 +20,9 @@ import type {
   LiveAccounts,
   LoadLanguageServers,
 } from '@salon/ui';
-import type { GroupedLiveSetting, SmartSettingDeps } from '@salon/core/app';
+import type { GroupedLiveSetting, People, SmartSettingDeps } from '@salon/core/app';
 import type { GroupedParts, GroupedPartsDeps } from './grouped-live-parts.ts';
+import type { PeopleHome } from './people-parts.ts';
 import type { SalonChoicesPart } from './salon-choices.ts';
 import type { SalonLiveDeps, SalonLiveParts } from './salon-live-parts.ts';
 import type { SalonIndexes, SalonTitlesParts, SalonTitlesPartsDeps } from './salon-titles-parts.ts';
@@ -30,8 +32,8 @@ export interface GroupedLiveDeps extends GroupedPartsDeps {
   readonly salon: Pick<SalonLiveDeps, 'replacedSince' | 'maxCategoryBytes'> &
     Pick<SmartSettingDeps, 'db'> &
     Pick<SalonTitlesPartsDeps, 'lifecycle'> & {
-      /** The search's indexes, for films and series. Rejects when they didn't load. */
-      readonly home: () => Promise<SalonIndexes>;
+      /** The search's indexes, for films and series, and for the actors. Rejects when they didn't load. */
+      readonly home: () => Promise<SalonIndexes & PeopleHome>;
       /** The home server knows where films were made (`features.titleOrigins`). */
       readonly offersOrigins: () => boolean;
     };
@@ -64,6 +66,8 @@ export interface GroupedLiveSlot {
   readonly salonTitles: () => Promise<SalonTitlesParts | null>;
   /** They would be there when asked now: with one saved account, the home server says that it has the years. */
   readonly offersSalonTitles: () => boolean;
+  /** The actors (US-75), made once: null when it didn't load, and the next page tries again. Never rejects. */
+  readonly people: () => Promise<People | null>;
   /** Salon's own categories, as chosen. */
   readonly choices: {
     /** For Settings: null with one saved account, or when it didn't load. Never rejects. */
@@ -98,7 +102,7 @@ export type LoadSalonTitles = () => Promise<{
     deps: SalonTitlesPartsDeps,
     parts: GroupedParts,
     home: SalonIndexes,
-  ) => SalonTitlesParts;
+  ) => SalonTitlesParts | Promise<SalonTitlesParts>;
 }>;
 
 const loadSalonTitles: LoadSalonTitles = () => import('./salon-titles-parts.ts');
@@ -174,7 +178,7 @@ export function createGroupedLiveSlot(
   }
   /** One of Salon's own over the same parts, made once; null as `made`. */
   function oneOfSalon<T extends { dispose(): void }>(
-    load: () => Promise<(grouped: GroupedParts, chosen: SalonChoicesPart) => T>,
+    load: () => Promise<(grouped: GroupedParts, chosen: SalonChoicesPart) => T | Promise<T>>,
   ) {
     let part: T | null = null;
     let makingPart: Promise<T | null> | null = null;
@@ -187,7 +191,7 @@ export function createGroupedLiveSlot(
         if (grouped === null) return null;
         const [make, choice] = await Promise.all([load(), chosen()]);
         if (choice === null) return null;
-        const one = make(grouped, choice);
+        const one = await make(grouped, choice);
         if (disposed) {
           one.dispose();
           return null;
@@ -241,6 +245,7 @@ export function createGroupedLiveSlot(
     across: { load: made, loaded, missing: () => parts === null && several() },
     salonTitles: () => salonTitles.get(true),
     offersSalonTitles: () => several() || deps.salon.offersOrigins(),
+    people: async () => (await makeParts())?.people(deps.salon.home) ?? null,
     choices: { get: choices, reload: async () => (await choosing)?.load() },
     dispose() {
       disposed = true;

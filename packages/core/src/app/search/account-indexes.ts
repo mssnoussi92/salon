@@ -13,6 +13,7 @@ import {
   toAppError,
   type AccountId,
   type AppError,
+  type ErrorCode,
   type IndexId,
   type SourceSecrets,
   type SourceType,
@@ -48,6 +49,9 @@ import type {
 
 /** The one source whose whole lists the companion reads (`IndexBuildRequestSchema`). */
 const INDEXABLE: SourceType = 'xtream';
+
+/** Nobody has refused anything. */
+const NO_ANSWER: readonly ErrorCode[] = ['COMPANION_UNAVAILABLE', 'DEVICE_OFFLINE'];
 
 /** A build this device asked for, that may still run. */
 interface Asked {
@@ -85,6 +89,20 @@ export function createAccountIndexes(deps: AccountIndexesDeps): AccountIndexes {
   function mayBuild(id: AccountId): boolean {
     const view = deps.accounts.get().find((one) => one.id === id);
     return view !== undefined && outOf(view) === null && deps.account(id)?.sourceType === INDEXABLE;
+  }
+
+  /** The accounts whose last build was refused: by their provider, or for today. */
+  const refused = new Set<AccountId>();
+  /** One that a film stopped, or that got no answer, is asked for another time. */
+  function noteRefusals(builds: BuildPlan): void {
+    for (const { accountId, phase } of builds) {
+      const isRefused =
+        phase.at === 'gave-up' &&
+        phase.error !== undefined &&
+        (phase.dayLeftMs !== undefined || !NO_ANSWER.includes(phase.error));
+      if (isRefused) refused.add(accountId);
+      else refused.delete(accountId);
+    }
   }
 
   /** What the last answer says of the account's index, null for none, once for the same one. */
@@ -273,12 +291,14 @@ export function createAccountIndexes(deps: AccountIndexesDeps): AccountIndexes {
       else next();
     }),
     available.subscribe(next),
+    plan.subscribe(noteRefusals),
   ];
 
   return {
     available,
     plan: { get: () => plan.get(), subscribe: (listener) => plan.subscribe(listener) },
     refOf,
+    canBeMade: (id) => mayBuild(id) && !refused.has(id),
     follow(ids, { by = 'search', without } = {}) {
       if (isOpen && screen !== by) leave();
       const isOpening = !isOpen;

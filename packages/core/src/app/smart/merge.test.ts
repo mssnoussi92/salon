@@ -410,6 +410,34 @@ function plainMerge(
   };
 }
 
+describe('an actor’s page (US-75): what isn’t there yet goes last', () => {
+  const first = pages(A, [film(1, 'One (2024)', 9), film(1, 'Two (2020)', 5)]);
+  const held = merge([first]).cards;
+
+  it('after every card, newest first, also what is newer than all of them', () => {
+    const { cards, above, waiting, awaited } = merge(
+      [first, pages(B, [film(2, 'Newer', 12), film(2, 'Two 4K (2020)', 7), film(2, 'Between', 6)])],
+      { held, lateLast: true },
+    );
+    expect(namesOf(cards)).toEqual([
+      ['One (2024)'],
+      ['Two (2020)', 'Two 4K (2020)'],
+      ['Newer'],
+      ['Between'],
+    ]);
+    expect([above, waiting, awaited]).toEqual([[], 0, []]);
+  });
+
+  it('and a late account is read no further than the grid needs', () => {
+    const late = pages(B, [film(2, 'Newer', 12), film(2, 'Newest but one', 11)], true);
+    const all = [first, late];
+    expect(merge(all, { held, lateLast: true, wanted: 2 }).awaited).toEqual([]);
+    expect(merge(all, { held, lateLast: true, wanted: 5 }).awaited).toEqual([B]);
+    // Elsewhere it is read until it reaches the last held card.
+    expect(merge(all, { held, wanted: 2 }).awaited).toEqual([B]);
+  });
+});
+
 describe('mergeSteps', () => {
   /** The same numbers at each run. */
   let seed = 72;

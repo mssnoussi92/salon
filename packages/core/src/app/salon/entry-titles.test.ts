@@ -742,6 +742,51 @@ describe('nothing moves', () => {
     expect(readyIn(visit).waiting).toBeUndefined();
   });
 
+  it.each([20, 2_000, 2_500])(
+    'an entry opened again after one account got a film and a new index, which answers after %i ms',
+    async (ms) => {
+      const { t, panels, built, open, answer } = await setupIndexed({
+        1: { 'FR | ACTION': dated(1_000, 30, 900) },
+        2: { 'FR | ACTION': dated(5_000, 10, 880) },
+      });
+      const first = await open(ACTION);
+      await passing(t, 2_000);
+      const before = cardsNow(t, first.visit);
+      expect(before).toHaveLength(40);
+      first.visit.close();
+
+      panels[1] = { 'FR | ACTION': [...dated(1_900, 1, 950), ...dated(1_000, 30, 900)] };
+      built.set(1, 2);
+      answer.ms = (n) => (n === 1 ? ms : 20);
+      const { visit } = await open(ACTION);
+      const seen = watch(visit);
+      await passing(t, 5_000);
+      // Nobody has touched anything: the new film is there, behind the others.
+      expect(moved(seen)).toBeUndefined();
+      expect(cardsNow(t, visit)).toEqual([...before, '1:1900']);
+    },
+  );
+
+  it('a `settle` that needs a page which isn’t there yet isn’t done by itself once that page comes', async () => {
+    const { t, open, answer } = await setupIndexed({
+      1: { 'FR | ACTION': dated(1_000, 300, 900) },
+      2: { 'FR | ACTION': dated(5_000, 250, 1_300) },
+    });
+    answer.ms = (n) => (n === 2 ? 2_500 : 20);
+    const { visit } = await open(ACTION);
+    await passing(t, 2_000);
+    visit.hold(200);
+    await passing(t, 1_000);
+    const seen = watch(visit);
+    // The second account has given a part of its films: fewer than the cards that are there.
+    visit.settle();
+    expect(cardsNow(t, visit)[0]).toBe('1:1000');
+    await passing(t, 10_000);
+    expect(readyIn(visit).rows.length).toBeGreaterThanOrEqual(200);
+    expect(readyIn(visit).waiting).toBeGreaterThan(100);
+    expect(moved(seen)).toBeUndefined();
+  });
+
   it('a list that the household hides leaves at once, and the others stay in their places', async () => {
     const { t, entry, open } = await setupIndexed({
       1: { 'FR | ACTION': dated(100, 2, 9), 'FR | ACTION HD': dated(200, 2, 8.5) },

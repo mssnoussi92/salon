@@ -40,6 +40,8 @@ export * from './search/index.ts';
 export * from './smart/index.ts';
 // Salon's own categories: a language and a theme over every account's lists (US-72, its design).
 export * from './salon/index.ts';
+// The actors: who plays in a title, and the accounts' films and series with somebody (US-75).
+export * from './people/index.ts';
 // The PlaybackController's module (L7, PLT; PLY-01a): `createPlaybackController`, the lease, the
 // stand-in route selector, the construction types, seams, timings and the US-47 machine as data.
 export * from './playback/index.ts';

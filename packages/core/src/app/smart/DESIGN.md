@@ -11,7 +11,8 @@ A smart category is a saved filter over whole catalogues: "films in French, 7 an
 | The numbers beside the index's rows, and the pass over them | `server/companion/src/modules/search-index/{facts,pick-titles}.ts` | The rules, with their tests; in the file since PR 1, asked over HTTP since PR 2 (`titles.ts` there) |
 | Several accounts, one list of cards that keeps still | `core/app/smart/merge.ts` | The rule, with its tests |
 | The setting, what the household chose already, the entries of each rail | `core/app/smart/{setting,household,rails}.ts` | Built by PR 4, with their tests |
-| The service, the states | `core/app/smart/{account-titles,smart-list,smart-titles}.ts` | Built by PR 3, with their tests; nothing makes it before PR 5. `types.ts` has the shapes, `smart.spec.test.ts` what the screens still must do |
+| The join, as a part that loads on its own | `core/app/smart/titles-join.ts` | `smart-list.ts` and `index-pages.ts`, for Salon's own films and series (`US-72`, `US-74`) and, in their own chunk, the actors' pages (`US-75`), where what comes late goes last (`lateLast`) |
+| The service, the states | `core/app/smart/{account-library,account-titles,smart-list,smart-titles}.ts` | Built by PR 3, with their tests; nothing makes it before PR 5. `types.ts` has the shapes, `smart.spec.test.ts` what the screens still must do |
 
 ## 1. The way of one question
 ```
