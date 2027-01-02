@@ -311,6 +311,8 @@ export interface PlayerModel extends ScreenModel {
   skip(deltaSec: number): void;
   /** A finger or a mouse on the seek bar: the head follows while it moves, the seek is at `end`. */
   scrub(sec: number, phase: 'move' | 'end'): void;
+  /** The time is held: on the bar, or by a drag in the low part of the picture. */
+  readonly scrubbing: ReadableStore<boolean>;
   /**
    * The next (1) or previous (−1) channel of the list it was opened from, wrapping (US-20 AC1): the
    * banner at once, the stream 400 ms after the last press (the controller). A key leaves the
@@ -615,6 +617,7 @@ function unplayable(uiMode: UiMode, leave: () => void, links: LinkWarning): Play
     seekKey: ignore,
     skip: ignore,
     scrub: ignore,
+    scrubbing: writable(false),
     zap: ignore,
     zapBack: () => false,
     show: ignore,
@@ -878,7 +881,8 @@ export function createPlayerModel(
   );
 
   let left = false;
-  let scrubbing = false;
+  /** A finger or the mouse holds the time. */
+  const scrubbing = writable(false);
   /** An episode's next one (US-36): with a catalogue to read the series' details from. */
   const episodes =
     item.item.kind === 'episode' && catalogue !== undefined
@@ -947,7 +951,7 @@ export function createPlayerModel(
       now.s === 'playing' &&
       !now.paused &&
       now.buffering !== true &&
-      !scrubbing &&
+      !scrubbing.get() &&
       !covered.get()
     );
   };
@@ -985,7 +989,7 @@ export function createPlayerModel(
   };
   const dropHead = (): void => {
     cancelCommit();
-    scrubbing = false;
+    scrubbing.set(false);
     preview.set(null);
   };
   const commit = (): void => {
@@ -1018,6 +1022,15 @@ export function createPlayerModel(
     else hide();
     commitLater();
     return to - from;
+  };
+  const scrub = (sec: number, phase: 'move' | 'end'): void => {
+    if (!seekable()) return;
+    cancelCommit();
+    preview.set(clampTo(sec, playback.position.get().duration));
+    scrubbing.set(phase === 'move');
+    if (phase === 'end') commit();
+    // While the finger is down the controls stay (mayHide).
+    show();
   };
 
   // Where a stopped or failed film starts again (US-40 saves it for good with PLY-01b): where it
@@ -1360,16 +1373,22 @@ export function createPlayerModel(
    */
   const offers = (): GestureOffers => {
     const now = view.get();
+    const channel = () => (zapping.canZap ? 'channel' : null);
+    // With a list to step through (US-70 AC3), and never while its keys are there: Next film is one of them.
+    const film = () =>
+      films?.listed() === true && !controls.get() && !panelUp(now) ? 'film' : null;
     const open = !left && !guideOpen() && !covered.get();
     const clear = open && !panelUp(now);
     return {
       // Not while muted: a tap there turns the sound on at once, inside its gesture.
       seek: clear && !live && now.s === 'playing' && !now.muted,
       volume: clear && sound !== null ? sound.volume : null,
-      // A film too, with a list to step through (US-70 AC3).
-      zap: open && (zapping.canZap || films?.listed() === true),
+      zap: !open ? null : live ? channel() : film(),
+      scrub: clear && !live && now.s === 'playing' && (playback.position.get().duration ?? 0) > 0,
     };
   };
+  /** The time when a drag in the low part began. */
+  let grip = 0;
   const touch =
     uiMode === 'touch' && parts.touch !== undefined
       ? parts.touch.createPlayerTouch({
@@ -1385,6 +1404,11 @@ export function createPlayerModel(
             if (done && level > 0 && playingNow()?.muted === true) playback.unmute();
           },
           hideControls: hide,
+          drag(share, phase) {
+            const { current, duration = 0 } = playback.position.get();
+            if (phase === 'start') grip = preview.get() ?? current;
+            scrub(grip + share * duration, phase === 'end' ? 'end' : 'move');
+          },
           zap(step) {
             if (left || stepFilm(step)) return;
             if (zapping.canZap) leaveRun();
@@ -1553,15 +1577,8 @@ export function createPlayerModel(
       if (by === 'button') show();
       return true;
     },
-    scrub(sec, phase) {
-      if (!seekable()) return;
-      cancelCommit();
-      preview.set(clampTo(sec, playback.position.get().duration));
-      scrubbing = phase === 'move';
-      if (phase === 'end') commit();
-      // While the finger is down the controls stay (mayHide).
-      show();
-    },
+    scrub,
+    scrubbing,
     show,
     openGuide,
     onBack() {

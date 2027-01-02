@@ -87,6 +87,9 @@
   flex-direction: column;
   min-inline-size: 0;
   padding-block-start: var(--space-6);
+
+  /* Between its rows too the finger is the list's: not the picture's, whose low part moves the time. */
+  pointer-events: auto;
 }
 
 .season {

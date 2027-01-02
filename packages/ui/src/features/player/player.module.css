@@ -584,6 +584,11 @@
   opacity: 0.75;
 }
 
+/* A touch that lights the page moves no time by itself: the picture takes it, and a drag there does. */
+.player[data-dim] .overlay [role='slider'] {
+  pointer-events: none;
+}
+
 /* No control takes a tap once it starts to fade out (CHORE-PLAYER-12): `.overlay` stays visible
    through its fade, and a tap there would press what is fading. Nor while a side tap that has just
    shown them may still be doubled (`data-settling`, 0.4 s at most): that second tap is the

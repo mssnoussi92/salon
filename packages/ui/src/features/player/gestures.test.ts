@@ -33,8 +33,10 @@ const BOX = { left: 0, top: 0, width: 412, height: 915 };
 const LEFT = 60;
 const MIDDLE = 206;
 const RIGHT = 350;
-const FILM: GestureOffers = { seek: true, volume: 0.5, zap: false };
-const LIVE: GestureOffers = { seek: false, volume: 0.5, zap: true };
+const FILM: GestureOffers = { seek: true, volume: 0.5, zap: null, scrub: true };
+const LIVE: GestureOffers = { seek: false, volume: 0.5, zap: 'channel', scrub: false };
+/** Where a film's table stands on that phone, and how long its bar is. */
+const LOW = { top: 559, bar: 350 };
 
 let offers: GestureOffers;
 let said: string[];
@@ -57,6 +59,7 @@ beforeEach(() => {
     seek: (direction) => said.push(`seek ${String(direction)}`),
     volume: (level, phase) => said.push(`volume ${String(level)} ${phase}`),
     zap: (step) => said.push(`zap ${String(step)}`),
+    scrub: (share, phase) => said.push(`time ${share.toFixed(2)} ${phase}`),
   });
 });
 afterEach(() => {
@@ -64,11 +67,11 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-/** A finger pressed at (x, y): its pointer, to move and lift. */
-function press(x: number, y = 450) {
+/** A finger pressed at (x, y): its pointer, to move and lift. `low`: a film's table is there. */
+function press(x: number, y = 450, low: typeof LOW | null = null) {
   pointer += 1;
   const id = pointer;
-  gestures.down({ id, x, y }, BOX);
+  gestures.down({ id, x, y }, { ...BOX, low });
   return {
     move: (dx: number, dy: number) => gestures.move({ id, x: x + dx, y: y + dy }),
     up: (dx = 0, dy = 0) => gestures.up({ id, x: x + dx, y: y + dy }),
@@ -332,7 +335,7 @@ describe('a double-tap (films and episodes)', () => {
     said = [];
     // A swipe in between.
     vi.advanceTimersByTime(1_000);
-    offers = { ...FILM, zap: true };
+    offers = { ...FILM, zap: 'film' };
     tap(RIGHT);
     vi.advanceTimersByTime(DOUBLE_TAP_MS + 20);
     swipe(MIDDLE, 450, -120, 0);
@@ -450,11 +453,69 @@ describe('zapping (a sideways swipe on a live channel)', () => {
     finger.up(-60, 90);
     expect(said).toEqual([]);
   });
+});
 
-  it('never on a film', () => {
-    swipe(MIDDLE, 450, -120, 0);
+describe('a film (US-70 AC3)', () => {
+  const QUARTER = BOX.width / 4;
+
+  it('its keys on the screen: no swipe changes it', () => {
+    swipe(RIGHT, 450, -300, 0);
+    swipe(LEFT, 450, 300, 0);
     vi.advanceTimersByTime(1_000);
     expect(said).toEqual([]);
+  });
+
+  it('its keys gone: from a quarter of the picture wide, and twice as far across as up or down', () => {
+    offers = { ...FILM, zap: 'film' };
+    swipe(RIGHT, 450, -(QUARTER - 1), 0);
+    swipe(RIGHT, 450, -150, 76);
+    swipe(RIGHT, 450, -150, -76);
+    expect(said).toEqual([]);
+    swipe(RIGHT, 450, -QUARTER, 0);
+    swipe(LEFT, 450, 150, 75);
+    expect(said).toEqual(['zap 1', 'zap -1']);
+  });
+
+  it('a drag in the low part moves the time, from where it was known for one; never the film', () => {
+    for (const zap of [null, 'film'] as const) {
+      offers = { ...FILM, zap };
+      said = [];
+      const finger = press(MIDDLE, LOW.top, LOW);
+      finger.move(-8, 0);
+      finger.move(-20, 2);
+      finger.move(-90, 40);
+      finger.move(50, 40);
+      finger.up(50, 40);
+      expect(said).toEqual([
+        'time 0.00 start',
+        'time -0.20 move',
+        'time 0.20 move',
+        'time 0.20 end',
+      ]);
+    }
+  });
+
+  it('a tap in the low part is a tap; up and down there is the volume; nothing where no time moves', () => {
+    const volume = press(RIGHT, 700, LOW);
+    volume.move(0, -100);
+    volume.up(0, -100);
+    expect(said.every((each) => each.startsWith('volume'))).toBe(true);
+    said = [];
+    offers = { ...FILM, seek: false, scrub: false, zap: 'film' };
+    const finger = press(MIDDLE, 700, LOW);
+    finger.move(-200, 0);
+    finger.up(-200, 0);
+    expect(said).toEqual([]);
+    press(MIDDLE, 700, LOW).up();
+    expect(gestures.takeClick('touch')).toBe(false);
+  });
+
+  it('a second finger, or the browser, ends the drag where it was', () => {
+    const finger = press(MIDDLE, 700, LOW);
+    finger.move(20, 0);
+    finger.move(55, 0);
+    press(LEFT);
+    expect(said).toEqual(['time 0.00 start', 'time 0.10 move', 'time 0.10 end']);
   });
 });
 
