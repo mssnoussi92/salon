@@ -185,7 +185,8 @@ function Rail({ model }: { readonly model: BrowseModel }) {
     (category) => model.hide(category),
     useCategoryName(),
   );
-  const languages = useLanguages({ model, shown, layout: TV_CATEGORIES, Row: LanguageTile });
+  const useList = model.origins?.useLanguages ?? useLanguages;
+  const languages = useList({ model, shown, layout: TV_CATEGORIES, Row: LanguageTile });
   const press = useCategoryPress(
     (index) => {
       const category = languages.list === null ? shown[index] : undefined;

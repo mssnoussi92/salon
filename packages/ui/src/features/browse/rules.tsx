@@ -215,7 +215,10 @@ export function SortSelect({ model }: { readonly model: BrowseModel }) {
 /** Nothing more comes to the grid: not while an entry of Salon's own is still read (US-72). */
 export function isWhole({ across }: BrowseModel): boolean {
   const reading = across?.salon?.reading.get() ?? null;
-  return reading === null || (reading.rest === 'none' && reading.read === reading.lists);
+  return (
+    reading === null ||
+    (reading.isWhole ?? (reading.rest === 'none' && reading.read === reading.lists))
+  );
 }
 
 /** "1,240 films"; "1,240 films and more" while an entry of Salon's own isn't whole (US-72). */
@@ -402,11 +405,16 @@ function SalonEmpty({ model }: { readonly model: BrowseModel }) {
   const { t } = useTranslator();
   const id = useStore(model.selected)?.id ?? '';
   const isWithout = useWithout(model);
+  // What the rail by language says of it changes with its answers.
+  useStore(model.across?.salon?.reading ?? NO_READING);
   const year = /^movie\/[^/]+\/(\d{4})$/.exec(id)?.[1];
   const retry = { id: EMPTY_RETRY, label: t('browse.retry'), onPress: () => model.retry() };
   return (
     <EmptyState
-      text={year === undefined ? t('browse.salon.empty') : t('browse.salon.empty.year', year)}
+      text={
+        model.origins?.missing('empty') ??
+        (year === undefined ? t('browse.salon.empty') : t('browse.salon.empty.year', year))
+      }
       {...(isWithout ? { action: retry } : {})}
     />
   );
@@ -446,7 +454,10 @@ function PanelWords(props: PanelProps) {
         icon="info"
         alert={isAway}
         title={title}
-        sentence={t(isAway ? 'browse.salon.away' : 'browse.failed.cancelled')}
+        sentence={
+          (isAway ? model.origins?.missing('away') : undefined) ??
+          t(isAway ? 'browse.salon.away' : 'browse.failed.cancelled')
+        }
         actions={[{ id: 'retry', label: t('browse.retry'), onPress: retry }]}
       />
     );
@@ -594,7 +605,10 @@ export function GridFoot({ model }: { readonly model: BrowseModel }) {
   const { t } = useTranslator();
   const list = useStore(model.list);
   const lines = useGridLines(model);
-  if (lines !== null) return <SalonFoot lines={list.s === 'ready' ? lines : []} />;
+  const last = model.foot === undefined ? [] : [model.foot()];
+  if (lines !== null || last.length > 0) {
+    return <SalonFoot lines={[...(list.s === 'ready' ? (lines ?? []) : []), ...last]} />;
+  }
   return (
     <Foot
       across={model.across}

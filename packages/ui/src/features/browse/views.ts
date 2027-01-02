@@ -17,7 +17,7 @@ const tv = look(() =>
 /** ./grouped-model.ts. */
 export const several = lazyPart(() => import('./grouped-model.ts'));
 
-/** ./salon-model.ts: Salon's own categories (US-72), a chunk of its own too. */
-export const ownList = lazyPart(() => import('./salon-model.ts'));
+/** ./own-list.ts: Salon's own categories (US-72, UI-22), a chunk of its own too. */
+export const ownList = lazyPart(() => import('./own-list.ts'));
 
 export const viewOf: ViewOf = (mode) => (mode === 'tv' ? tv : page);

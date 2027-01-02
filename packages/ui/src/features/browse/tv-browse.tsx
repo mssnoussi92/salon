@@ -22,6 +22,7 @@ import type { AppContext } from '../../shell/types.ts';
 import { GRID_ANCHOR, type GridLayout, type ListLayout } from '../../virtual/index.ts';
 import { paintedTiles, type PaintedTile, type PaintedTiles } from '../../virtual/painted.ts';
 import { useCategoryName } from '../live/entries.ts';
+import { LANGUAGES } from '../live/lists.ts';
 import type { BrowseEntry, BrowseModel } from './browse-view.ts';
 import { markerOf, progressFacts, type Marker } from './markers.ts';
 import { countOf } from './rules.tsx';
@@ -297,8 +298,13 @@ export function BrowseWall(props: {
       }
       return { title: on.title, facts: facts.join(', '), chips: model.chips.get().all(on) };
     };
+    const on = (id: string): number | undefined => {
+      const at = engine.focused.get();
+      return at?.id === scoped(id) ? at.index : undefined;
+    };
     return (): WallWords => {
-      const now = what();
+      const said = what();
+      const now = model.origins?.say(said, on(model.gridId.get()), on(LANGUAGES)) ?? said;
       const facts = [now.facts, around.current.whose ?? ''].filter((each) => each !== '');
       return { ...now, facts: facts.join(' · ') };
     };
@@ -321,6 +327,7 @@ export function BrowseWall(props: {
       engine.focused,
       model.rail,
       ...(model.across?.salon === undefined ? [] : [model.across.salon.reading]),
+      ...(model.origins === undefined ? [] : [model.origins.follow]),
       model.selected,
       model.list,
       model.items,

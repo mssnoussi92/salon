@@ -3,8 +3,8 @@
 // countries under the entry that is open when its lists name two or more (OD-30), under Live TV's "Others"
 // its lists by their providers' names, a few and then all of them on demand, under a year the genres that the home server has counted, the adult
 // entry, and last the way to the providers' list.
-import type { CategoryGroup, SalonEntry, SalonRail, SalonRow } from '@salon/core/app';
-import { salonCategoryOf, THEMES_OF, type SalonGroup } from '@salon/core/domain';
+import type { CategoryGroup, OriginEntry, SalonEntry, SalonRail, SalonRow } from '@salon/core/app';
+import { salonCategoryOf, THEMES_OF, type LangTag, type SalonGroup } from '@salon/core/domain';
 import { isolate } from '../../i18n/bidi.ts';
 import type { RailEntry } from './grouped-rail.ts';
 import type { SalonLanguage } from './live-view.ts';
@@ -16,6 +16,12 @@ export interface SalonRailEntry extends RailEntry {
   readonly entry: SalonEntry | null;
   /** The filter that a row under the entry is; absent: the entry itself. */
   readonly by?: SalonRow;
+  /** One of the rail by language and by year (../browse/origins-rows.ts): `entry` names nothing. */
+  readonly origin?: {
+    readonly entry: OriginEntry;
+    /** The languages that every title of it has: no poster says them. */
+    readonly shared: readonly LangTag[];
+  };
 }
 
 export const FAVOURITES_ROW: SalonRailEntry = {

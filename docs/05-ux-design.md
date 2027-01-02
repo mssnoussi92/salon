@@ -1539,7 +1539,7 @@ Pictures: [the years, two filters on](design/tv-films-years.webp) · [the langua
 | When | One sees |
 |---|---|
 | No account is sorted yet (the first pass takes a day), no home server, no key, an older one | The rail of today (US-72; with one account, the provider's categories), complete, without the row Filters. If this device had the years last time and the server doesn't answer, one line at the foot says so |
-| One account is sorted, another isn't yet | This rail at once. The other's films stand where the names of their lists say; on **Year not known** and **Language not said** the wall adds that the server is still sorting |
+| One account is sorted, another isn't yet | This rail at once. The other's films stand where the names of their lists say; on **Year not known** and **Language not said** the wall adds, after the number of films, that the server still sorts. Its line has no room for more: the whole sentence stands in the grid's place, when nothing is there yet |
 | An account without an index, or silent for 3 s | It joins by the names of its lists; the foot names it, as today |
 | The server stops answering while the rail is open | The rail stays. An entry that isn't loaded says what is missing, with **Try again**. Favourites and Provider's categories work |
 | The open entry has nothing with the filters just chosen | It stays until one leaves it, and says so, with the key **Clear the filters**, which has the focus when one goes Right |
@@ -1581,7 +1581,8 @@ Pictures: [the years, two filters on](design/tv-films-years.webp) · [the langua
 | The sheet's key on touch, until the entry is whole · once it is | See the films · See the 38 films | Voir les films · Voir les 38 films |
 | The number on the wall, the same two | 120 films and more · 38 films | 120 films et plus · 38 films |
 | A place in the Top 500 | No. 12 | N° 12 |
-| Still sorting (the wall) | Your home server is still sorting. These films will find their place in the coming days. | Le serveur de la maison trie encore. Ces films trouveront leur place dans les prochains jours. |
+| Still sorting: the wall | 7 films · still sorting | 7 films · tri en cours |
+| Still sorting, nothing there yet: in the grid's place | Your home server is still sorting. These films will find their place in the coming days. | Le serveur de la maison trie encore. Ces films trouveront leur place dans les prochains jours. |
 | The same, series | Your home server is still sorting. These series will find their place in the coming days. | Le serveur de la maison trie encore. Ces séries trouveront leur place dans les prochains jours. |
 | The server is away, the rail of today (the foot) | Your home server doesn’t answer. The years come back with it. | Le serveur de la maison ne répond pas. Les années reviendront avec lui. |
 | The server went away, an entry that isn't loaded | Couldn’t load Arabic · 2024. Your home server doesn’t answer, and it alone can make this list. | Impossible de charger Arabe · 2024. Le serveur de la maison ne répond pas, et lui seul peut faire cette liste. |

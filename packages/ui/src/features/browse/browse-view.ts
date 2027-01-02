@@ -13,7 +13,9 @@ import type {
   SortOrder,
 } from '@salon/core/domain';
 import type { ReadableStore } from '@salon/core/ports';
+import type { WallWords } from '../../shell/tv/stage.tsx';
 import type { ScreenModel } from '../../shell/types.ts';
+import type { useLanguages } from '../live/languages.tsx';
 import type { LiveEntry, OtherList, RailState } from '../live/live-view.ts';
 import type { ListChips } from './chips.ts';
 import type { BrowseSection } from './types.ts';
@@ -68,6 +70,14 @@ export interface TitleNote extends GroupNote {
   readonly tooMany?: true;
 }
 
+/** How much of an entry of Salon's own is here. */
+export interface EntryReading extends ReadingState {
+  /** Nothing more comes, and the number of cards is a total; absent: as `read` and `lists` say. */
+  readonly isWhole?: boolean;
+  /** What the foot says when the device holds no more, in place of its own words. */
+  readonly over?: (() => string) | undefined;
+}
+
 /** What Movies and Series say of the accounts under All accounts (US-69; 05 §4.7). */
 export interface AcrossTitles {
   /** Null while every account that has the entry is in the grid, or still coming and not `late` (US-71 AC3). */
@@ -85,11 +95,33 @@ export interface AcrossTitles {
    * nothing is, and the accounts whose lists aren't all in the rail. The notes are then said in one line.
    */
   readonly salon?: {
-    readonly reading: ReadableStore<ReadingState | null>;
+    readonly reading: ReadableStore<EntryReading | null>;
     readonly waiting: ReadableStore<readonly AccountId[]>;
   };
   /** The switch: the accounts together, or the one category of an account that isn't with them. */
   show(source: SourceChoice): void;
+}
+
+/** What the TV draws of the rail by language and by year, besides what every rail has. */
+export interface OriginsView {
+  /** The languages, and the countries of one, in the rail's place. */
+  readonly useLanguages: typeof useLanguages;
+  /** What changes the words of `say`, besides the model's stores. */
+  readonly follow: ReadableStore<unknown>;
+  /**
+   * The wall's words with what only this rail knows. `poster`, `language`: where the remote is, in the
+   * grid or in the list of languages.
+   */
+  readonly say: (
+    words: WallWords,
+    poster: number | undefined,
+    language: number | undefined,
+  ) => WallWords;
+  /**
+   * What it says in the grid's place in its own words: the home server is silent and the entry isn't
+   * loaded, or nothing is in it. Null: the words of every rail.
+   */
+  readonly missing: (what: 'away' | 'empty') => string | null;
 }
 
 export interface BrowseModel extends ScreenModel {
@@ -118,6 +150,10 @@ export interface BrowseModel extends ScreenModel {
   readonly chips: ReadableStore<ListChips>;
   /** With two lists to choose from, Salon's and the providers' (US-72): the way on from a rail without rows. */
   readonly other?: OtherList;
+  /** What the rail by language and by year has of its own on the TV (UI-22; ./origins-model.ts). */
+  readonly origins?: OriginsView;
+  /** A last line at the foot, whatever is open. */
+  readonly foot?: () => string;
   /** A finger or the mouse is on the rail, or has left it: entries that only add rows wait meanwhile. */
   holdRail?(isOn: boolean): void;
   /** Under All accounts, two or more taking part (US-69); absent: one account's screen. */

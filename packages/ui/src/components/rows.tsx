@@ -117,6 +117,8 @@ export interface CategoryRowProps {
   readonly head?: string;
   /** How many it has, at the row's end. */
   readonly count?: string;
+  /** OK shows the rows under it, or they show already: a chevron at the row's end (UI-22). */
+  readonly expanded?: boolean | undefined;
   /** What a screen reader says in place of the words on the row. */
   readonly label?: string;
   readonly onSelect?: () => void;
@@ -137,6 +139,7 @@ export function CategoryRow(props: CategoryRowProps) {
         ...CONTROL,
       )}
       aria-current={selected ? 'true' : undefined}
+      aria-expanded={props.expanded}
       aria-label={props.label}
       onClick={() => props.onSelect?.()}
     >
@@ -150,6 +153,9 @@ export function CategoryRow(props: CategoryRowProps) {
       </span>
       {props.count !== undefined && (
         <span class={cx(styles.count, tabularNums)}>{props.count}</span>
+      )}
+      {props.expanded !== undefined && (
+        <Icon name={props.expanded ? 'chevron-up' : 'chevron-down'} />
       )}
     </button>
   );

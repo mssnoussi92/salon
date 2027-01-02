@@ -1,0 +1,258 @@
+// The rail by the language they were made in, by country and by year, and what is open in it (UI-22; 05
+// §4.7.1), over the service's visit (core/app/salon/origins). Framework-free, in the shape of Salon's other
+// rail (../live/salon-rail-model.ts), so that the cards, the chips, the order, what Back brings back and the
+// foot are ./salon-model.ts's, whole. A chunk of its own, which a TV asks for when the service has this rail.
+// - The service says which rows there are and which one is open; this one opens what the remote rests on,
+//   and Favourites, which the service doesn't know.
+// - The visit is the host's (./origins-stage.ts): it was open before this was loaded.
+import type { GroupNote, OriginRail, OriginRailVisit, SalonTitlesState } from '@salon/core/app';
+import type { AccountId } from '@salon/core/domain';
+import { writable } from '@salon/core/ports';
+import type { AppContext, RouteParams } from '../../shell/types.ts';
+import { FAVOURITES_ID } from '../live/lists.ts';
+import { createSelectOnFocus, type RailState } from '../live/live-view.ts';
+import type { SalonRailHost, SalonRailModel } from '../live/salon-rail-model.ts';
+import { FAVOURITES_ROW, TO_PROVIDER, type SalonRailEntry } from '../live/salon-rail.ts';
+import type { BrowseModel, EntryReading } from './browse-view.ts';
+import { createPlaces } from './origins-places.tsx';
+import { createOriginRows, type OriginRows } from './origins-rows.ts';
+import { createOriginNames, type OriginNames } from './origins-words.ts';
+import { createSalonModel, type SalonModelDeps } from './salon-model.ts';
+import type { BrowseSection, BrowseShared, OriginLists } from './types.ts';
+
+/** The Top 500 and Best rated end there (05 §4.7.1): a better title that comes takes another's place. */
+const TOP_CARDS = 500;
+
+const railOf = (visit: OriginRailVisit): OriginRail | null => {
+  const now = visit.state.get();
+  return now.s === 'ready' ? now.rail : null;
+};
+
+const isSameRows = (a: readonly SalonRailEntry[], b: readonly SalonRailEntry[]): boolean =>
+  a.length === b.length && a.every((row, at) => row === b[at]);
+
+/** `onEnter`: gives the function that opens a place, and says which row is then open. */
+function createOriginRail(
+  host: SalonRailHost,
+  visit: OriginRailVisit,
+  rows: OriginRows,
+  onEnter: (enter: (open: () => void) => string) => void,
+): SalonRailModel {
+  const rail = writable<RailState<SalonRailEntry>>({ s: 'loading' });
+  const selected = writable<SalonRailEntry | null>(null);
+  const notes = writable<readonly GroupNote[]>([]);
+  const waiting = writable<readonly AccountId[]>([]);
+  const failing = writable<AccountId | null>(null);
+  let asked = host.asked !== null && 'id' in host.asked ? host.asked.id : null;
+  /** Favourites is what is open: the service keeps an entry of its own behind it. */
+  let isStarred = false;
+  let isOver = false;
+  let stop: (() => void) | undefined;
+  const pause = createSelectOnFocus(host.ctx.clock, () => selected.get()?.id, select);
+
+  const entryIn = ({ top, entries }: OriginRail, id: string) =>
+    [...(top === null ? [] : [top]), ...entries].find((entry) => entry.id === id);
+
+  /** The rail of now, and what is open in it. */
+  function show(): void {
+    const withFavourites = host.hasFavourites();
+    if (isOver || railOf(visit) === null || withFavourites === null) return;
+    if (asked !== null) {
+      const id = asked;
+      asked = null;
+      isStarred = id === FAVOURITES_ID && withFavourites;
+      open(id);
+    }
+    const now = railOf(visit);
+    if (now === null) return;
+    notes.set(now.notes);
+    waiting.set(now.byNames);
+    const shown = rows.all(now, withFavourites);
+    const before = selected.get();
+    const row = isStarred ? FAVOURITES_ROW : shown.find(({ id }) => id === now.open.id);
+    if (row === undefined) return;
+    if (row.id !== before?.id) pause.cancel();
+    selected.set(row);
+    const drawn = rail.get();
+    if (drawn.s !== 'ready' || !isSameRows(drawn.shown, shown)) {
+      rail.set({ s: 'ready', shown, total: shown.length });
+    }
+    if (row.id !== before?.id) host.onOpen(row);
+    else if (row.entry !== before.entry) host.onUpdate(row, before);
+  }
+
+  /** The service opens it, when it has it; what follows comes by its state. */
+  function open(id: string): void {
+    const now = railOf(visit);
+    const entry = now === null ? undefined : entryIn(now, id);
+    if (entry !== undefined && entry.id !== now?.open.id) visit.hold(entry.id);
+  }
+
+  function select(id: string): void {
+    pause.cancel();
+    if (id === TO_PROVIDER.id) {
+      host.toProvider();
+      return;
+    }
+    // OK on the entry that failed, or was stopped, is a Try again.
+    if (selected.get()?.id === id) {
+      host.onAgain();
+      return;
+    }
+    asked = id;
+    show();
+  }
+
+  onEnter((enter) => {
+    pause.cancel();
+    isStarred = false;
+    enter();
+    show();
+    return selected.get()?.id ?? '';
+  });
+
+  return {
+    rail,
+    selected,
+    notes,
+    waiting,
+    failing,
+    ask(next) {
+      if (!('id' in next)) return;
+      asked = next.id;
+      show();
+    },
+    askedId: () => asked,
+    // Its own years are its rows: none comes under another.
+    under: () => undefined,
+    show,
+    select,
+    focus: (id, waitMs) => pause.focus(id === TO_PROVIDER.id ? null : id, waitMs),
+    touch: () => undefined,
+    // The cards' own too: of a row that only lists' names make, the rail alone asks for what is missing.
+    retry() {
+      visit.retry();
+      return false;
+    },
+    canHide: () => false,
+    hide: () => undefined,
+    start() {
+      stop = visit.state.subscribe(show);
+      show();
+    },
+    dispose() {
+      isOver = true;
+      stop?.();
+      pause.cancel();
+    },
+  };
+}
+
+/** An entry's reading with what the service knows of it: whether the cards are a total, and its own end. */
+function readings(
+  { cardsOf }: OriginLists,
+  visit: OriginRailVisit,
+  older: () => string,
+): (titles: SalonTitlesState) => EntryReading | null {
+  let last: { readonly of: SalonTitlesState; readonly in: OriginRail; readonly is: EntryReading };
+  return (titles) => {
+    const now = railOf(visit);
+    if (titles.s !== 'ready' || now === null) return null;
+    if (last?.of !== titles || last.in !== now) {
+      const { count, isWhole } = cardsOf(titles, now);
+      const is = {
+        ...titles.reading,
+        isWhole: isWhole || (now.open.row.by === 'best' && count >= TOP_CARDS),
+        over: now.open.row.by === 'all' ? older : undefined,
+      };
+      last = { of: titles, in: now, is };
+    }
+    return last.is;
+  };
+}
+
+/** The entry of the titles whose year or language nobody knows yet, while the home server sorts. */
+const isBeingSorted = ({ open: { place, row }, isSorting }: OriginRail): boolean =>
+  isSorting && (row.by === 'undated' || place === 'unsaid');
+
+/** What the wall adds to the words of every rail. */
+function sayOf(
+  names: OriginNames,
+  model: BrowseModel,
+  visit: OriginRailVisit,
+  ctx: AppContext,
+): (
+  words: Parameters<NonNullable<BrowseModel['origins']>['say']>[0],
+  poster?: number,
+) => typeof words {
+  return (words, poster) => {
+    const origin = (model.selected.get() as SalonRailEntry | null)?.origin?.entry;
+    const now = railOf(visit);
+    if (origin === undefined || now === null) return words;
+    const add: string[] = [];
+    if (poster !== undefined) {
+      if (origin.place !== 'all' || origin.row.by !== 'best') return words;
+      const { format } = ctx.i18n.translator.get();
+      add.push(names.say().rank(format.number(poster + 1)), words.facts);
+    } else {
+      if (!isBeingSorted(now)) return words;
+      add.push(words.facts, names.say().sorting);
+    }
+    return { ...words, facts: add.filter((each) => each !== '').join(' · ') };
+  };
+}
+
+export function createOriginsModel(
+  ctx: AppContext,
+  shared: BrowseShared,
+  section: BrowseSection,
+  deps: Omit<SalonModelDeps, 'other'>,
+  { lists, visit }: { readonly lists: OriginLists; readonly visit: OriginRailVisit },
+  params: RouteParams,
+): BrowseModel {
+  const { kind } = section;
+  const names = createOriginNames(ctx.i18n, kind);
+  const rows = createOriginRows(names);
+  let enter: (open: () => void) => string = () => '';
+  const model = createSalonModel(
+    ctx,
+    shared,
+    section,
+    {
+      ...deps,
+      other: {
+        name: 'origins',
+        makeRail: (host) => createOriginRail(host, visit, rows, (given) => void (enter = given)),
+        follow: visit.state,
+        readingOf: readings(lists, visit, () => names.say().older[kind]),
+      },
+    },
+    params,
+  );
+  const places = createPlaces(names, visit, (place) => enter(() => visit.enter(place)));
+  const say = sayOf(names, model, visit, ctx);
+  const openId = (): string | undefined => railOf(visit)?.open.id;
+  return {
+    ...model,
+    // Under Favourites too: Back finds the language that was open behind them.
+    snapshot: () => ({ ...(model.snapshot?.() as object), origin: openId() }),
+    origins: {
+      useLanguages: places.useLanguages,
+      follow: places.follow,
+      say: (words, poster, language) =>
+        (language === undefined ? null : places.say(language, ctx.i18n.translator.get().t)) ??
+        say(words, poster),
+      missing(what) {
+        if (what === 'away') return names.say().away;
+        const now = railOf(visit);
+        return now !== null && isBeingSorted(now) ? names.say().sorts[kind] : null;
+      },
+    },
+    dispose() {
+      const origin = openId();
+      model.dispose();
+      const left = shared.visits[kind];
+      if (left !== undefined) shared.visits[kind] = { ...left, origin };
+    },
+  };
+}

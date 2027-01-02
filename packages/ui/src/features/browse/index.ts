@@ -41,18 +41,27 @@ export function browseFeature(section: BrowseSection, deps: BrowseDeps): Feature
   };
   /** Salon's own categories, once they are there. The next opening asks again for what didn't load. */
   let salon: BrowseSalon | null = null;
-  const loadSalon = async (): Promise<void> => {
+  const loadSalon = async (isSeveral: boolean, isTv: boolean): Promise<void> => {
     if (salon !== null || deps.salon === undefined) return;
-    const [lists] = await Promise.all([deps.salon(), ownList.load().catch(() => undefined)]);
+    const asked = deps.salon(isTv);
+    // With one account, a home server alone makes them of use.
+    if (!isSeveral && (await asked) === null) return;
+    const [lists] = await Promise.all([asked, ownList.load().catch(() => undefined)]);
     const models = ownList.views.get();
     if (lists !== null && models !== null)
       salon = { lists, models, chosen: null, genres: new Map() };
   };
+  const isTv = (ctx: AppContext): boolean => ctx.ui.mode.get() === 'tv';
   const screen = acrossAccounts(async (ctx) => {
     const look = viewOf(ctx.ui.mode.get());
     // Asked again beside `acrossAccounts`: the answer is the same one.
-    const lists = await ctx.services.across?.load();
-    await Promise.all([look.load(), ...(lists == null ? [] : [several.load(), loadSalon()])]);
+    const isSeveral = (await ctx.services.across?.load()) != null;
+    await Promise.all([
+      look.load(),
+      isSeveral && several.load(),
+      // With one account the TV alone has something of it: the rail by language and by year (UI-22).
+      (isSeveral || isTv(ctx)) && loadSalon(isSeveral, isTv(ctx)),
+    ]);
     const parts = look.views.get();
     if (parts === null) throw new Error('Movies and Series have no look');
     return parts.browseScreen(shared, section, viewOf, several, () => salon);
@@ -69,9 +78,11 @@ export function browseFeature(section: BrowseSection, deps: BrowseDeps): Feature
     stage: { tableTop: 270 },
     touchLight: 'section',
     ...screen,
-    // The screen was loaded with one account, and another came since: their model is still to load.
+    // The screen was loaded with one account, and another came since: their model is still to load. Or the
+    // home server has sorted the films since.
     stale: (ctx: AppContext) =>
       screen.stale(ctx) ||
+      (salon === null && isTv(ctx)) ||
       ((ctx.services.across?.loaded() ?? null) !== null && several.views.get() === null),
   } as const;
   return {

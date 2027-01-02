@@ -15,7 +15,6 @@ import type {
   EntryCards,
   GroupNote,
   ItemOrder,
-  ReadingState,
   SalonEntryVisit,
   SalonRow,
   SalonTitlesState,
@@ -29,16 +28,21 @@ import {
   type LangTag,
   type SortOrder,
 } from '@salon/core/domain';
-import { derived, writable, type Unsubscribe } from '@salon/core/ports';
+import { derived, writable, type ReadableStore, type Unsubscribe } from '@salon/core/ports';
 import { ACCOUNT_PARAM } from '../../shell/account-routes.ts';
 import type { AppContext, RouteParams, TogetherLists } from '../../shell/types.ts';
 import { FAVOURITES_ID, isFavourites } from '../live/lists.ts';
 import { openLanguages } from '../live/live-view.ts';
 import { noted } from '../live/parts.ts';
-import { createSalonRailModel, type SalonAsked } from '../live/salon-rail-model.ts';
+import {
+  createSalonRailModel,
+  type SalonAsked,
+  type SalonRailHost,
+  type SalonRailModel,
+} from '../live/salon-rail-model.ts';
 import type { SalonRailEntry } from '../live/salon-rail.ts';
 import { createPosterGrid, isSaved, openPoster, type Saved } from './browse-grid.ts';
-import type { BrowseModel } from './browse-view.ts';
+import type { BrowseModel, EntryReading } from './browse-view.ts';
 import { createCardParts, favouriteCards } from './card-parts.ts';
 import { cardChips, itemTags, NO_CHIPS, tagIndexOf } from './chips.ts';
 import type { BrowseSection, BrowseShared, SalonTitleLists } from './types.ts';
@@ -97,6 +101,26 @@ function cardsOf(visit: SalonEntryVisit, first: ItemOrder): TitleCardsVisit {
   };
 }
 
+export interface SalonModelDeps {
+  /** The library, the stars and the copies: the accounts' together. */
+  readonly lists: TogetherLists;
+  readonly salon: SalonTitleLists;
+  /** Those counted under a year, kept while the section is there. */
+  readonly genres: Map<string, readonly SalonRow[]>;
+  /** The last row: the providers' own categories. */
+  readonly toProvider: () => void;
+  /** Another rail over the same cards (./origins-model.ts); absent: `SalonRails`'. */
+  readonly other?: {
+    /** Whose place in the section it is. */
+    readonly name: 'origins';
+    readonly makeRail: (host: SalonRailHost) => SalonRailModel;
+    /** What the rail says now, which `readingOf` reads too. */
+    readonly follow: ReadableStore<unknown>;
+    /** What the foot and the numbers go by: the same object for the same answer. */
+    readonly readingOf: (titles: SalonTitlesState) => EntryReading | null;
+  };
+}
+
 export function createSalonModel(
   ctx: AppContext,
   shared: BrowseShared,
@@ -106,15 +130,8 @@ export function createSalonModel(
     salon,
     genres,
     toProvider,
-  }: {
-    /** The library, the stars and the copies: the accounts' together. */
-    readonly lists: TogetherLists;
-    readonly salon: SalonTitleLists;
-    /** Those counted under a year, kept while the section is there. */
-    readonly genres: Map<string, readonly SalonRow[]>;
-    /** The last row: the providers' own categories. */
-    readonly toProvider: () => void;
-  },
+    other,
+  }: SalonModelDeps,
   params: RouteParams,
 ): BrowseModel {
   const { kind } = section;
@@ -123,7 +140,8 @@ export function createSalonModel(
   /** With one account chosen, its own alone. */
   const own = () => (shared.view?.get() === 'one' ? inUse() : undefined);
 
-  const visit = shared.visits[kind]?.accountId === 'salon' ? shared.visits[kind] : undefined;
+  const name = other?.name ?? 'salon';
+  const visit = shared.visits[kind]?.accountId === name ? shared.visits[kind] : undefined;
   if (visit === undefined) delete shared.visits[kind];
 
   const selected = writable<SalonRailEntry | null>(null);
@@ -132,9 +150,6 @@ export function createSalonModel(
   let orderBack: SortOrder | null = null;
   /** The state of the entry that is open; null: Favourites, or none. */
   const titles = writable<SalonTitlesState | null>(null);
-  const reading = derived([titles], ([now]): ReadingState | null =>
-    now?.s === 'ready' ? now.reading : null,
-  );
   let entry: SalonEntryVisit | null = null;
   let stopEntry: Unsubscribe | undefined;
 
@@ -229,7 +244,7 @@ export function createSalonModel(
     rail.show();
   }
 
-  const rail = createSalonRailModel({
+  const rail = (other?.makeRail ?? createSalonRailModel)({
     ctx,
     salon: { rails, entryIn: salon.entryIn, hide: salon.hide },
     asked: askedFirst(),
@@ -262,6 +277,10 @@ export function createSalonModel(
     words: { hidden: 'browse.salon.hidden', unsaved: 'browse.salon.hidden.unsaved' },
   });
 
+  const reading = derived([titles, other?.follow ?? NO_SOURCE], ([now]): EntryReading | null =>
+    now?.s === 'ready' ? (other?.readingOf(now) ?? now.reading) : null,
+  );
+
   function retry(): void {
     if (rail.retry()) return;
     const current = selected.get();
@@ -291,7 +310,7 @@ export function createSalonModel(
     return cardChips(
       cardOf,
       (copy) => [...copy.langHint, ...ofCategories(copy)],
-      group === 'ar' || group === 'fr' || group === 'en' ? [group] : [],
+      open.origin?.shared ?? (group === 'ar' || group === 'fr' || group === 'en' ? [group] : []),
     );
   });
 
@@ -311,7 +330,13 @@ export function createSalonModel(
     items: grid.items,
     order,
     canSort: derived([selected, reading, grid.items], ([open, now, items]) =>
-      isFavourites(open) ? true : now?.rest === 'none' && items.length > 0,
+      isFavourites(open)
+        ? true
+        : // The best are in an order of their own.
+          open?.origin?.entry.row.by !== 'best' &&
+          now?.rest === 'none' &&
+          now.isWhole !== false &&
+          items.length > 0,
     ),
     gridId: grid.gridId,
     badges: library.badges,
@@ -390,7 +415,7 @@ export function createSalonModel(
       rail.dispose();
       grid.dispose();
       if (current !== null) {
-        shared.visits[kind] = { accountId: 'salon', categoryId: current.id, place };
+        shared.visits[kind] = { accountId: name, categoryId: current.id, place };
       }
     },
   };
