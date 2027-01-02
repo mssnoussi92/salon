@@ -2,7 +2,11 @@ package household.salon.app
 
 import android.graphics.Bitmap
 import android.graphics.Color
+import android.os.Bundle
+import android.os.ParcelFileDescriptor
 import android.os.SystemClock
+import android.system.ErrnoException
+import android.system.Os
 import android.util.Log
 import android.view.View
 import android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON
@@ -11,6 +15,9 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.lifecycle.Lifecycle
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import java.io.File
+import java.io.IOException
+import java.net.InetSocketAddress
 import kotlin.math.abs
 import org.json.JSONObject
 import org.junit.After
@@ -19,28 +26,46 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeFalse
 import org.junit.Before
+import org.junit.Rule
 import org.junit.Test
+import org.junit.rules.TestName
 import org.junit.runner.RunWith
 
 /** The player and its lock, with a provider on this emulator: what it counts is what counts. */
 @RunWith(AndroidJUnit4::class)
 class PlayerTest : InTheApp() {
-    /**
-     * The 50 ms hide an old connection that the app would close just after it has opened the next one. The
-     * exact order is held by `WireTest` alone, on a computer, between two loads and inside one.
-     */
-    private val panel = Panel(goodbyeMs = 50) { name ->
+    private val panel = Panel(callersPorts = ::openPorts) { name ->
         // The repository keeps `.ts` files under another name.
         val stored = name.replace(Regex("\\.ts$"), ".mpegts")
         InstrumentationRegistry.getInstrumentation().context.assets.open(stored).use { it.readBytes() }
     }
     private var id = 10
 
+    @get:Rule
+    val test = TestName()
+
+    /** The app and its tests are one process: the app's end of a line, while it is open, is open here. */
+    private fun openPorts(): Set<Int> = File("/proc/self/fd").list().orEmpty().mapNotNull { number ->
+        try {
+            ParcelFileDescriptor.fromFd(number.toInt()).use { (Os.getsockname(it.fileDescriptor) as? InetSocketAddress)?.port }
+        } catch (_: IOException) {
+            null // Closed meanwhile.
+        } catch (_: ErrnoException) {
+            null // Not a socket.
+        }
+    }.toSet()
+
     @Before
     fun greet() = openAndGreet()
 
     @After
-    fun closePanel() = panel.close()
+    fun closePanel() {
+        // In the run's output, green or not.
+        InstrumentationRegistry.getInstrumentation().sendStatus(2, Bundle().apply { putString("lines", "${test.methodName}: ${panel.story}") })
+        panel.close()
+        // Rule 4: a stream's line is closed before the next stream asks for one.
+        assertEquals(emptyList<String>(), panel.heldByTwo)
+    }
 
     private fun load(seq: Int, way: String, mode: String = "vod", more: String = "") {
         val container = way.substringAfterLast('.')
@@ -122,6 +147,19 @@ class PlayerTest : InTheApp() {
             val seq = word.substringAfterLast(' ').toInt()
             assertEquals("$said", (1 until seq).toSet(), ends.filter { it.index < at }.map { it.value.substringAfterLast(' ').toInt() }.toSet())
         }
+    }
+
+    /** As channels are, in HLS: each has several lines open, and the next one waits for the end of all. */
+    @Test
+    fun fromPlaylistToPlaylistTheOldOneIsClosedFirst() {
+        for (seq in 1..9) {
+            load(seq, "hls-$seq/master.m3u8", "live")
+            // Some play, some are gone while their parts are on their way.
+            if (seq % 3 == 0) playing(seq) else Thread.sleep(seq * 50L)
+        }
+        tell("release", seq = 9)
+        eventually("the last is released") { heard().endsWith("player.released 9") }
+        assertEquals(0, panel.open)
     }
 
     @Test
@@ -210,9 +248,12 @@ class PlayerTest : InTheApp() {
     fun aServerThatHangsIsLeftAtOnce() {
         load(1, "hang/film.mkv")
         eventually("it is asked") { panel.asked.size == 1 }
+        val port = panel.callers.single()
+        assertTrue("a line that is open is seen here", port in openPorts())
         val from = SystemClock.elapsedRealtime()
         tell("release")
         eventually("released") { heard() == "player.released 1" }
+        assertFalse("and one that is closed is not", port in openPorts())
         assertTrue(SystemClock.elapsedRealtime() - from < 1500)
         assertEquals(0, panel.open)
     }
