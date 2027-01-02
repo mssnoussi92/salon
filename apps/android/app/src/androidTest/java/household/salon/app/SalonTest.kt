@@ -138,6 +138,8 @@ class SalonTest : InTheApp() {
         eventually("$way is asked", 60) { films.asked.lastOrNull()?.startsWith(way) == true }
         eventually("$way plays", 60) { isScreenKeptOn() }
         assertEquals(View.VISIBLE, look { it.stage.visibility })
+        // What the phone's bars go by.
+        assertTrue(page().place, page().place.startsWith(Bars.PLAYER))
         // The channel's file is a few seconds long, then the page covers it.
         if (way.startsWith("movie/")) eventually("the film is seen through the page") { colours() > 4 }
         // The first Back may only put the controls away (05 §4.11.1).

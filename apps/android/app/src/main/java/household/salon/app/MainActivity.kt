@@ -156,7 +156,7 @@ class MainActivity : ComponentActivity() {
             return
         }
         WebView.setWebContentsDebuggingEnabled(false)
-        val next = Page(this, files, place, bridge, calls, ::lost)
+        val next = Page(this, files, place, bridge, calls, bars::at, ::lost)
         page = next
         show(next.web)
         notice = null
@@ -170,6 +170,8 @@ class MainActivity : ComponentActivity() {
         bridge.gone()
         place = gone.place
         page = null
+        // Words of the app may follow, and a new page says where it is.
+        bars.at("")
         root.removeView(gone.web)
         gone.close()
         when {

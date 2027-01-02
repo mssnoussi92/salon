@@ -5,13 +5,14 @@ import android.os.Looper
 
 /**
  * The phone's status and navigation bars: away while a film has the whole window, there in every other
- * case (docs/briefs/AND-05a.md §3). The page says nothing of them: an open stream and the rectangle of
- * `player.layout` are enough to know. On the main thread.
+ * case (docs/briefs/AND-05a.md §3). The page says nothing of them: an open stream, the rectangle of
+ * `player.layout` and the page's own address are enough to know. On the main thread.
  */
 internal class Bars(private val hide: (Boolean) -> Unit) {
     private val later = Handler(Looper.getMainLooper())
-    private val comeBack = Runnable { set(false) }
+    private val comeBack = Runnable { if (!inPlayer) set(false) }
     private var isOpen = false
+    private var inPlayer = false
     private var isWhole = true
     private var away = false
 
@@ -34,6 +35,15 @@ internal class Bars(private val hide: (Boolean) -> Unit) {
         if (!whole) set(false) else if (isOpen) set(true)
     }
 
+    /**
+     * The page is at [place]. On the player's screen another stream may be on its way: after a cut, for a
+     * busy account, while channels go by. So they come back when the person leaves that screen.
+     */
+    fun at(place: String) {
+        inPlayer = place.startsWith(PLAYER)
+        if (!inPlayer && !isOpen) set(false)
+    }
+
     private fun set(now: Boolean) {
         if (now == away) return
         away = now
@@ -42,5 +52,8 @@ internal class Bars(private val hide: (Boolean) -> Unit) {
 
     companion object {
         const val BACK_AFTER_MS = 500L
+
+        /** The player's route (features/player). Were it another, the half second would be all. */
+        const val PLAYER = "#/play/"
     }
 }
