@@ -20,7 +20,9 @@ describe('a channel in another quality is the same channel', () => {
     ...['ᴴᴰ', 'ᵁᴴᴰ', 'ᶠᴴᴰ', '⁴ᴷ', '⁸ᴷ', 'ᴿᴬᵂ', 'ʰᵉᵛᶜ', '⁶⁰ᶠᵖˢ', '¹⁰⁸⁰ᵖ', 'ᴴᴰ⁺', '⁽ᴴᴰ⁾'],
     ...['ʜᴅ', 'ꜰʜᴅ', 'ʀᴀᴡ', '𝗛𝗗', '𝟒𝐊', 'ＨＤ', '🅷🅳'],
     // The number alone.
-    ...['1080', '720', '2160', '3840', '480', '576', '3840p', '480p', '576p', '720i', '١٠٨٠'],
+    ...['1080', '2160', '3840', '3840p', '480p', '576p', '720i', '720p', '480i', '576i', '١٠٨٠'],
+    // A number that a list may reach by counting, beside another quality word alone.
+    ...['720 HD', 'HD 720', '480 SD', '576 RAW', 'FULL HD 720', '⁷²⁰ ᴴᴰ', 'HD 480 RAW'],
     // Two words.
     ...[
       'FULL HD',
@@ -68,6 +70,11 @@ describe('what stays another channel', () => {
     ['Channel A ⁺¹', 'channel a 1'],
     ['Channel A² HD', 'channel a 2'],
     ['Channel 1081', 'channel 1081'],
+    // Alone, they may count the channels of a list (the orchestrator's decision).
+    ['Event 480', 'event 480'],
+    ['Event 576', 'event 576'],
+    ['FR: Event 720', 'event 720'],
+    ['Event 720 Extra HD', 'event 720 extra'],
     ['Channel A France', 'channel a france'],
     ['Channel A ᶠᴿ', 'channel a fr'],
     ['Channel A VIP', 'channel a vip'],
@@ -96,6 +103,7 @@ describe('a name that is only a quality', () => {
     ['Super HD', 'super'],
     ['ULTRA HD 1080', 'ultra'],
     ['60 FPS', '60 fps'],
+    ['HD 720', '720'],
   ])('%s: the word that may be its name', (name, key) => {
     expect(keyOf(name)).toBe(key);
   });
@@ -149,7 +157,10 @@ describe('the words are data', () => {
   const { qualityWords, versionWords, qualityPairs, live } = MATCH_RULES;
 
   it('each folded already, once', () => {
-    const words = [...qualityWords, ...versionWords, ...live.qualityWords, ...live.lastWords];
+    const words = [
+      ...[...qualityWords, ...versionWords, ...live.qualityWords],
+      ...[...live.besideWords, ...live.lastWords],
+    ];
     for (const word of words) expect(foldWords(word), word).toEqual([word]);
     expect(new Set(words).size).toBe(words.length);
     const pairs = [...qualityPairs, ...live.qualityPairs];

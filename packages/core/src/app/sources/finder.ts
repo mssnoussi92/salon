@@ -62,6 +62,7 @@ import {
   categoryKeyOf,
   countriesOf,
   fail,
+  foldWords,
   itemFactsOf,
   itemKeyOf,
   MATCH_LEVELS,
@@ -222,6 +223,9 @@ interface Look {
   /** The indexes that have answered. */
   indexes(): number;
 }
+
+const writtenOf = ({ name, title }: ItemSummary): readonly string[] =>
+  foldWords(`${name} ${title}`);
 
 const levelOf = (match: Match): number => MATCH_LEVELS.indexOf(match.level);
 
@@ -418,7 +422,14 @@ export function createSourceFinder(deps: SourceFinderDeps): SourceFinder {
       if (origin.episode !== undefined) {
         item = (await catalogue.seriesDetail(origin.episode.seriesId, load)).data.summary;
         if (item === undefined) {
-          return { keys: new Set(), facts: null, title: null, countries: [], adult: false };
+          return {
+            keys: new Set(),
+            facts: null,
+            title: null,
+            countries: [],
+            written: [],
+            adult: false,
+          };
         }
         if (item.categoryIds.length === 0) item = { ...item, categoryIds: origin.item.categoryIds };
       }
@@ -440,6 +451,7 @@ export function createSourceFinder(deps: SourceFinderDeps): SourceFinder {
         facts: itemFactsOf(item, tags, rules),
         title: kind === 'live' ? null : titleFactsOf(item, tags, rules),
         countries: countriesOfChannel(item, own),
+        written: writtenOf(item),
         adult: item.adult === true || own.some(isAdult),
       };
     } finally {
@@ -846,6 +858,7 @@ export function createSourceFinder(deps: SourceFinderDeps): SourceFinder {
           facts: itemFactsOf(item, [], rules),
           title: kind === 'live' ? null : titleFactsOf(item, [], rules),
           countries: countriesOfChannel(item, []),
+          written: writtenOf(item),
           adult: item.adult === true,
         };
       }

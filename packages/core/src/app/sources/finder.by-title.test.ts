@@ -292,6 +292,43 @@ describe('the finder asks the home server’s index by title (CORE-21)', () => {
     ]);
   });
 
+  it.each([
+    // The home server keeps a name as it is written, and its rules read it plain (CHORE-NAMES-21).
+    ['Larkhollow³ (1992)', 'larkhollow', ['Larkhollow³ (1992)', 'Larkhollow 3 (1992) FR']],
+    ['Le 7ᵉ Phare (1997)', 'le 7 phare', ['Le 7ᵉ Phare (1997)']],
+  ])('%s: a raised sign hides no copy', async (name, question, copies) => {
+    const mine = { ...MINE, vod: [shelf('FR • CINEMA', film(name))] };
+    const films = [...copies, 'Larkhollow (1992)', 'Le 8ᵉ Phare (1997)'].map((one) => film(one));
+    const { t, home } = await setup({
+      accounts: [1, 2],
+      panels: { 1: mine, 2: panel({ vod: [shelf('VOD | FR - ACTION', ...films)] }) },
+    });
+    const [on] = mine.vod;
+    const item = await t.item('movie', String(on?.id), String(on?.items[0]?.id));
+    const [row] = await t.finder.find({ accountId: t.id(1), item }, { mode: 'all' }).done;
+    expect(home.asked).toEqual([`2: ${question}`]);
+    expect(row).toMatchObject({
+      state: 'found',
+      candidates: copies.map((one) => ({ item: { name: one }, level: 'exact' })),
+    });
+  });
+
+  it('a name all in letters of another style is asked plain, and nothing found is "in part"', async () => {
+    const mine = { ...MINE, vod: [shelf('FR • CINEMA', film('ʟᴀʀᴋʜᴏʟʟᴏᴡ (2021)'))] };
+    const [on] = mine.vod;
+    for (const [name, state] of [
+      ['Larkhollow (2021)', 'found'],
+      ['ʟᴀʀᴋʜᴏʟʟᴏᴡ (2021)', 'not-found'],
+    ] as const) {
+      const theirs = panel({ vod: [shelf('VOD | FR - ACTION', film(name))] });
+      const { t } = await setup({ accounts: [1, 2], panels: { 1: mine, 2: theirs } });
+      const item = await t.item('movie', String(on?.id), String(on?.items[0]?.id));
+      const [row] = await t.finder.find({ accountId: t.id(1), item }, { mode: 'all' }).done;
+      expect(row).toMatchObject({ state, ...(state === 'found' ? {} : { partly: true }) });
+      t.close();
+    }
+  });
+
   it('a remake of another year, and another film whose name begins the same, are no copies', async () => {
     const { t, find, originOf } = await setup({
       accounts: [1, 2],
@@ -830,6 +867,25 @@ describe('a channel is asked of the indexes too (CORE-21c)', () => {
     expect(home.asked.sort()).toEqual(['2: channel a', '3: channel a', '4: channel a']);
     expect(home.requests.map(({ kinds }) => kinds)).toEqual([['live'], ['live'], ['live']]);
     for (const n of [2, 3, 4]) expect(t.sent(n)).toEqual(['get_live_categories']);
+  });
+
+  it.each([
+    // As for a film: the question has only the words that the name has as written.
+    ['FR: Channel A²', ['FR: Channel A² ᴴᴰ', '|FR| CHANNEL A 2 FHD']],
+    ['Channel A ᶠᴿ', ['Channel A ᶠᴿ', 'Channel A FR HD']],
+  ])('%s: a raised sign hides no copy', async (name, copies) => {
+    const others = ['FR: Channel A 3', 'FR: Channel B', 'FR: Channel B²'];
+    const { home, find, originOf } = await setup({
+      accounts: [1, 2],
+      panels: {
+        1: panel({ live: [shelf('FR • SPORT', channel(name))] }),
+        2: panel({ live: [shelf('|FR| SPORTS', ...[...copies, ...others].map(channel))] }),
+      },
+    });
+    expect(await find(await originOf('live', name))).toEqual([
+      `2: ${copies.map((copy) => `${copy} (exact)`).join(' + ')}`,
+    ]);
+    expect(home.asked).toEqual(['2: channel a']);
   });
 
   it('without an index it is looked for in the lists of the same name alone, so "in part"', async () => {

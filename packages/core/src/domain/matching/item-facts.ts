@@ -23,8 +23,18 @@ interface QualityWords {
   /** The quality and version words. */
   readonly words: ReadonlySet<string>;
   readonly pairs: ReadonlySet<string>;
+  readonly besideWords: ReadonlySet<string>;
   readonly lastWords: ReadonlySet<string>;
+  /** Those that a second look is for: few names have one. */
+  readonly hints: ReadonlySet<string>;
 }
+
+const NO_MORE: MatchRules['live'] = {
+  qualityWords: [],
+  qualityPairs: [],
+  besideWords: [],
+  lastWords: [],
+};
 
 /** By rules object and kind, each built once. */
 const qualities = new WeakMap<MatchRules, { live?: QualityWords; other?: QualityWords }>();
@@ -36,11 +46,15 @@ function qualityOf(kind: ItemFactsInput['kind'], rules: MatchRules): QualityWord
     qualities.set(rules, built);
   }
   const { qualityWords, versionWords, qualityPairs, live } = rules;
-  const more = kind === 'live' ? live : { qualityWords: [], qualityPairs: [], lastWords: [] };
+  const more = kind === 'live' ? live : NO_MORE;
+  const pairs = [...qualityPairs, ...more.qualityPairs];
+  const firsts = pairs.map((pair) => pair.split(' ')[0] as string);
   return (built[kind === 'live' ? 'live' : 'other'] ??= {
     words: new Set([...qualityWords, ...versionWords, ...more.qualityWords]),
-    pairs: new Set([...qualityPairs, ...more.qualityPairs]),
+    pairs: new Set(pairs),
+    besideWords: new Set(more.besideWords),
     lastWords: new Set(more.lastWords),
+    hints: new Set([...firsts, ...more.besideWords, ...more.lastWords]),
   });
 }
 
@@ -54,17 +68,24 @@ interface TitleWord {
 /** The words without those that say a quality. */
 function titleWordsOf(
   words: readonly string[],
-  { words: drop, pairs, lastWords }: QualityWords,
+  { words: drop, pairs, besideWords, lastWords, hints }: QualityWords,
 ): TitleWord[] {
+  if (!words.some((word) => hints.has(word))) {
+    return words.filter((word) => !drop.has(word)).map((word) => ({ word, mayGo: false }));
+  }
   const says = words.map((word) => drop.has(word));
   for (let at = 1; at < words.length; at += 1) {
     const isPair = pairs.has(`${words[at - 1] as string} ${words[at] as string}`);
     if (isPair) says.fill(true, at - 1, at + 1);
   }
   // From the end, so that two of them both go (`HQ RAW`).
-  for (let at = words.length - 1; at >= 0 && lastWords.size > 0; at -= 1) {
-    const isBeside = at === words.length - 1 || says[at + 1] === true || says[at - 1] === true;
-    if (isBeside && lastWords.has(words[at] as string)) says[at] = true;
+  for (let at = words.length - 1; at >= 0; at -= 1) {
+    const word = words[at] as string;
+    const isBeside = says[at + 1] === true || says[at - 1] === true;
+    const isLast = at === words.length - 1;
+    if (isBeside ? besideWords.has(word) || lastWords.has(word) : isLast && lastWords.has(word)) {
+      says[at] = true;
+    }
   }
   return words.flatMap((word, at) => (drop.has(word) ? [] : [{ word, mayGo: says[at] === true }]));
 }
