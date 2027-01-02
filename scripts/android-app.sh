@@ -103,10 +103,12 @@ fetch() {
 }
 
 sign() {
-	need_tools
 	local in=$1 signed=$OUT/salon-staging.apk
+	# Before the line below, which would delete what was asked to be signed.
+	! [ "$in" -ef "$signed" ] || die "that is the signed app itself: give the unsigned one"
+	rm -f "$signed" # whatever is refused from here on, an older one can't be taken for the new
+	need_tools
 	[ -f "$in" ] || die "no such file"
-	rm -f "$signed" # a refusal must not leave an older one to install
 	check_app "$in"
 	key_print > /dev/null
 	mkdir -p "$OUT"
@@ -127,7 +129,8 @@ install_app() {
 	check_app "$apk"
 	check_signature "$apk"
 	# Every line counts, whatever its state: with a phone that hasn't agreed yet, the TV isn't the one.
-	devices=$(adb devices 2> /dev/null | sed -n '/^List of/,$p' | sed '1d;/^[[:space:]]*$/d')
+	devices=$(adb devices 2> /dev/null | sed -n '/^List of/,$p' | sed '1d;/^[[:space:]]*$/d') ||
+		die "adb doesn't answer"
 	case $(grep -c . <<< "$devices") in
 	0) die "adb sees no device" ;;
 	1) ;;

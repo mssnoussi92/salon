@@ -1356,7 +1356,8 @@ laptop$ scripts/android-app.sh install                 # on the only device that
 ```
 - **Its key isn't the household's.** It is made on the laptop, in `~/.local/share/salon-signing/` (0600, never in the repository, CI or the server), and has no second copy: if it is lost, the test app is deleted and installed again, and what it held is lost with it.
 - **The owner's word** is needed to make the key, and for each installation.
-- The script refuses another app than `household.salon.app.staging`, a debuggable build, and an app that another key signed. It prints no password and no serial number or address of a device.
+- The script refuses another app than `household.salon.app.staging`, a debuggable build, an app that another key signed, and its own output as what to sign. `sign` removes the signed app of before first, so a refusal leaves none to install. It prints no password and no serial number or address of a device.
+- The owner's first evening with it on the phone: [checklist-phone-app](qa/checklist-phone-app.md).
 - The tools and their versions: [toolchain-lock](toolchain-lock.md), "Tools from outside npm".
 
 **Build** (in GitHub Actions, never on the laptop and never on the server):
