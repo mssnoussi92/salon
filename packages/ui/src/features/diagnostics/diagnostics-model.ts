@@ -202,7 +202,7 @@ export function createDiagnosticsModel(
   };
 
   const factsInput = (): FactsInput => {
-    const touch = device.get()?.touch;
+    const { touch, native } = device.get() ?? {};
     const films = filmDatabase.get();
     const translator = ctx.i18n.translator.get();
     return {
@@ -218,6 +218,7 @@ export function createDiagnosticsModel(
       profile: deps.profile,
       device: deps.device,
       ...(touch === undefined ? {} : { touch }),
+      ...(native === undefined ? {} : { native }),
       viewport: deps.viewport(),
       snapshot: view.get().snapshot,
       ...(films === null ? {} : { filmDatabase: films }),

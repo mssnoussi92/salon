@@ -8,7 +8,7 @@
 | Reviewer | A different agent |
 | Design PR first? | no |
 | Brief written by, date | PLT for the orchestrator, 2027-01-02 |
-| Status | Ready |
+| Status | In review |
 
 ## 1. Goal
 In the Android app, Diagnostics (S18) asks the WebView what it plays, as it does in a browser. The WebView plays nothing there: Media3 does, with the device's own decoders. So today the page is wrong in the app, and it is the page that the owner sends as one picture when a film doesn't play. It must say what the app said of the device in `hello.ok`: Android, memory, decoders, sound.
@@ -24,7 +24,7 @@ For this item, each a test that passes or fails:
 | # | In the app | Level |
 |---|---|---|
 | 1 | The formats come from `hello.ok`: a codec in `decoders` or `outputs` is "Yes", another one "No", a size over `maxHeight` "No" | unit |
-| 2 | What the facts can't tell is "Not known", never a guess: 10-bit HEVC, a codec without `maxHeight` in 4K, a picture that only software draws on a phone | unit |
+| 2 | What the facts can't tell is "Not known", never a guess: 10-bit HEVC, a codec without `maxHeight` in 4K, a picture that only software draws on a phone, an AVI file (its picture is often of an old kind) | unit |
 | 3 | Nothing asks `<video>`, Media Source Extensions or the media capabilities, and no line speaks of hls.js | unit |
 | 4 | Four more facts: **Android** (the app's version and its number, the API level, the memory, "little memory" when Android says so), **Pictures in hardware** (each codec, with its tallest picture), **Sound decoded here**, **Sound sent undecoded** ("none" when nothing takes it) | component |
 | 5 | The text report has the same lines, with the app's exact names in brackets | unit |
@@ -35,8 +35,8 @@ For this item, each a test that passes or fails:
 ## 3. Contracts and types
 - **Frozen:** `NativeFacts` (`core/ports/native.ts`): `app`, `sdkInt`, `ui`, `memory`, `features`, `decoders.video[] { codec, maxHeight? }` (hardware only), `decoders.audio[]`, `outputs.audio[]`. Nothing is added to the bridge: what it doesn't say, the page doesn't show.
 - **Frozen:** `FormatLine` and `FORMAT_CHECKS` (`core/capabilities/format-checks.ts`).
-- **New here:** `nativeFormatLines(facts, profile, engineMajor): readonly FormatLine[]`, in `core/capabilities/native-formats.ts`, pure. `raw` holds the codec and the heights, for example `hevc: hardware 2160, sound -`.
-- **Proposed in this item:** `DeviceReport.native?: Pick<NativeFacts, 'app' | 'sdkInt' | 'memory' | 'decoders' | 'outputs'>` (`ui/features/diagnostics/types.ts`), absent on the web; `AppParts.deviceReport?` (`apps/web/src/app.ts`), which the Android start gives and which replaces the browser's questions.
+- **New here:** `nativeFormatLines(facts): readonly FormatLine[]`, in `core/capabilities/native-formats.ts`, pure. `raw` holds the codec and what was said of it: `hevc: hardware 2160`, `eac3: decoded yes, undecoded no`. No `expects`: in the app Salon's table takes its codecs from these same facts, so the two can't differ.
+- **New here:** `NativeReportFacts`, the fields `app`, `sdkInt`, `ui`, `memory`, `decoders` and `outputs` of `NativeFacts`; `DeviceReport.native?` (`ui/features/diagnostics/types.ts`), absent on the web; `AppParts.deviceReport?` (`apps/web/src/app.ts`), a value that the Android start gives and that replaces the browser's questions.
 - **The facts are read once,** at the start. A soundbar plugged in later counts from the next start: the page says what the rules go by, which is the same reading.
 
 ## 4. Doc sections that apply

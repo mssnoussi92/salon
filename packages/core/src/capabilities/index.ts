@@ -26,6 +26,8 @@ export {
   type FormatVerdict,
 } from './format-checks.ts';
 export { KEY_MAP_TABLE } from './key-maps.ts';
+// The same lines in the Android app, from what it says of the device (AND-06).
+export { nativeFormatLines, type NativeReportFacts } from './native-formats.ts';
 export {
   actionForKey,
   capabilityProfileFor,
