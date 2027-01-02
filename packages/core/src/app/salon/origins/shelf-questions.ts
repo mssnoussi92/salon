@@ -40,8 +40,11 @@ export interface ShelfQuestionsDeps extends Pick<
   readonly keptForMs: number;
 }
 
-/** `none`: this index has none to give. `away`: nobody answers, or not now: no use to ask for others. */
-type ShelfAnswer = Held | 'none' | 'away';
+/**
+ * `none`: this index has none to give. `away`: nobody answers, or not now: no use to ask for others.
+ * `failed`: it answered with a fault of its own.
+ */
+type ShelfAnswer = Held | 'none' | 'away' | 'failed';
 
 export interface ShelfQuestions {
   /** It has an index, the companion has the route, and it didn't say that it has no shelves. */
@@ -214,7 +217,8 @@ export function createShelfQuestions(kind: SmartKind, deps: ShelfQuestionsDeps):
         const { code, httpStatus: status, retryAfterMs } = toAppError(caught, 'search');
         if (status === 404) lacking.set(id, ref);
         log.warn('Salon’s rail by language: an index gave no shelves', { code, status, kind });
-        return isNobody(status) || retryAfterMs !== undefined ? 'away' : 'none';
+        if (isNobody(status) || retryAfterMs !== undefined) return 'away';
+        return status === 404 ? 'none' : 'failed';
       }
     },
   };

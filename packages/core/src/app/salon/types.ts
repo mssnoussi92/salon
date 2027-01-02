@@ -98,6 +98,12 @@ export interface SalonEntry {
    * those of the accounts that none answers for.
    */
   readonly from?: { readonly id: string; readonly order?: 'top' };
+  /**
+   * Of that rail too: a row that only lists' names make, opened before they are known. Nothing is asked
+   * for it and its cards are loading (`lists`), or have failed with this note: then the rail's own
+   * `retry` asks again, and `update` gives it its lists.
+   */
+  readonly awaits?: 'lists' | GroupNote;
 }
 
 /** One language of the rail, under its name. */
@@ -172,8 +178,7 @@ export interface SalonRails {
    * as for `hold`: the one left last, or the one that the channel playing was chosen in.
    *
    * `isBehind`: another rail is on screen and needs what the accounts say (./origins): this one has no
-   * entry then. The indexes aren't
-   * asked for what this one lacks.
+   * entry then, and the indexes aren't asked for what it lacks.
    */
   open(open?: SalonCategoryId | null, options?: { readonly isBehind?: boolean }): SalonRailVisit;
   /**

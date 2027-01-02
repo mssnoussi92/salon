@@ -14,7 +14,8 @@ origins.cardsOf(cards.state.get(), rail);              // { count, isWhole }: "3
 - **`ready` always has an open entry,** and `entries` is never empty. An entry that didn't change is the same object, and so is its `opens`. `hold`, `enter` and `filter` change the state before they return.
 - **Coming back to the section is an opening:** which rail it has is decided again. The filters are still on.
 - `today`: the screen opens `SalonRails` as before (with one saved account, the provider's categories), and nothing changes until the section is opened again.
-- **When `rail.open.opens` is another object, the screen gives it to the cards:** `update` when `place`, `row` and `filters` are the same (an account has joined), `open` else.
+- **When `rail.open.opens` is another object, the screen gives it to the cards:** `update` when `place`, `row` and `filters` are the same (an account has joined, or the lists of a row have come), `open` else.
+- **A row that only lists' names make (Ramadan, 4K), opened before they are known,** has `opens.awaits`: its cards are loading and nothing is asked, never the whole language under its name. Its lists come by `update`. When they can't be known the cards have failed, and `visit.retry()` asks again.
 - **The words are the screen's:** the service gives `place`, `row` and the filters as data, no name and no number beside a row. The row Filters, Favourites, the household's own filters (US-64) and Provider's categories are the screen's rows too.
 
 ## 2. What decides which rail
@@ -38,7 +39,9 @@ That this device had the years is one yes or no that it keeps over a start. Noth
 - **Subtitled and Dubbed have a question of their own,** asked when one opens them: All years is there at once, the years come around it.
 - **After a change of filters they stay until all have answered,** then change once. What the household hides is asked again in the same way. When nobody answers, they stay for good, and `isAway` says so.
 - From a row that only lists' names make (Ramadan, 4K), a filter opens All years: no name says a rating.
-- A row that is held never leaves, and has `isEmpty` when nothing is in it.
+- A row that is held never leaves, and has `isEmpty` when nothing is in it. **But what the household switched off is gone at once,** held or remembered, before anybody answers: the adult entry when no library that takes part shows adult titles, and an entry that was taken off the rail. All years of the same place is open then. While a library's choices are being read, it shows none.
+- **An account joins or leaves while the section is open:** the rail stays on the screen as long as an account whose years are on it takes part. The newcomer is asked and adds its rows, one that left takes its own along. Else which rail it is is decided anew.
+- A refusal that isn't a 404 is one account's fault: it joins by its lists' names. When every index refuses a change of filters, the rail stays as it was and `isAway` says so, as after a silence. `isAway` ends when somebody answers, not by what is known from before.
 
 ## 4. The cards (the second pull request)
 The reader of US-72 (`../entry-titles.ts`) with the question of the rail: no list beside it, by `order: 'top'` for Best rated and the Top 500. There 500 cards make it whole; elsewhere 2,000 are the most (`rest: 'over'`, "the older ones are under their years"). The scores stay in the list that puts the pages in order. While the home server may answer, the lists are never read in its place: when nobody answers, the state is `failed`.
@@ -61,5 +64,12 @@ Two pages of two writings (`builtAt`, `filledAt`): that index is asked again fro
 - what the household hides is asked again; adult lists and marked titles are in the adult entry alone
 - no number of the home server's is in the state; nothing but a yes or no is stored (B11, B12)
 - twenty accounts, ten without an index: one question an index
+
+*What changes meanwhile (`origin-changes.test.ts`):*
+- one that joins, comes back or leaves: the rail is never torn down, also while a filter is being answered
+- adult titles switched off, while the section is open on them and since it was left: gone at once, at a new start too
+- a row by lists' names before they are known: nothing asked, then its cards, or All years, or a failure that says so
+- nobody answers: Try again asks, and the rail stays as it was
+- 30 random steps, by seed: the open row is on the rail, none is there twice, nothing switched off shows
 
 *The cards (`origin-titles.test.ts`):* each title once over the accounts; the Top 500 by its scores, 500 cards at most (B11); `isWhole` (B12); another writing between two pages; an index that is silent; the lists of an account without one; more than 2,000 cards.

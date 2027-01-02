@@ -9,6 +9,8 @@
 //   account hides, nor what the names of its lists say.
 // - **At the opening rows only come,** and none moves. When the question changes (the filters, what the
 //   household hides), the rows stay until all have answered, then change once.
+// - **Who takes part changes:** the rail stays on the screen while one that was there is, and the others
+//   are asked. What the household switched off is gone at once, also from what is open.
 // - On the device's disk: that it had this rail the last time, yes or no. Nothing of the film database's.
 // - Logs carry codes, counts and times: no filter, no entry, no account (rule 12).
 import type { AccountId, FilmYear, SmartKind } from '../../../domain/index.ts';
@@ -96,8 +98,8 @@ export interface OriginRailsDeps
 interface Asked {
   round: Round;
   drawn: Drawn | null;
-  /** The rows stay until the round has ended. */
-  isHeldBack: boolean;
+  /** The rows stay until all have answered, or those that the rows are from. */
+  staysFor: 'all' | 'those' | null;
   isCounted: boolean;
 }
 
@@ -130,6 +132,12 @@ export function createOriginRails(kind: SmartKind, deps: OriginRailsDeps): Origi
     choices: () => choices.value.get(),
     saying: (group, themes) => rail.saying(group, themes),
     named: (id) => listNames.of(id, namesRead) ?? NO_LISTS,
+    asked: () => asked.get(),
+    showsAdult(id) {
+      const libraryKey = account(id)?.libraryKey;
+      const state = libraryKey && languages.of(libraryKey).state.get();
+      return state?.loaded === true && state.showAdult;
+    },
   });
   const visits = new Set<Visit>();
   /** One set a kind, for as long as Salon runs. */
@@ -141,12 +149,9 @@ export function createOriginRails(kind: SmartKind, deps: OriginRailsDeps): Origi
     for (const visit of [...visits]) visit.redraw();
   }
 
-  const whoIsAsked = (): string =>
-    asked
-      .get()
-      .map((id) => `${id} ${account(id)?.sourceKey ?? ''}`)
-      .sort()
-      .join();
+  /** On its server: a replaced account is another one. */
+  const nameOf = (id: AccountId): string => `${id} ${account(id)?.sourceKey ?? ''}`;
+  const whoIsAsked = (): string => asked.get().map(nameOf).sort().join();
 
   function remember(had: boolean): void {
     if (hadYears.value.get() === had) return;
@@ -159,6 +164,8 @@ export function createOriginRails(kind: SmartKind, deps: OriginRailsDeps): Origi
     let isOpen = true;
     let phase: OriginRailState['s'] = 'asking';
     let who = '';
+    /** The same, one by one. */
+    let members: ReadonlySet<string> = new Set();
     let had = false;
     let since = clock.monotonic();
     const all = new Map<AskedFor, Asked>();
@@ -227,20 +234,24 @@ export function createOriginRails(kind: SmartKind, deps: OriginRailsDeps): Origi
       return createRound({ questions, ids, filters, where, standingOf, turns, usesKept, changed });
     }
 
-    function ask(by: AskedFor, o: { isHeldBack?: boolean; usesKept?: boolean } = {}): void {
-      const { isHeldBack = false, usesKept = true } = o;
+    function ask(by: AskedFor, o: { staysFor?: Asked['staysFor']; usesKept?: boolean } = {}): void {
+      const { staysFor = null, usesKept = true } = o;
       const before = all.get(by);
       before?.round.stop();
       const round = roundOf(by, asked.get(), usesKept);
-      const drawn = isHeldBack ? (before?.drawn ?? null) : round;
-      all.set(by, { round, drawn, isHeldBack, isCounted: false });
+      const drawn = staysFor === null ? round : (before?.drawn ?? null);
+      all.set(by, { round, drawn, staysFor, isCounted: false });
       round.goOn();
     }
 
-    /** The question has changed: what is shown stays until all have answered, the rest is let go. */
-    function askOther(those: readonly AskedFor[] = [...all.keys()]): void {
+    /** The question has changed, or who is asked: what is shown stays meanwhile, the rest is let go. */
+    function askOther(
+      those: readonly AskedFor[] = [...all.keys()],
+      staysFor: 'all' | 'those' = 'all',
+    ): void {
       for (const by of those) {
-        if (by === 'main' || by === place) ask(by, { isHeldBack: phase === 'ready' });
+        if (by === 'main' || by === place)
+          ask(by, { staysFor: phase === 'ready' ? staysFor : null });
         else {
           all.get(by)?.round.stop();
           all.delete(by);
@@ -255,6 +266,14 @@ export function createOriginRails(kind: SmartKind, deps: OriginRailsDeps): Origi
       all.clear();
       again.clear();
     }
+
+    /** The rows can change: they would lose nothing that is only on its way. */
+    const canChange = ({ staysFor, round, drawn }: Asked): boolean =>
+      staysFor === 'those'
+        ? [...(drawn?.said.keys() ?? [])].every(
+            (id) => round.said.has(id) || !asked.get().includes(id),
+          )
+        : round.isIdle();
 
     /** What was known before is asked again behind the rail: a new answer is for the next opening. */
     function askAgain(by: AskedFor, { said, fromBefore, where }: Round): void {
@@ -286,6 +305,12 @@ export function createOriginRails(kind: SmartKind, deps: OriginRailsDeps): Origi
       });
     }
 
+    /** Answers from before say nothing of whether the home server is there. */
+    function hear(round: Round): void {
+      if (round.isAway()) isAway = true;
+      else if (round.hasHeard()) isAway = false;
+    }
+
     /** Somebody has answered, or the lists of one more are known. */
     function progressed(isNow = false): void {
       const main = all.get('main');
@@ -293,15 +318,13 @@ export function createOriginRails(kind: SmartKind, deps: OriginRailsDeps): Origi
       for (const round of again) {
         if (!round.isDone()) continue;
         again.delete(round);
-        if (round.isAway()) {
-          isAway = true;
-          last = { who, was: 'away' };
-        }
+        hear(round);
+        if (round.isAway()) last = { who, was: 'away' };
       }
       for (const [by, one] of all) {
         if (one.isCounted || !one.round.isDone()) continue;
         one.isCounted = true;
-        isAway = one.round.isAway();
+        hear(one.round);
         if (by === 'main') count(one);
         askAgain(by, one.round);
       }
@@ -309,11 +332,11 @@ export function createOriginRails(kind: SmartKind, deps: OriginRailsDeps): Origi
       if (phase === 'today' && main.round.isDone()) closeBehind();
       if (phase !== 'ready') return;
       const now = shown();
-      const isWaiting = now.some(({ isHeldBack }) => isHeldBack);
-      if (isWaiting && now.every(({ round }) => round.isIdle())) {
+      const isWaiting = now.some(({ staysFor }) => staysFor !== null);
+      if (isWaiting && now.every(canChange)) {
         for (const one of now) {
-          if (!one.isHeldBack) continue;
-          one.isHeldBack = false;
+          if (one.staysFor === null) continue;
+          one.staysFor = null;
           // Nobody answers any more: the rail stays as it was (05 §4.7.1).
           const had = [...(one.drawn?.said.values() ?? [])].some(isHeld);
           if (!(had && one.round.isAway())) one.drawn = one.round;
@@ -365,6 +388,13 @@ export function createOriginRails(kind: SmartKind, deps: OriginRailsDeps): Origi
       behind = undefined;
     }
 
+    /** Anew when other accounts are asked: of a newcomer, the one that is open knows nothing yet. */
+    function openBehind(): void {
+      closeBehind();
+      behind = rail.open(null, { isBehind: true });
+      stopBehind = behind.state.subscribe(goOn);
+    }
+
     /** What the home server offers is known. */
     function begin(): void {
       const offered = capabilities.get();
@@ -378,29 +408,29 @@ export function createOriginRails(kind: SmartKind, deps: OriginRailsDeps): Origi
         if (asked.get().length > 0) giveUp(false);
         return;
       }
-      if (behind === undefined) {
-        behind = rail.open(null, { isBehind: true });
-        stopBehind = behind.state.subscribe(goOn);
-      }
+      openBehind();
       const was = last?.who === who ? last.was : undefined;
       if (was === 'unsorted') giveUp(false);
       ask('main', { usesKept: was !== 'away' });
       progressed();
     }
 
+    const isAsking = (): boolean => phase === 'asking';
+
     function start(): void {
       forgetAll();
+      closeBehind();
       fresh.clear();
       stopDrawing?.();
       stopDrawing = undefined;
       stopWaiting?.();
       who = whoIsAsked();
+      members = new Set(asked.get().map(nameOf));
       had = hadYears.value.get();
       since = clock.monotonic();
       isAway = false;
       isLanding = true;
       phase = 'asking';
-      if (state.get().s !== 'asking') state.set({ s: 'asking' });
       const wasAway = last?.who === who && last.was === 'away';
       const waits = had && !wasAway ? limits.askingMs : limits.firstAskingMs;
       stopWaiting = clock.after(waits, () => giveUp(had && !hasAnswered()));
@@ -411,17 +441,37 @@ export function createOriginRails(kind: SmartKind, deps: OriginRailsDeps): Origi
         });
       }
       begin();
+      // Not before: what is known may be enough for the rail, and the screen's goes on with it.
+      if (isAsking() && state.get().s !== 'asking') state.set({ s: 'asking' });
+    }
+
+    /** Others take part, beside one whose years are on the screen: the rail stays. */
+    function goOnWith(): void {
+      who = whoIsAsked();
+      members = new Set(asked.get().map(nameOf));
+      openBehind();
+      askOther([...all.keys()], 'those');
     }
 
     // --- What is drawn ---------------------------------------------------------------------------
+    /** What a row by lists' names waits for; null: all the lists are known. */
+    function listsNow(): 'lists' | GroupNote | null {
+      const said = behind?.state.get();
+      if (said?.s === 'ready' && said.rail.settled && said.rail.waiting.length === 0) {
+        return said.rail.notes[0] ?? null;
+      }
+      return said?.s === 'failed' ? { accountId: said.accountId, error: said.error } : 'lists';
+    }
+
     /** All have answered: an entry that the section opened and that has no title gives way. */
     function land(main: Drawn): void {
+      const isThere = rows.hasRow(open, { main, own: ownNow() });
+      // One whose lists can't be known has failed: nobody knows that it has none.
+      if (!isThere && open.row.by === 'theme' && listsNow() !== null) return;
       isLanding = false;
       if (hasFilter(filters)) return;
-      const own = ownNow();
-      if (isTop(open) ? rows.hasRow(open, { main, own }) : place === 'all') return;
-      if (!isTop(open) && rows.hasPlace(place, main)) {
-        if (!rows.hasRow(open, { main, own })) open = { place, row: { by: 'all' } };
+      if (isTop(open) ? isThere : place === 'all' || rows.hasPlace(place, main)) {
+        if (!isThere) open = { place, row: { by: 'all' } };
         return;
       }
       const { languages: ours } = choices.value.get();
@@ -436,14 +486,20 @@ export function createOriginRails(kind: SmartKind, deps: OriginRailsDeps): Origi
       stopDrawing = undefined;
       const drawn = all.get('main')?.drawn ?? null;
       if (phase !== 'ready' || drawn === null) return;
+      if (rows.isOff(open, filters)) open = { place, row: { by: 'all' } };
+      const awaits = open.row.by === 'theme' ? listsNow() : null;
       const said = [...drawn.said];
       const named = said.flatMap(([id, one]) => (one === 'names' ? [id] : []));
       const isReading = named.some((id) => listNames.of(id, namesRead) === undefined);
-      const isWhole = !isReading && shown().every(({ round }) => round.isDone());
+      const isWhole =
+        !isReading && awaits !== 'lists' && shown().every(({ round }) => round.isDone());
       if (isWhole && isLanding) land(drawn);
       const before = state.get();
       const was = before.s === 'ready' ? before.rail : undefined;
-      const now = rows.rowsNow({ main: drawn, own: ownNow(), filters, place, open, isWhole });
+      const now = rows.rowsNow({
+        ...{ main: drawn, own: ownNow(), filters, place, open, isWhole },
+        awaits: awaits ?? 'lists',
+      });
       const next: OriginRail = {
         top: now.top,
         open: now.open,
@@ -471,7 +527,16 @@ export function createOriginRails(kind: SmartKind, deps: OriginRailsDeps): Origi
 
     function accountsChanged(): void {
       if (!isOpen) return;
-      if (whoIsAsked() === who) progressed(true);
+      if (whoIsAsked() === who) {
+        progressed(true);
+        return;
+      }
+      const isThere = (id: AccountId): boolean =>
+        asked.get().includes(id) && members.has(nameOf(id));
+      const isKept = [...(all.get('main')?.drawn?.said ?? [])].some(
+        ([id, said]) => isHeld(said) && said.isSorted && isThere(id),
+      );
+      if (phase === 'ready' && isKept) goOnWith();
       else start();
     }
 
@@ -504,13 +569,18 @@ export function createOriginRails(kind: SmartKind, deps: OriginRailsDeps): Origi
         if (!isOpen || phase !== 'ready' || isSameFilters(next, filters)) return;
         filters = next;
         isLanding = false;
-        if (open.row.by === 'theme' && hasFilter(next)) open = { place, row: { by: 'all' } };
         askOther();
       },
       retry() {
         if (!isOpen || phase !== 'ready') return;
         behind?.retry();
         listNames.again();
+        if (isAway) {
+          // What is known stays, and each is asked behind it, as at an opening.
+          for (const round of again) round.stop();
+          again.clear();
+          fresh.clear();
+        }
         askOther();
       },
       close() {

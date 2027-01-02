@@ -4,12 +4,13 @@ import {
   salonCategory,
   type AccountId,
   type FilmYear,
+  type SalonCategory,
   type SalonChoices,
   type SalonGroup,
   type SmartKind,
   type ThemeId,
 } from '../../../domain/index.ts';
-import type { CategoryGroup } from '../../sources/types.ts';
+import type { CategoryGroup, GroupNote } from '../../sources/types.ts';
 import type { SalonEntry, SalonRails } from '../types.ts';
 import { heldByNames, inAll, listsIn, listsSaying, type Held, type NamedList } from './held.ts';
 import {
@@ -50,6 +51,8 @@ export interface RowFacts {
   readonly open: OriginAt;
   /** Nothing more comes, so an open row that no account has is empty. */
   readonly isWhole: boolean;
+  /** What an open row by lists' names waits for: the lists, or those that can't be known. */
+  readonly awaits: 'lists' | GroupNote;
 }
 
 export interface RowsDeps {
@@ -58,6 +61,10 @@ export interface RowsDeps {
   readonly saying: SalonRails['saying'];
   /** The account's lists by what their names say. */
   readonly named: (id: AccountId) => readonly NamedList[];
+  /** Who takes part. */
+  readonly asked: () => readonly AccountId[];
+  /** Its library shows adult titles now: not while that is being read. */
+  readonly showsAdult: (id: AccountId) => boolean;
 }
 
 const TOP: OriginAt = { place: 'all', row: { by: 'best' } };
@@ -81,6 +88,19 @@ function rankOf(row: OriginRow): number {
 const sameList = (a: readonly unknown[], b: readonly unknown[]): boolean =>
   a.length === b.length && a.every((one, at) => one === b[at]);
 
+/** Titles marked adult that no list of their own holds. */
+const markedOf = (kind: SmartKind): SalonEntry => ({
+  category: salonCategory(kind, 'all', 'adult'),
+  ...{ lists: null, where: null, narrowBy: [], folded: [] },
+});
+
+const isSameWait = (a: SalonEntry['awaits'], b: SalonEntry['awaits']): boolean =>
+  a === b ||
+  (typeof a === 'object' &&
+    typeof b === 'object' &&
+    a.accountId === b.accountId &&
+    a.error === b.error);
+
 const isSameOpening = (a: SalonEntry, b: SalonEntry): boolean =>
   JSON.stringify(a.where) === JSON.stringify(b.where) &&
   sameList(a.lists?.members ?? [], b.lists?.members ?? []);
@@ -94,6 +114,7 @@ interface MadeOf {
 }
 
 export function createRows(kind: SmartKind, deps: RowsDeps) {
+  const marked = markedOf(kind);
   /** By ID, as last given: one that didn't change stays the same object. `of`: what it was made of. */
   const given = new Map<string, { readonly entry: OriginEntry; readonly of: MadeOf }>();
   const byNames = new WeakMap<
@@ -120,22 +141,36 @@ export function createRows(kind: SmartKind, deps: RowsDeps) {
       : all.some((held) => held.places.has(place));
 
   /** What only the names of lists say: not inside a country, and not beside a filter. */
-  function themesIn(
-    place: OriginPlace,
-    { filters }: Drawn,
-    all: readonly Held[],
-  ): readonly SalonEntry[] {
+  function themesIn(place: OriginPlace, { filters, said }: Drawn): readonly SalonEntry[] {
     if (place.startsWith('ar/') || hasFilter(filters)) return [];
     const { hidden } = deps.choices();
     const adults = deps.saying('all', ['adult']);
-    const isMarked = adults.length === 0 && all.some(({ markedAdult }) => markedAdult);
-    const category = salonCategory(kind, 'all', 'adult');
-    const marked: SalonEntry = { category, lists: null, where: null, narrowBy: [], folded: [] };
+    // By what each library shows now: what was answered before it was switched off counts no more.
+    const isMarked =
+      adults.length === 0 &&
+      [...said].some(([id, one]) => typeof one === 'object' && one.markedAdult && shows(id));
     return [
       ...(GROUPS.includes(place) ? deps.saying(place as SalonGroup, LIST_THEMES) : []),
       ...adults,
       ...(isMarked ? [marked] : []),
     ].filter(({ category: { id } }) => !hidden.includes(id));
+  }
+  const shows = (id: AccountId): boolean => deps.showsAdult(id);
+
+  /** The category of US-72 that a row by lists' names is. */
+  const categoryOf = (place: OriginPlace, theme: ThemeId): SalonCategory =>
+    salonCategory(kind, theme === 'adult' ? 'all' : (place as SalonGroup), theme);
+
+  /** What opens it before its lists are known: never the whole language under its name. */
+  function awaiting(
+    place: OriginPlace,
+    theme: ThemeId,
+    awaits: RowFacts['awaits'],
+    before: SalonEntry | undefined,
+  ): SalonEntry {
+    if (before !== undefined && isSameWait(before.awaits, awaits)) return before;
+    const category = categoryOf(place, theme);
+    return { category, ...{ lists: null, where: null, narrowBy: [], folded: [] }, awaits };
   }
 
   /** The place's rows that have a title, without the Top 500. */
@@ -211,7 +246,8 @@ export function createRows(kind: SmartKind, deps: RowsDeps) {
     if (row.by === 'theme') {
       // One whose lists are gone keeps what it had, for as long as it is held.
       const now = themes.find(({ category }) => category.about === row.theme);
-      opens = now ?? before?.opens ?? openingOf(at, facts);
+      const had = before?.opens.awaits === undefined ? before?.opens : undefined;
+      opens = now ?? had ?? awaiting(place, row.theme, facts.awaits, before?.opens);
     } else if (before !== undefined && last?.of === of) opens = before.opens;
     else {
       const now = openingOf(at, facts);
@@ -220,10 +256,11 @@ export function createRows(kind: SmartKind, deps: RowsDeps) {
         before !== undefined && last?.of.who === of.who && isSameOpening(before.opens, now);
       opens = isSame ? before.opens : now;
     }
-    const isSame = before?.opens === opens && (before.isEmpty === true) === isEmpty;
+    const hasNothing = isEmpty && opens.awaits === undefined;
+    const isSame = before?.opens === opens && (before.isEmpty === true) === hasNothing;
     const entry: OriginEntry = isSame
       ? before
-      : { id, place, row, opens, ...(isEmpty ? { isEmpty } : {}) };
+      : { id, place, row, opens, ...(hasNothing ? { isEmpty: true } : {}) };
     given.set(id, { entry, of });
     return entry;
   }
@@ -235,7 +272,7 @@ export function createRows(kind: SmartKind, deps: RowsDeps) {
       const { main, own, place, open, isWhole } = facts;
       const all = allIn(main);
       const { languages } = deps.choices();
-      const themes = themesIn(place, main, all);
+      const themes = themesIn(place, main);
       const there = rowsIn(place, own, all, themes);
       // All years is known to be there before the years of a place by language are. The open row stays.
       const first: readonly OriginRow[] = there[0]?.by === 'all' ? [] : [{ by: 'all' }];
@@ -264,13 +301,28 @@ export function createRows(kind: SmartKind, deps: RowsDeps) {
       };
     },
 
+    /**
+     * It can't be there at all, whatever the accounts have: the household has switched it off, a filter
+     * is on, or its place has no such row. So it isn't held either.
+     */
+    isOff({ place, row }: OriginAt, filters: OriginFilters): boolean {
+      if (row.by !== 'theme') return false;
+      const isAdult = row.theme === 'adult';
+      return (
+        hasFilter(filters) ||
+        place.startsWith('ar/') ||
+        !(isAdult ? deps.asked().some(shows) : GROUPS.includes(place)) ||
+        deps.choices().hidden.includes(categoryOf(place, row.theme).id)
+      );
+    },
+
     hasPlace: (place: OriginPlace, main: Drawn): boolean => isThere(allIn(main), place),
 
     /** Whether a title is known to be there: where one lands. */
     hasRow(at: OriginAt, { main, own }: Pick<RowFacts, 'main' | 'own'>): boolean {
       const all = allIn(main);
       if (isTop(at)) return all.some((held) => held.places.get('all')?.scored === true);
-      const rows = rowsIn(at.place, own, all, themesIn(at.place, main, all));
+      const rows = rowsIn(at.place, own, all, themesIn(at.place, main));
       return rows.some((row) => isSameRow(row, at.row));
     },
   };

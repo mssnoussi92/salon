@@ -65,6 +65,8 @@ export interface Round extends Drawn {
   isIdle(): boolean;
   /** Somebody was asked in vain, and nobody has answered. */
   isAway(): boolean;
+  /** Somebody has answered a question of this round. */
+  hasHeard(): boolean;
   /** Those whose answer is one from before. */
   readonly fromBefore: ReadonlySet<AccountId>;
   /** What an answer depends on has changed since: what its library shows. */
@@ -87,6 +89,8 @@ export function createRound(deps: RoundDeps): Round {
   const bases = new Map<AccountId, string | undefined>();
   const fromBefore = new Set<AccountId>();
   let wasSilent = false;
+  let hasFailed = false;
+  let hasHeard = false;
 
   function say(id: AccountId, said: Said): void {
     left.delete(id);
@@ -126,7 +130,9 @@ export function createRound(deps: RoundDeps): Round {
     asking.delete(id);
     if (!signal.aborted) {
       wasSilent ||= answer === 'away';
-      say(id, answer === 'away' || answer === 'none' ? 'names' : answer);
+      hasFailed ||= answer === 'failed';
+      hasHeard ||= answer !== 'away' && answer !== 'failed';
+      say(id, typeof answer === 'string' ? 'names' : answer);
     }
     turns.give();
     if (!signal.aborted) deps.changed();
@@ -167,7 +173,8 @@ export function createRound(deps: RoundDeps): Round {
     goOn,
     isDone: () => left.size === 0,
     isIdle: () => [...left].every((id) => !asking.has(id) && standingOf(id) === 'wait'),
-    isAway: () => wasSilent && ![...answers.values()].some(isHeld),
+    isAway: () => (wasSilent || hasFailed) && ![...answers.values()].some(isHeld),
+    hasHeard: () => hasHeard,
     isOutdated: () => [...bases].some(([id, basis]) => questions.basisOf(id) !== basis),
     stop() {
       stopWaiting();

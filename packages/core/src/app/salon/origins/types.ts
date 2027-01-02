@@ -46,7 +46,7 @@ export interface OriginEntry {
   readonly row: OriginRow;
   /**
    * What `SalonEntryTitles.open` and `update` take. Another object when what it asks has changed, or whom:
-   * an account has joined. Its `category` names nothing, but for a theme: the words are `place`'s and `row`'s.
+   * an account has joined. With `awaits`, the lists that make the row aren't known yet. Its `category` names nothing, but for a theme: the words are `place`'s and `row`'s.
    */
   readonly opens: SalonEntry;
   /** Nothing with the filters that are on: it is there only for as long as it is held. */
@@ -85,7 +85,7 @@ export interface OriginRail {
   readonly isAsking: boolean;
   /** The home server is still sorting an account: for the wall of Year not known, Language not said. */
   readonly isSorting: boolean;
-  /** Nobody answered the last question: an entry that isn't loaded can't be. */
+  /** Nobody answered the last question, and nobody has since: an entry that isn't loaded can't be. */
   readonly isAway: boolean;
   /** Those without an index that answers: they are in it by the names of their lists. For the foot. */
   readonly byNames: readonly AccountId[];
@@ -105,7 +105,10 @@ export type OriginRailState =
 
 export interface OriginRailVisit {
   readonly state: ReadableStore<OriginRailState>;
-  /** The focus rests on this row, or it is open. It stays while it is held, also without a title. */
+  /**
+   * The focus rests on this row, or it is open. It stays while it is held, also without a title, unless
+   * the household switches it off.
+   */
   hold(id: OriginEntryId): void;
   /**
    * Left's list: opens a place of `places` on the same row when it is known to have it, else on All years.
