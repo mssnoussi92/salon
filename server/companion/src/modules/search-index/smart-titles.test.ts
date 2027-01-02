@@ -28,6 +28,7 @@ import {
 import { category } from './index.test-support.ts';
 import { langTagsAmong } from './lang-tags.ts';
 import { pickTitles } from './pick-titles.ts';
+import { railByNames } from './title-origins.ts';
 
 let lastId = 0;
 type Listed = ItemSummary & { readonly kind: CatalogueKind };
@@ -44,12 +45,13 @@ function title(name: string, o: Partial<Listed> = {}): Listed {
   };
 }
 
-const langTagsOf = langTagsAmong([
+const CATEGORIES = [
   category('movie', '1', ['fr']),
   category('movie', '2', ['ar', 'dub-ar']),
   category('movie', '3'),
   category('series', '1', ['en']),
-]);
+];
+const langTagsOf = langTagsAmong(CATEGORIES);
 const factFor = (item: Listed) => factOf(item, langTagsOf(item.kind, item));
 
 function indexOf(titles: readonly Listed[]) {
@@ -57,10 +59,15 @@ function indexOf(titles: readonly Listed[]) {
   const facts = packFacts(titles.map(factFor), packed.positions);
   /** The names on a page, with the total, and the genres when they are counted. */
   const pick = (where: SmartWhere | null, more: Partial<TitlesRequest> = {}) => {
-    const { positions, ...counted } = pickTitles(packed, facts, {
-      ...{ kind: 'movie', where, offset: 0, limit: 100 },
-      ...{ excludeCategoryIds: [], includeAdultItems: false, ...more },
-    });
+    const rail = () => railByNames(CATEGORIES, packed, facts);
+    const { positions, ...counted } = pickTitles(
+      packed,
+      { facts, rail },
+      {
+        ...{ kind: 'movie', where, offset: 0, limit: 100 },
+        ...{ excludeCategoryIds: [], includeAdultItems: false, ...more },
+      },
+    );
     return { names: positions.map((at) => titles[at]?.name), ...counted };
   };
   return { packed, facts, pick };

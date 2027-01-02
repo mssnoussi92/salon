@@ -41,7 +41,7 @@ export const FACT_LISTS = [
 export type TitleFact = Readonly<Record<keyof TitleFacts, number>>;
 
 /** `readYear` (core/sources/xtream) gives 1900 to 2100: one byte has room to 2154. */
-const YEAR_BEFORE = 1899;
+export const YEAR_BEFORE = 1899;
 export const yearByte = (year: number | undefined): number =>
   year === undefined ? 0 : Math.min(255, Math.max(1, year - YEAR_BEFORE));
 
