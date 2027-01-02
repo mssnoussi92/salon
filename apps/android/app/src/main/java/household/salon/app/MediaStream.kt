@@ -236,7 +236,7 @@ internal class MediaStream(
         tellMood()
         if (isOver == this.isOver) return
         this.isOver = isOver
-        if (isOver) sound.ended() else sound.goOn()
+        sound.over(isOver)
     }
 
     private fun start() {

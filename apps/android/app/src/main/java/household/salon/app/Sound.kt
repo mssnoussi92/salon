@@ -16,6 +16,7 @@ internal enum class Answer { YES, WHEN_IT_IS_FREE, NO }
 
 /** Android's side of the sound. */
 internal interface Speaker {
+    /** After a no there is nothing to give back. */
     fun ask(): Answer
     fun giveBack()
 }
@@ -23,20 +24,16 @@ internal interface Speaker {
 /**
  * The phone's sound ("audio focus"), asked for once for the whole app and kept from one stream to the
  * next. Were it each player's own, one that hangs as it is closed would take it from the one after it,
- * which then pauses for good (docs/briefs/AND-04.md). It tells the open stream when it may play.
- * On the main thread.
+ * which then pauses for good (docs/briefs/AND-04.md). It is held while an open stream wants to play, and
+ * [KEPT_FOR_MS] longer; it tells that stream when it may. On the main thread.
  */
 internal class Sound(private val speaker: Speaker, private val isHidden: () -> Boolean) {
     private enum class Has {
-        /** Not asked for, or given back. */
         NOTHING,
         IT,
 
-        /** A call or a voice message has it, and it comes back by itself. */
+        /** A call or a voice message has it, and it comes back by itself: to the next stream as well. */
         LENT,
-
-        /** Another app has it for good, or Android said no: the person's next play asks again. */
-        LOST,
     }
 
     private val later = Handler(Looper.getMainLooper())
@@ -44,46 +41,44 @@ internal class Sound(private val speaker: Speaker, private val isHidden: () -> B
     private var has = Has.NOTHING
     private var inPlayer = false
 
-    /** The person wants to hear the open stream: not paused by them, nor by another app for good. */
-    private var isWanted = false
+    /** The open stream is told here. */
     private var mayPlay: ((Boolean) -> Unit)? = null
 
-    /** A stream opens, and wants to play. During a call it waits with the one before it. */
+    /** By the person, by another app's sound for good, or by Android's no: until the person plays it. */
+    private var isPaused = false
+    private var isOver = false
+
+    /** A stream opens, and wants to play. */
     fun open(mayPlay: (Boolean) -> Unit) {
         this.mayPlay = mayPlay
-        isWanted = true
-        goOn()
+        isPaused = false
+        over(false)
     }
 
     /** The person's own play. It asks during a call as well: Android decides. */
     fun play() {
-        isWanted = true
+        isPaused = false
         ask()
-        tell()
+        settle()
     }
 
     /** The person, or the headphones pulled out: also during a call, or the loudspeaker would go on after it. */
     fun pause() {
-        isWanted = false
-        restSoon()
-        tell()
+        isPaused = true
+        settle()
     }
 
-    /** The film is at its end. */
-    fun ended() = restSoon()
-
-    /** And goes on from an earlier place. */
-    fun goOn() {
-        if (!isWanted) return
-        if (has == Has.LENT) later.removeCallbacks(rest) else ask()
-        tell()
+    /** The film is at its end, or goes on from an earlier place. */
+    fun over(isOver: Boolean) {
+        this.isOver = isOver
+        if (!isOver && !isPaused && has == Has.NOTHING) ask()
+        settle()
     }
 
     /** The stream's last connection is gone. A zap opens the next one at once. */
     fun closed() {
         mayPlay = null
-        isWanted = false
-        if (inPlayer && !isHidden()) restSoon() else leave()
+        if (inPlayer && !isHidden()) settle() else leave()
     }
 
     /** The page is at [place]. On the player's screen another stream may be on its way. */
@@ -97,38 +92,33 @@ internal class Sound(private val speaker: Speaker, private val isHidden: () -> B
         // On its way while it was given back.
         if (has == Has.NOTHING) return
         when (change) {
-            AudioManager.AUDIOFOCUS_GAIN -> {
-                has = Has.IT
-                if (!isWanted) restSoon()
-            }
+            AudioManager.AUDIOFOCUS_GAIN -> has = Has.IT
             AudioManager.AUDIOFOCUS_LOSS_TRANSIENT -> has = Has.LENT
-            AudioManager.AUDIOFOCUS_LOSS -> {
-                has = Has.LOST
-                isWanted = false
-            }
+            AudioManager.AUDIOFOCUS_LOSS -> lose()
             // A short sound over ours: Android lowers ours by itself, from Android 8 on.
             else -> return
         }
-        tell()
+        settle()
     }
 
     private fun ask() {
-        later.removeCallbacks(rest)
         if (has == Has.IT) return
-        has = when (speaker.ask()) {
-            Answer.YES -> Has.IT
-            Answer.WHEN_IT_IS_FREE -> Has.LENT
-            Answer.NO -> if (has == Has.LENT) Has.LENT else Has.LOST
+        when (speaker.ask()) {
+            Answer.YES -> has = Has.IT
+            Answer.WHEN_IT_IS_FREE -> has = Has.LENT
+            Answer.NO -> if (has != Has.LENT) lose()
         }
     }
 
-    private fun tell() {
-        mayPlay?.invoke(isWanted && has == Has.IT)
+    private fun lose() {
+        isPaused = true
+        leave()
     }
 
-    private fun restSoon() {
+    private fun settle() {
         later.removeCallbacks(rest)
-        later.postDelayed(rest, KEPT_FOR_MS)
+        if (has == Has.IT && (mayPlay == null || isPaused || isOver)) later.postDelayed(rest, KEPT_FOR_MS)
+        mayPlay?.invoke(has == Has.IT && !isPaused)
     }
 
     /** Another app's music may come back. */
@@ -161,16 +151,17 @@ internal class PhoneSpeaker(private val context: Context, heard: (Int) -> Unit, 
         .build()
 
     override fun ask(): Answer {
-        if (!isListening) {
-            val pulled = IntentFilter(AudioManager.ACTION_AUDIO_BECOMING_NOISY)
-            ContextCompat.registerReceiver(context, plug, pulled, ContextCompat.RECEIVER_NOT_EXPORTED)
-            isListening = true
-        }
-        return when (sounds.requestAudioFocus(request)) {
+        val answer = when (sounds.requestAudioFocus(request)) {
             AudioManager.AUDIOFOCUS_REQUEST_GRANTED -> Answer.YES
             AudioManager.AUDIOFOCUS_REQUEST_DELAYED -> Answer.WHEN_IT_IS_FREE
             else -> Answer.NO
         }
+        if (answer != Answer.NO && !isListening) {
+            val pulled = IntentFilter(AudioManager.ACTION_AUDIO_BECOMING_NOISY)
+            ContextCompat.registerReceiver(context, plug, pulled, ContextCompat.RECEIVER_NOT_EXPORTED)
+            isListening = true
+        }
+        return answer
     }
 
     override fun giveBack() {

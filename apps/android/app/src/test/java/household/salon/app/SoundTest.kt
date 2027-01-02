@@ -104,21 +104,25 @@ class SoundTest {
     @Test
     fun `a film at its end gives it back, and goes on from an earlier place`() {
         playing()
-        sound.ended()
+        sound.over(true)
+        heard("a plays")
         pass(Sound.KEPT_FOR_MS)
         heard("give back")
-        sound.goOn()
+        sound.over(false)
         heard("ask", "a plays")
     }
 
     @Test
-    fun `refused, it opens paused until the person plays it`() {
+    fun `refused, it opens paused until the person plays it, or another`() {
         answer = Answer.NO
         open("a")
-        heard("ask", "a waits")
+        sound.over(false)
+        heard("ask", "a waits", "a waits")
+        open("b")
+        heard("ask", "b waits")
         answer = Answer.YES
         sound.play()
-        heard("ask", "a plays")
+        heard("ask", "b plays")
     }
 
     @Test
@@ -129,19 +133,6 @@ class SoundTest {
         heard("ask", "a waits")
         sound.heard(AUDIOFOCUS_GAIN)
         heard("a plays")
-    }
-
-    @Test
-    fun `but not when the person has paused meanwhile`() {
-        answer = Answer.WHEN_IT_IS_FREE
-        open("a")
-        sound.pause()
-        sound.heard(AUDIOFOCUS_GAIN)
-        heard("ask", "a waits", "a waits", "a waits")
-        pass(Sound.KEPT_FOR_MS)
-        heard("give back")
-        sound.heard(AUDIOFOCUS_GAIN)
-        heard()
     }
 
     @Test
@@ -159,20 +150,46 @@ class SoundTest {
         playing()
         sound.heard(AUDIOFOCUS_LOSS_TRANSIENT)
         sound.pause()
+        pass(600_000)
+        heard("a waits", "a waits")
         sound.heard(AUDIOFOCUS_GAIN)
-        heard("a waits", "a waits", "a waits")
+        pass(Sound.KEPT_FOR_MS)
+        heard("a waits", "give back")
+        sound.heard(AUDIOFOCUS_GAIN)
+        heard()
+    }
+
+    /** At once, or the page's own new try, 3 s after an error. */
+    @Test
+    fun `a stream that follows during a call doesn't speak over it, and plays after it`() {
+        playing()
+        sound.heard(AUDIOFOCUS_LOSS_TRANSIENT)
+        for (next in listOf("b", "c")) {
+            sound.closed()
+            if (next == "c") pass(3000)
+            open(next)
+        }
+        pass(600_000)
+        heard("a waits", "b waits", "c waits")
+        sound.heard(AUDIOFOCUS_GAIN)
+        heard("c plays")
     }
 
     @Test
-    fun `a zap during a call doesn't speak over it, and plays after it`() {
+    fun `a call that outlasts the stream leaves nothing held`() {
         playing()
         sound.heard(AUDIOFOCUS_LOSS_TRANSIENT)
         sound.closed()
-        open("b")
         pass(600_000)
-        heard("a waits", "b waits")
+        heard("a waits")
         sound.heard(AUDIOFOCUS_GAIN)
-        heard("b plays")
+        pass(Sound.KEPT_FOR_MS)
+        heard("give back")
+        open("b")
+        sound.heard(AUDIOFOCUS_LOSS_TRANSIENT)
+        sound.closed()
+        sound.at("#/home")
+        heard("ask", "b plays", "b waits", "give back")
     }
 
     @Test
@@ -184,20 +201,25 @@ class SoundTest {
         heard("a waits", "ask", "a waits")
         sound.heard(AUDIOFOCUS_GAIN)
         heard("a plays")
+        sound.heard(AUDIOFOCUS_LOSS_TRANSIENT)
+        answer = Answer.YES
+        sound.play()
+        heard("a waits", "ask", "a plays")
     }
 
     @Test
     fun `another app's sound for good pauses it until the person plays it, or another`() {
         playing()
         sound.heard(AUDIOFOCUS_LOSS)
-        sound.goOn()
-        heard("a waits")
+        sound.over(false)
+        sound.heard(AUDIOFOCUS_GAIN)
+        heard("give back", "a waits", "a waits")
         sound.play()
         heard("ask", "a plays")
         sound.heard(AUDIOFOCUS_LOSS)
         sound.closed()
         open("b")
-        heard("a waits", "ask", "b plays")
+        heard("give back", "a waits", "ask", "b plays")
     }
 
     @Test
@@ -214,13 +236,13 @@ class SoundTest {
         val phone = shadowOf(context.getSystemService(AudioManager::class.java))
         val pull = { context.sendBroadcast(Intent(AudioManager.ACTION_AUDIO_BECOMING_NOISY)).also { pass(0) } }
         val speaker = PhoneSpeaker(context, { said += "heard $it" }, { said += "unplugged" })
-        pull()
-        heard()
         for ((code, means) in listOf(
             AudioManager.AUDIOFOCUS_REQUEST_FAILED to Answer.NO,
             AudioManager.AUDIOFOCUS_REQUEST_DELAYED to Answer.WHEN_IT_IS_FREE,
             AudioManager.AUDIOFOCUS_REQUEST_GRANTED to Answer.YES,
         )) {
+            pull()
+            heard(*if (means == Answer.YES) arrayOf("unplugged") else emptyArray())
             phone.setNextFocusRequestResponse(code)
             assertEquals(means, speaker.ask())
         }
