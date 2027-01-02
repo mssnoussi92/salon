@@ -12,7 +12,7 @@
 // - One press, one `PUT`, never sent again by itself (a code works once). What a failure means is
 //   CORE-17's `SendProblem`: a code that doesn't work clears the code and keeps the ticks; too many
 //   wrong codes waits a minute; a refusal says nothing was sent and offers Try again; no answer
-//   never says that (US-05 AC7): the code is cleared, look at the TV first.
+//   never says that (US-05 AC7): the code is cleared, look at the other device first.
 // - Nothing here holds a credential beyond the new account's fields while the screen is open; the
 //   route holds the TV's code and an AccountId only (03 §3.6).
 import {
@@ -92,7 +92,7 @@ export type ShownProblem =
 type SendPhase =
   | { readonly s: 'editing' }
   | { readonly s: 'sending' }
-  /** "Sent. Look at the TV.": how many, and a new account that wasn't saved here too. */
+  /** "Sent. Look at the other device.": how many, and a new account that wasn't saved here too. */
   | { readonly s: 'sent'; readonly count: number; readonly saveError: AppError | null };
 
 /** Why the main button does nothing yet, said under it (05 §4.3.2); null: it sends. */

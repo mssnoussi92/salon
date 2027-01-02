@@ -1,5 +1,5 @@
-// Receive from my phone (S04; US-05a; ADR-0012 §5, §8–§10; 05 §4.3.1, §4.16, §5.4): a lazy screen that
-// only the TV offers. On the wall what to do, on the table what is awaited and the keys, by the receiver's
+// Receive from my phone (S04; US-05a; ADR-0012 §5, §8–§10; 05 §4.3.1, §4.16, §5.4): a lazy screen that the
+// TV offers, and in the Android app a phone and a tablet (AND-03e, below). On the wall what to do, on the table what is awaited and the keys, by the receiver's
 // phase:
 // - the code: the wall has the code in two groups and the QR code in its window (no window without an
 //   address); the table says what is awaited, the time left, and **Type it with the remote**, focused;
@@ -16,8 +16,11 @@
 // §8.1): the wall says so during the checks. A tick changed, Back, or one that needs a decision, and the
 // list waits for Keep.
 // Keys first (TV): Up from the keys reaches the last row, Down from the last row the keys; OK on a row
-// ticks or unticks it. The same controls take a click or a tap; off the TV, where only a change of the
-// interface mode leads, there is a ‹ Back and, on touch, the wall's words are on the page.
+// ticks or unticks it. The same controls take a click or a tap; off the TV there is a ‹ Back.
+// Touch has no wall: its words are on the page, the code large, and the main key is in the slot, but for
+// Type the details instead, which isn't what one comes for. The QR code shows on a tablet and the Fold
+// opened alone: a phone can't scan its own screen. The page scrolls, and the list waits for Keep, which
+// can't be missed there. It says "this device" (./here.ts).
 // Back asks "Leave without keeping them?" once accounts came and some aren't kept (05 §4.16),
 // **Keep choosing** focused. A row never shows a user name or a password (US-10).
 import { describeError, type ReceivedAccount, type ReceiveState } from '@salon/core/app';
@@ -35,15 +38,17 @@ import { ProviderText } from '../../i18n/provider-text.tsx';
 import { useTranslator } from '../../i18n/use-translator.ts';
 import { Icon, type IconName } from '../../icons/index.ts';
 import { useApp, useUiMode } from '../../shell/context.ts';
+import { TABLE_SCOPE } from '../../shell/header/header-model.ts';
 import { FocusZone, useFocusEngine, useFocusItem } from '../../shell/focus/index.ts';
 import { defineScreen } from '../../shell/screen.ts';
-import type { WallSays } from '../../shell/stage/types.ts';
-import { useStage, useWall } from '../../shell/stage/use-stage.ts';
+import type { SlotKey, WallSays } from '../../shell/stage/types.ts';
+import { useStage, useTableSlot, useWall } from '../../shell/stage/use-stage.ts';
 import type { Overlays, ScreenModule, ScreenProps } from '../../shell/types.ts';
 import { useStore } from '../../shell/use-store.ts';
 import { FOCUS_RING_CLASSES, INTERACTION_CLASSES, UTILITY_CLASSES } from '../../styles/index.ts';
 import { errorWords } from '../errors/words.ts';
 import { PageTop } from '../tracks/page-top.tsx';
+import { placeWords, useIsPhone, type PlaceWords } from './here.ts';
 import type { ReceiveDeps } from './receive-types.ts';
 import { createReceiveModel, type ReceiveModel } from './receive-model.ts';
 import { QrCode } from './receive-qr.tsx';
@@ -103,16 +108,21 @@ const offerId = (index: number): string => `offer-${String(index)}`;
  */
 function useStageFocus(stage: Stage): void {
   const { engine, scoped } = useFocusEngine();
+  const inSlot = useUiMode() === 'touch' && stage !== 'code';
   const shown = useRef(stage);
   useLayoutEffect(() => {
     if (shown.current === stage) return;
     shown.current = stage;
-    engine.focus(scoped(FOCUS[stage]));
-  }, [stage, engine, scoped]);
+    engine.focus(inSlot ? `${TABLE_SCOPE}/slot` : scoped(FOCUS[stage]));
+  }, [stage, inSlot, engine, scoped]);
 }
+
+/** What this device calls itself. */
+const useSay = (): PlaceWords => placeWords(useUiMode(), useTranslator());
 
 function LeaveDialog(props: { readonly close: () => void; readonly leave: () => void }) {
   const { t } = useTranslator();
+  const say = useSay();
   return (
     <Dialog
       id={LEAVE_ID}
@@ -131,7 +141,7 @@ function LeaveDialog(props: { readonly close: () => void; readonly leave: () => 
         },
       ]}
     >
-      <p class={styles.dialogText}>{t('handoff.receive.leave.sentence')}</p>
+      <p class={styles.dialogText}>{say('leave.sentence')}</p>
     </Dialog>
   );
 }
@@ -174,7 +184,7 @@ function Says({ says, children }: { readonly says: WallSays; children?: Componen
   if (useUiMode() !== 'touch') return null;
   return (
     <div class={styles.said}>
-      <h2 class={styles.saidTitle}>{says.title}</h2>
+      <h2 class={cx(styles.saidTitle, says.size === 'code' && styles.saidHow)}>{says.title}</h2>
       {says.size === 'code' && <p class={cx(styles.saidCode, tabularNums)}>{says.code}</p>}
       {says.sentence !== undefined && <p class={styles.saidLine}>{says.sentence}</p>}
       {typeof says.facts === 'string' && <p class={styles.saidLine}>{says.facts}</p>}
@@ -190,15 +200,20 @@ function TimeLeft({ model }: { readonly model: ReceiveModel }) {
   return <span class={cx(styles.left, tabularNums)}>{text}</span>;
 }
 
-interface Key {
-  readonly id: string;
-  readonly icon: IconName;
-  readonly label: string;
-  readonly onPress: () => void;
-}
+/** A key of the table, or of the slot on touch. */
+type Key = Pick<SlotKey, 'id' | 'label' | 'onPress' | 'disabled'> & { readonly icon: IconName };
 
-/** The keys at the table's foot: the first one is the main one. */
-function Keys({ keys, up }: { readonly keys: readonly Key[]; readonly up?: string }) {
+/** The keys at the table's foot: `main`, in the slot on touch, then the others. */
+function Keys(props: {
+  readonly main?: Key;
+  readonly others: readonly Key[];
+  readonly up?: string;
+}) {
+  const { main, others, up } = props;
+  const inSlot = useUiMode() === 'touch' && main !== undefined;
+  useTableSlot(inSlot ? { main } : null);
+  const onPage = inSlot ? undefined : main;
+  const keys = onPage === undefined ? others : [onPage, ...others];
   return (
     <FocusZone
       id="bottom"
@@ -208,8 +223,8 @@ function Keys({ keys, up }: { readonly keys: readonly Key[]; readonly up?: strin
       {...(up === undefined ? {} : { next: { up } })}
       class={styles.keys}
     >
-      {keys.map((key, i) => (
-        <Button key={key.id} {...key} variant={i === 0 ? 'primary' : 'secondary'} />
+      {keys.map((key) => (
+        <Button key={key.id} {...key} variant={key === onPage ? 'primary' : 'secondary'} />
       ))}
     </FocusZone>
   );
@@ -244,16 +259,23 @@ function useKeys(model: ReceiveModel): Readonly<Record<'type' | 'newcode' | 'ret
 /** The code, on the wall and in its window, and what is awaited, on the table. */
 function CodeStage(props: { readonly model: ReceiveModel; readonly code: string | null }) {
   const { t } = useTranslator();
+  const say = useSay();
+  const mode = useUiMode();
+  const touch = mode === 'touch';
+  const phone = useIsPhone(mode);
   const { model, code } = props;
   const tailnet = useStore(model.tailnet);
   const { type } = useKeys(model);
-  const address = code === null ? null : sendAddress(tailnet, code);
+  const address = code === null || (touch && phone) ? null : sendAddress(tailnet, code);
+  let how = t(address === null ? 'handoff.receive.enter' : 'handoff.receive.scan');
+  if (import.meta.env.SALON_ANDROID && touch) how = t('handoff.here.enter', phone);
+  const [opening, qr] = [say('title'), say('qr')];
   // One object per code: the wall is said again, and its window drawn, only when it changes.
   const says = useMemo<WallSays>(() => {
-    if (code === null) return { size: 1, title: t('handoff.receive.title') };
+    if (code === null) return { size: 1, title: opening };
     return {
       size: 'code',
-      title: t(address === null ? 'handoff.receive.enter' : 'handoff.receive.scan'),
+      title: how,
       code: codeGroups(code).join(' '),
       ...(address === null
         ? {}
@@ -261,20 +283,14 @@ function CodeStage(props: { readonly model: ReceiveModel; readonly code: string 
             window: {
               kind: 'qr',
               code: <QrCode text={address} />,
-              label: t('handoff.receive.qr'),
+              label: qr,
             },
           }),
     };
-  }, [t, code, address]);
+  }, [opening, how, qr, code, address]);
   return (
     <>
-      <Says says={says}>
-        {address !== null && (
-          <div class={styles.saidQr} role="img" aria-label={t('handoff.receive.qr')}>
-            <QrCode text={address} />
-          </div>
-        )}
-      </Says>
+      <Says says={says} />
       {code === null ? (
         <div class={styles.await}>
           <LoadingLine text={t('handoff.receive.opening')} />
@@ -282,11 +298,19 @@ function CodeStage(props: { readonly model: ReceiveModel; readonly code: string 
       ) : (
         <p class={styles.await}>
           <Icon name="phone" />
-          <span class={styles.awaited}>{t('handoff.receive.waiting')}</span>
+          <span class={styles.awaited}>{say('waiting')}</span>
           <TimeLeft model={model} />
         </p>
       )}
-      <Keys keys={[type]} />
+      {touch ? <Keys others={[type]} /> : <Keys main={type} others={[]} />}
+      {touch && address !== null && (
+        <div class={styles.saidQr}>
+          <div class={styles.qrBox} role="img" aria-label={qr}>
+            <QrCode text={address} />
+          </div>
+          {import.meta.env.SALON_ANDROID && <p class={styles.saidLine}>{t('handoff.here.scan')}</p>}
+        </div>
+      )}
     </>
   );
 }
@@ -294,6 +318,7 @@ function CodeStage(props: { readonly model: ReceiveModel; readonly code: string 
 /** The code expired; the helper not answering; what came can't be read: why, and what can be done. */
 function NoCode(props: { readonly model: ReceiveModel; readonly state: ReceiveState }) {
   const { t } = useTranslator();
+  const say = useSay();
   const tv = useUiMode() === 'tv';
   const { model, state } = props;
   const { type, newcode, retry } = useKeys(model);
@@ -316,7 +341,7 @@ function NoCode(props: { readonly model: ReceiveModel; readonly state: ReceiveSt
   } else {
     says = {
       size: 1,
-      title: t('handoff.receive.unreadable'),
+      title: say('unreadable'),
       sentence: t('handoff.receive.unreadable.sentence'),
       window: { kind: 'icon', icon: 'alert' },
     };
@@ -324,7 +349,7 @@ function NoCode(props: { readonly model: ReceiveModel; readonly state: ReceiveSt
   return (
     <>
       <Says says={says} />
-      <Keys keys={[state.phase === 'unavailable' ? retry : newcode, type]} />
+      <Keys main={state.phase === 'unavailable' ? retry : newcode} others={[type]} />
     </>
   );
 }
@@ -376,6 +401,7 @@ function ReceivedRow(props: {
   const translator = useTranslator();
   const { t } = translator;
   const { row, index } = props;
+  const say = useSay();
   const ref = useFocusItem(rowId(index), { order: 2 * index + 1 });
   const chip = resultChip(row, translator);
   const expiry = rowExpiry(row, translator);
@@ -410,7 +436,7 @@ function ReceivedRow(props: {
           {typeof expiry === 'string' && expiry}
           {expiry !== null && typeof expiry !== 'string' && <StatusBadge {...expiry} />}
         </span>
-        <span class={cx(styles.line, secondary)}>{rowLine(row, translator)}</span>
+        <span class={cx(styles.line, secondary)}>{rowLine(row, translator, say)}</span>
       </span>
     </button>
   );
@@ -448,16 +474,19 @@ function useSaid(
   byItself: boolean,
 ): string | undefined {
   const translator = useTranslator();
+  const say = useSay();
+  // A finger shows no focus, and its words stand over the rows: they don't change under it.
+  const keys = useUiMode() !== 'touch';
   const { engine, scoped } = useFocusEngine();
   const at = useStore(engine.focused)?.id;
   const on = accounts.find((_, i) => at === scoped(rowId(i)) || at === scoped(offerId(i)));
-  if (on !== undefined) return rowSays(on, translator);
+  if (keys && on !== undefined) return rowSays(on, translator);
   if (none) return undefined;
   const one = accounts.length === 1;
   if (byItself) {
     return translator.t(one ? 'handoff.receive.itself.one' : 'handoff.receive.itself.many');
   }
-  return translator.t(one ? 'handoff.receive.choose.one' : 'handoff.receive.choose.many');
+  return say(one ? 'choose.one' : 'choose.many');
 }
 
 /** The accounts received: the rows on the table, the keys at its foot, which stay. */
@@ -469,6 +498,7 @@ function Received(props: {
   const translator = useTranslator();
   const { t } = translator;
   const mode = useUiMode();
+  const touch = mode === 'touch';
   const { overlays } = useApp();
   const { model, state, none } = props;
   const { accounts, counts } = state;
@@ -487,7 +517,7 @@ function Received(props: {
   // A key move brings the row into view in the list's box, clear of the ring (its scroll margin);
   // a pointer or a finger already shows what it touches (05 §5.3 rule 4, §5.8).
   const reveal = (at: FocusTarget, source: FocusSource): void => {
-    if (source === 'pointer' || mode === 'touch') return;
+    if (source === 'pointer' || touch) return;
     const node = box.current?.querySelector(`[data-focus-id="${at.id}"]`);
     if (node instanceof HTMLElement && typeof node.scrollIntoView === 'function') {
       node.scrollIntoView({ block: 'nearest' });
@@ -495,6 +525,14 @@ function Received(props: {
   };
   const say = (failed: AppError | null): void => {
     if (failed !== null) showOpenError(overlays, failed);
+  };
+  const keep = (): void => void model.keep().then(say);
+  const wait = state.saving || button.waiting;
+  const again: Key = {
+    id: 'checkagain',
+    icon: 'refresh',
+    label: t('handoff.receive.checkagain'),
+    onPress: () => model.checkAgain(),
   };
   const ready = byItself && !state.saving && counts.answered === counts.total;
   useEffect(() => {
@@ -522,9 +560,24 @@ function Received(props: {
           ))}
         </FocusZone>
       </div>
-      {none ? (
-        <Keys keys={[keys.newcode, keys.type]} up={lastStop} />
-      ) : (
+      {none && <Keys main={keys.newcode} others={[keys.type]} up={lastStop} />}
+      {!none && touch && (
+        <>
+          <Keys
+            main={{
+              id: 'keep',
+              icon: 'check',
+              label: button.label,
+              disabled: wait || button.reason !== undefined,
+              onPress: keep,
+            }}
+            others={counts.noAnswer > 0 ? [again] : []}
+            up={lastStop}
+          />
+          {button.reason !== undefined && <p class={styles.why}>{button.reason}</p>}
+        </>
+      )}
+      {!none && !touch && (
         <FocusZone
           id="bottom"
           layout="row"
@@ -538,20 +591,13 @@ function Received(props: {
               id="keep"
               variant="primary"
               label={button.label}
-              loading={state.saving || button.waiting}
+              loading={wait}
               disabled={button.reason !== undefined}
-              onPress={() => void model.keep().then(say)}
+              onPress={keep}
               {...(button.reason === undefined ? {} : { reason: button.reason })}
             />
           </div>
-          {counts.noAnswer > 0 && (
-            <Button
-              id="checkagain"
-              icon="refresh"
-              label={t('handoff.receive.checkagain')}
-              onPress={() => model.checkAgain()}
-            />
-          )}
+          {counts.noAnswer > 0 && <Button {...again} />}
         </FocusZone>
       )}
     </>
@@ -560,6 +606,7 @@ function Received(props: {
 
 function ReceiveView({ model }: ScreenProps<ReceiveModel>) {
   const { t } = useTranslator();
+  const say = useSay();
   const mode = useUiMode();
   const { overlays } = useApp();
   const state = useStore(model.state);
@@ -584,13 +631,11 @@ function ReceiveView({ model }: ScreenProps<ReceiveModel>) {
   };
   return (
     <section
-      class={cx(styles.page, received && styles.listPage)}
-      aria-label={t('handoff.receive.title')}
+      class={cx(styles.page, received && mode !== 'touch' && styles.listPage)}
+      aria-label={say('title')}
     >
       <FocusZone id="page" layout="column" defaultChild="bottom" onBack={ask} class={styles.zone}>
-        {mode === 'touch' && (
-          <PageTop mode={mode} title={t('handoff.receive.title')} onBack={goBack} inside />
-        )}
+        {mode === 'touch' && <PageTop mode={mode} title={say('title')} onBack={goBack} inside />}
         {mode === 'desktop' && (
           <div class={styles.back}>
             <Button

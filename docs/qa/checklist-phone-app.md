@@ -4,13 +4,13 @@ For the owner, about 30 minutes, with **Salon staging**. Answer **yes** or **no*
 
 **Keep private:** no picture of an account's page. Pictures go to the orchestrator, never into an issue or a pull request: the repository is public.
 
-**Not in this app yet, so not a fault:** receiving accounts from another device (only a TV can), Import library, subtitles from a file, the small floating window, sound with the screen off.
+**Not in this app yet, so not a fault:** Import library, subtitles from a file, the small floating window, sound with the screen off.
 
 | # | Do this | You should see | Yes / no |
 |---|---|---|---|
 | 1 | **Install.** Turn on "USB debugging" in the phone's Developer options, connect it to the laptop, accept its question. The orchestrator installs when you say so | "Salon staging" among the apps | |
 | 2 | **Open it** | Salon's first page; nothing under the clock or the camera | |
-| 3 | **Your account:** Add an account (*Ajouter un compte*). Paste your provider's message or link, or type it, then Check account (*Vérifier le compte*). Close the app, open it again | The account is accepted, and still there after | |
+| 3 | **Your accounts, from this phone's browser:** Receive from another device (*Recevoir depuis un autre appareil*). The first time it asks for the home server's address: type the one you open in the browser, with its port if it has one; Salon starts again, press Receive once more. Keep the code in mind, open Salon **in the browser**, then Accounts → Send to TV (*Comptes → Envoyer vers la TV*), type the code, tick All (*Tous*), send. Go back to the app, and press Keep (*Garder*). Then close the app, open it again | The same code when you come back to the app, or the accounts already there; all of them kept, and still there after. By hand works too: Add an account (*Ajouter un compte*) | |
 | 4 | **A channel:** open one in Live TV, then change channel five times, quickly | Picture and sound in a few seconds; the last one plays | |
 | 5 | **A film:** start one, go to its middle with the bar | It goes on from there, lips and sound together | |
 | 6 | **Sound and subtitles:** in a film that has several, change one, then the other | Each change is there, and the film goes on | |

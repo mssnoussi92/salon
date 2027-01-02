@@ -13,7 +13,7 @@ const OUT: Readonly<Record<OutReason, string>> = {
 
 export const handoffSendFr = {
   'handoff.send.title': 'Envoyer vers la TV',
-  'handoff.send.code': 'Code affiché sur la TV',
+  'handoff.send.code': 'Code affiché sur l’autre appareil',
   'handoff.send.code.hint': 'Six chiffres',
   'handoff.send.list': 'Comptes à envoyer',
   'handoff.send.all': 'Tous',
@@ -30,12 +30,12 @@ export const handoffSendFr = {
   'handoff.send.submit.none': 'Envoyer les comptes',
   'handoff.send.submit.new': 'Vérifier et envoyer',
   'handoff.send.sending': 'Envoi…',
-  'handoff.send.block.code': 'Saisissez les 6 chiffres affichés sur la TV.',
+  'handoff.send.block.code': 'Saisissez les 6 chiffres du code.',
   'handoff.send.block.tick': 'Cochez au moins un compte.',
   'handoff.send.block.many':
     'Cochez 40 comptes au plus : c’est le maximum qu’un code peut transmettre.',
   'handoff.send.block.wait': 'Trop de codes erronés. Attendez une minute, puis réessayez.',
-  'handoff.send.sent': 'Envoyé. Regardez la TV.',
+  'handoff.send.sent': 'Envoyé. Regardez l’autre appareil.',
   'handoff.send.sent.count': (n: number) =>
     plural('fr', n, {
       one: '1 compte envoyé.',
@@ -45,11 +45,11 @@ export const handoffSendFr = {
     'Il n’a pas pu être enregistré aussi sur cet appareil. Vous pouvez l’ajouter dans Comptes.',
   'handoff.send.done': 'Terminé',
   'handoff.send.code.wrong':
-    'Ce code ne fonctionne pas. Vérifiez les 6 chiffres sur la TV : un code est valable 10 minutes et ne sert qu’une fois.',
+    'Ce code ne fonctionne pas. Vérifiez ses 6 chiffres : un code est valable 10 minutes et ne sert qu’une fois.',
   'handoff.send.refused': 'L’assistant du serveur de la maison ne répond pas. Rien n’a été envoyé.',
   'handoff.send.retry': 'Réessayer',
   'handoff.send.unsure':
-    'Le serveur de la maison n’a pas répondu, mais la TV a peut-être reçu votre envoi. Regardez d’abord la TV. S’il n’y a rien, revenez en arrière sur la TV, choisissez de nouveau Recevoir depuis mon téléphone, puis saisissez ici le nouveau code.',
+    'Le serveur de la maison n’a pas répondu, mais l’autre appareil a peut-être reçu votre envoi. Regardez-le d’abord. S’il n’y a rien, revenez en arrière sur l’autre appareil, choisissez de nouveau Recevoir…, puis saisissez ici le nouveau code.',
   'handoff.send.unreadable': (n: number) =>
     plural('fr', n, {
       one: 'Les identifiants enregistrés d’un compte coché ne peuvent plus être lus sur cet appareil, donc rien n’a été envoyé. Il est maintenant décoché : remplacez ses identifiants dans Comptes pour l’envoyer.',
@@ -59,10 +59,10 @@ export const handoffSendFr = {
   'handoff.send.many':
     'Un code transmet 40 comptes au plus, donc rien n’a été envoyé. Décochez-en quelques-uns.',
   'handoff.send.foot':
-    'Ils passent par le serveur de la maison, qui les supprime dès que la TV les a reçus.',
+    'Ils passent par le serveur de la maison, qui les supprime dès que l’autre appareil les a reçus.',
   'handoff.send.asking': 'Connexion au serveur de la maison…',
-  'handoff.send.none': 'L’envoi vers une TV passe par le serveur de la maison',
+  'handoff.send.none': 'L’envoi de comptes passe par le serveur de la maison',
   'handoff.send.none.secondary':
-    'L’assistant de Salon sur le serveur de la maison ne répond pas, donc cet appareil ne peut pas envoyer de comptes vers une TV. Sur la TV, vous pouvez toujours saisir les informations.',
+    'L’assistant de Salon sur le serveur de la maison ne répond pas, donc cet appareil ne peut pas envoyer de comptes. Sur l’autre appareil, vous pouvez toujours saisir les informations.',
   'handoff.send.none.ok': 'OK',
 } satisfies typeof handoffSendEn;

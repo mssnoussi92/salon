@@ -40,7 +40,7 @@ export interface OnboardingDeps {
   readonly problem: ReadableStore<WelcomeProblem | null>;
   /**
    * **Receive from my phone** (US-05a; 05 §4.1): the TV welcome's first action while the companion
-   * offers the handoff. Absent: never.
+   * offers the handoff; in the Android app a key of the phone's too (AND-03e). Absent: never.
    */
   readonly receive?: ReceiveEntry;
   /** The home server (05 §4.1). Absent: none is expected. */
@@ -196,8 +196,9 @@ export interface AccountSession {
 export interface AccountFormDeps {
   readonly session: AccountSession;
   /**
-   * **Receive from my phone** (US-05a; 05 §4.2): the TV add form's button above the fields while
-   * the companion offers the handoff; never in replace mode. Absent: never.
+   * **Receive from my phone** (US-05a; 05 §4.2): the button above the add form's fields, on a TV and
+   * in the Android app (AND-03e), while the companion offers the handoff; never in replace mode.
+   * Absent: never.
    */
   readonly receive?: ReceiveEntry;
   /** **Save and send to TV** on the check card (US-05b; 05 §4.2), never on TV. Absent: never. */

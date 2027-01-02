@@ -1,8 +1,9 @@
 // What the Android app keeps for its page, as start.ts and platform.ts put it together (AND-03b): the
-// logins in the Keystore alone, and the library given back to a WebView that lost its storage. Against the
-// fake app, like start.test.ts; the parts have their own tests (platform-android/src/{secrets,library}).
-import { createLibrarySecretStore, openLibraryDb } from '@salon/core/app';
-import type { SalonNativePort } from '@salon/core/ports';
+// logins in the Keystore alone, the library given back to a WebView that lost its storage, and the accounts
+// that this phone's browser sends while the app is hidden (AND-03e). Against the fake app, like
+// start.test.ts; the parts have their own tests (platform-android/src/{secrets,library}, core/app/handoff).
+import { BOOT_MARKER_KEY, createLibrarySecretStore, openLibraryDb } from '@salon/core/app';
+import type { HandoffEnvelope, NativeHttpResult, SalonNativePort } from '@salon/core/ports';
 import { createFakeSalonNative, type FakeSalonNative } from '@salon/test-fixtures/salon-native';
 import { createWebClock } from '@salon/platform-web';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
@@ -15,8 +16,11 @@ import {
 import type { App } from '../app.ts';
 import { screenName, warmUpScreens, WELCOME } from '../screens.test-support.ts';
 import type { WebSession } from '../session.ts';
+import { SERVER_KEY } from './platform.ts';
 import { startAndroid } from './start.ts';
 
+// The Android app's words and entries: read as the modules load, so before them (ui/src/assets.d.ts).
+vi.hoisted(() => void vi.stubEnv('SALON_ANDROID', '1'));
 vi.mock('../platform/index.ts', () => import('./platform.ts'));
 vi.mock('../platform/companion-base.ts', () => import('./platform.ts'));
 warmUpScreens();
@@ -37,6 +41,7 @@ beforeEach(() => {
   vi.stubGlobal('fetch', () => Promise.resolve(new Response('', { status: 404 })));
 });
 afterEach(async () => {
+  vi.useRealTimers();
   await stop();
   native.dispose();
   localStorage.clear();
@@ -211,4 +216,108 @@ it('the only login that Android lost: the account stays, and Salon says so witho
   expect(session.active.get()).toBeNull();
   expect(session.problem.get()).not.toBeNull();
   expect(inDatabase(storage, 'accounts')).toHaveLength(1);
+});
+
+/** The home server of these tests: one code at a time, whose accounts are read once (ADR-0012). */
+function homeServer() {
+  const features = {
+    handoff: true,
+    searchIndex: false,
+    relay: false,
+    sync: false,
+    catalogueCache: false,
+    qaSink: false,
+  };
+  const capabilities = { apiVersion: 1, buildId: 'test', serverTime: 0, features, appOrigins: {} };
+  const server = {
+    code: 'none',
+    polls: 0,
+    sent: null as HandoffEnvelope | null,
+    http(): NativeHttpResult {
+      server.code = server.code === 'none' ? '482913' : '135790';
+      const session = { code: server.code, pollToken: 'token', expiresAt: Date.now() + 600_000 };
+      return {
+        ok: true,
+        status: 200,
+        finalUrl: 'http://salon.example/',
+        body: JSON.stringify(session),
+      };
+    },
+    fetch(_path: string, init: RequestInit): Promise<Response> {
+      const url = new Headers(init.headers).get('X-Salon-Url') ?? '';
+      let [status, body]: [number, unknown] = [200, capabilities];
+      if (url.includes('/handoff/')) {
+        server.polls += 1;
+        [status, body] = [204, ''];
+        if (!url.endsWith(server.code)) [status, body] = [404, { error: 'unknown-code' }];
+        else if (server.sent !== null) [status, body] = [200, server.sent];
+        if (status === 200) server.sent = null;
+      }
+      const headers = { 'X-Salon-Status': String(status), 'X-Salon-Final-Url': url };
+      return Promise.resolve(new Response(JSON.stringify(body), { status: 200, headers }));
+    },
+  };
+  return server;
+}
+
+const text = (): string => document.body.textContent ?? '';
+const press = (label: string): void => {
+  const found = [...document.querySelectorAll('button')].find((b) =>
+    b.textContent?.includes(label),
+  );
+  if (found === undefined) throw new Error(`no "${label}" in: ${text()}`);
+  found.click();
+};
+
+/** S04 with its code, on a phone that knows its home server; the test moves the clock from here. */
+async function receiving() {
+  const server = homeServer();
+  native = createFakeSalonNative({ ui: 'touch', http: () => server.http() });
+  localStorage.setItem(BOOT_MARKER_KEY, JSON.stringify({ v: 1, installId: 'x' }));
+  localStorage.setItem(SERVER_KEY, 'http://salon.example');
+  vi.stubGlobal('fetch', (path: string, init: RequestInit) => server.fetch(path, init));
+  vi.useFakeTimers({ now: Date.now() });
+  const starting = start(createMemoryStorage());
+  await vi.advanceTimersByTimeAsync(100);
+  const { log } = await starting;
+  await vi.waitFor(() => press('Receive from another device'));
+  await vi.waitFor(() => expect(text()).toContain('482 913'));
+  return { server, log };
+}
+
+it('keeps what this phone’s browser sent while the app was hidden, asked for as it comes back', async () => {
+  const { server, log } = await receiving();
+  // The code is typed in the browser. Android freezes the hidden page: no timer of its runs.
+  native.home();
+  await vi.advanceTimersByTimeAsync(0);
+  const asked = server.polls;
+  const account = {
+    sourceType: 'xtream' as const,
+    config: { baseUrl: FIELDS.server },
+    secrets: LOGIN,
+    nickname: 'Example',
+  };
+  server.sent = { v: 2, enc: 'none', accounts: [account] };
+
+  native.comeBack();
+  await vi.advanceTimersByTimeAsync(0);
+  expect(server.polls).toBe(asked + 1);
+  expect(text()).toContain('1 account received');
+  await vi.waitFor(() => press('Keep 1 account'));
+  await vi.waitFor(() => expect(logins()).toEqual([LOGIN]));
+  expect(JSON.stringify(log.entries())).not.toMatch(/USER|PASS|482913|token/);
+  expect(native.refused).toEqual([]);
+});
+
+it('a code that expired while the app was hidden gives a new one by itself', async () => {
+  const { server } = await receiving();
+  native.home();
+  await vi.advanceTimersByTimeAsync(0);
+  // Eleven minutes in the browser, the page frozen: the home server has forgotten the code.
+  vi.setSystemTime(Date.now() + 11 * 60_000);
+  server.code = 'forgotten';
+  native.comeBack();
+  await vi.advanceTimersByTimeAsync(0);
+  expect(text()).toContain('135 790');
+  expect(text()).not.toContain('This code has expired');
 });

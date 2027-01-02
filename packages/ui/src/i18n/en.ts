@@ -7,6 +7,7 @@ import { accountsEn } from '../features/accounts/messages.en.ts';
 import { browseEn } from '../features/browse/messages.en.ts';
 import { diagnosticsEn } from '../features/diagnostics/messages.en.ts';
 import { errorsEn } from '../features/errors/messages.en.ts';
+import { hereEn } from '../features/handoff/here-messages.en.ts';
 import { receiveEn } from '../features/handoff/receive-messages.en.ts';
 import { handoffSendEn } from '../features/handoff/send-messages.en.ts';
 import { homeServerEn } from '../features/home-server/messages.en.ts';
@@ -50,9 +51,10 @@ export const en = combine(
   handoffSendEn,
   searchEn,
   // The Android app alone: folded away on the web (assets.d.ts).
-  ...((import.meta.env.SALON_ANDROID ? [homeServerEn, playerAppEn] : []) as [
+  ...((import.meta.env.SALON_ANDROID ? [homeServerEn, playerAppEn, hereEn] : []) as [
     typeof homeServerEn,
     typeof playerAppEn,
+    typeof hereEn,
   ]),
 );
 

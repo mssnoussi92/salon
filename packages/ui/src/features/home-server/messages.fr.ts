@@ -4,10 +4,10 @@ import type { homeServerEn } from './messages.en.ts';
 export const homeServerFr = {
   'server.title': 'Serveur de la maison',
   'server.hint':
-    'Cherche dans tout ce que contiennent vos comptes, et envoie un compte du téléphone à la TV.',
+    'Cherche dans tout ce que contiennent vos comptes, et envoie des comptes d’un appareil à l’autre.',
   'server.none': 'Aucun',
   'server.lead':
-    'Le serveur de Salon à la maison permet deux choses\u202f: chercher dans tout ce que contiennent vos comptes, et envoyer un compte du téléphone à la TV. Salon fonctionne aussi sans lui.',
+    'Le serveur de Salon à la maison permet deux choses\u202f: chercher dans tout ce que contiennent vos comptes, et envoyer des comptes d’un appareil à l’autre. Salon fonctionne aussi sans lui.',
 
   'server.address': 'Adresse du serveur de la maison',
   'server.address.hint':

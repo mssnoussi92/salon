@@ -7,7 +7,7 @@ import type { OnboardingDeps, WelcomeProblem } from './types.ts';
 
 export interface WelcomeModel extends ScreenModel {
   readonly problem: ReadableStore<WelcomeProblem | null>;
-  /** The companion offers the handoff: **Receive from my phone** shows on TV (US-05a, 05 §4.1). */
+  /** The companion offers the handoff: **Receive** shows where a device receives (US-05a, 05 §4.1). */
   readonly receiving: ReadableStore<boolean>;
   /** The home server is expected and doesn't answer: **Try again** shows. */
   readonly silent: ReadableStore<boolean>;

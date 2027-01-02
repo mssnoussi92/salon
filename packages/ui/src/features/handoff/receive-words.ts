@@ -10,6 +10,7 @@ import type { MessageKey, Translator } from '../../i18n/types.ts';
 import { statusChip, timeLeft } from '../../shell/header/expiry.ts';
 import { expiryWords, wallLine } from '../accounts/row-words.ts';
 import { errorWords } from '../errors/words.ts';
+import { placeWords, type PlaceWords } from './here.ts';
 
 type Words = Pick<Translator, 't' | 'format'>;
 
@@ -95,11 +96,15 @@ const CANNOT: Partial<Record<ReceivedAccount['result'], MessageKey>> = {
 
 /**
  * The line under a row (05 §4.3.1's table): what Keep does with it, or why it can't be kept. An
- * account already on this TV whose check failed, or got no answer, says that one stays as it is.
+ * account already here whose check failed, or got no answer, says that one stays as it is.
  */
-export function rowLine(row: ReceivedAccount, translator: Translator): string {
+export function rowLine(
+  row: ReceivedAccount,
+  translator: Translator,
+  say: PlaceWords = placeWords('tv', translator),
+): string {
   const { t } = translator;
-  if (row.kept) return t('handoff.receive.kept');
+  if (row.kept) return say('kept');
   if (row.saveError !== null) {
     const title = errorWords(describeError(row.saveError, { tv: false }), translator).title;
     return t('handoff.receive.notsaved', title);
@@ -107,12 +112,12 @@ export function rowLine(row: ReceivedAccount, translator: Translator): string {
   const match = row.updates !== null;
   const cannot = CANNOT[row.result];
   if (cannot !== undefined) {
-    return match ? `${t(cannot)}. ${t('handoff.receive.stays')}` : t(cannot);
+    return match ? `${t(cannot)}. ${say('stays')}` : t(cannot);
   }
   if (row.result === 'no-answer') {
-    return match ? t('handoff.receive.stays') : t('handoff.receive.anyway');
+    return match ? say('stays') : t('handoff.receive.anyway');
   }
-  return match ? t('handoff.receive.updates') : t('handoff.receive.new');
+  return match ? say('updates') : t('handoff.receive.new');
 }
 
 /** The offer's box: "Replace “Trial Monday” (expired) with this account" (ADR-0012 §10). */

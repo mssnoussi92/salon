@@ -4,6 +4,8 @@
 // - TV: **Receive from my phone** first, with the companion (US-05a); **Type it here**; **About**.
 //   Elsewhere, and without the companion: **Add an account**, **Try again** where a home server is
 //   expected and silent (the mark's lamp is out), **About**.
+// - In the Android app a phone and a tablet receive too (AND-03e): **Receive from another device** is on the
+//   page, under the words, so that Add an account keeps its place in the slot when the answer comes late.
 // - The keys are on the table (TV, laptop) or in the slot, About as a line of text under them (phone).
 // - A companion that answers after the screen is drawn adds its key and leaves the focus where it is,
 //   unless no key was pressed yet, or Try again asked for it: then Receive takes it.
@@ -22,6 +24,7 @@ import { useMediaQuery, useTouchLayout } from '../../shell/touch-layout.ts';
 import { Window } from '../../shell/touch/window.tsx';
 import type { ScreenModule, ScreenProps } from '../../shell/types.ts';
 import { useStore } from '../../shell/use-store.ts';
+import { placeWords, receives, useIsPhone } from '../handoff/here.ts';
 import { greetingOf } from '../home/evening.ts';
 import type { OnboardingDeps, WelcomeProblem } from './types.ts';
 import { createWelcomeModel, type WelcomeModel } from './welcome-model.ts';
@@ -36,10 +39,9 @@ const PROBLEM_WORDS = {
 /** The Fold opened: the window on its first page, the words on the second (05 §3.5). */
 const PAGES_QUERY = '(min-width: 744px) and (min-height: 500px)';
 
-/** Receiving on a phone or a laptop is Later (05 §4.1). */
 function useReceiving(model: WelcomeModel): boolean {
   const offered = useStore(model.receiving);
-  return useUiMode() === 'tv' && offered;
+  return receives(useUiMode()) && offered;
 }
 
 /** What the screen says, on the wall or on its own page. */
@@ -49,6 +51,8 @@ function useWords(model: WelcomeModel) {
   const problem = useStore(model.problem);
   const receiving = useReceiving(model);
   const silent = useStore(model.silent);
+  const touch = useUiMode() === 'touch';
+  const phone = useIsPhone(useUiMode());
   const offer = receiving
     ? 'onboarding.welcome.phone'
     : silent
@@ -56,9 +60,13 @@ function useWords(model: WelcomeModel) {
       : 'onboarding.welcome.start';
   // In the Android app Receive shows with a silent server too: it leads to the server's address.
   const next = import.meta.env.SALON_ANDROID && silent ? 'onboarding.welcome.silent' : offer;
+  const here = import.meta.env.SALON_ANDROID && touch && next === 'onboarding.welcome.phone';
   return {
     greeting: t(`home.greeting.${greetingOf(now)}`),
-    sentence: t(problem === null ? next : PROBLEM_WORDS[problem]),
+    sentence:
+      here && problem === null
+        ? t('handoff.here.welcome', phone)
+        : t(problem === null ? next : PROBLEM_WORDS[problem]),
     note: t('onboarding.welcome.note'),
     window: { kind: 'mark', lit: !silent } as const,
   };
@@ -164,7 +172,9 @@ function OnTable({ model }: { readonly model: WelcomeModel }) {
 
 /** Phone and Fold: the window, the words, the keys in the slot under the thumb. */
 function OnPage({ model }: { readonly model: WelcomeModel }) {
-  const { t } = useTranslator();
+  const translator = useTranslator();
+  const { t } = translator;
+  const receiving = useReceiving(model);
   const { greeting, sentence, note, window } = useWords(model);
   const silent = useStore(model.silent);
   const { asking, again } = useAgain(model);
@@ -214,6 +224,16 @@ function OnPage({ model }: { readonly model: WelcomeModel }) {
         <p class={styles.sentence}>{sentence}</p>
         <p class={styles.note}>{note}</p>
         <Rights />
+        {import.meta.env.SALON_ANDROID && receiving && (
+          <FocusZone id="receiving" layout="row" class={styles.receive}>
+            <Button
+              id="receive"
+              icon="phone"
+              label={placeWords('touch', translator)('open')}
+              onPress={() => model.receive()}
+            />
+          </FocusZone>
+        )}
         {!under && (
           <FocusZone id="actions" layout="row" class={styles.pageKeys}>
             {!upright && retry}

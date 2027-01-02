@@ -6,6 +6,9 @@
 //   jumps: a TV's wall clock is often wrong, so the companion's `expiresAt` says nothing to it.
 //   After 3 failed polls in a row the screen says the helper isn't responding; the polling goes on,
 //   and the code comes back with the first answer.
+// - Back in front (`lifecycle`, AND-03e): the page was hidden, its timers late or stopped. The code is asked
+//   for at once, and one that ended meanwhile gives way to a new one by itself. A poll still under way is
+//   left alone: it may hold the accounts, which come once.
 // - What came: read as this build's drafts, or refused whole (`unreadable`). The match by server
 //   and user name comes first, then the checks, in the list's order: 4 at a time, one at a time per
 //   server, each once. They tick, untick and lock the rows, and make the offers to replace.
@@ -82,6 +85,8 @@ interface OpenCode {
   readonly shown: ReceiveState;
   failures: number;
   polling: boolean;
+  /** The app came back, and no poll sent since was answered: if the code is over, nobody saw it end. */
+  back: boolean;
 }
 
 function newRun(): Run {
@@ -176,6 +181,7 @@ export function createReceiver(deps: HandoffServiceDeps): HandoffReceiver {
         shown: { phase: 'waiting', code },
         failures: 0,
         polling: false,
+        back: false,
       };
       log.info('handoff: a code is open');
       state.set(open.shown);
@@ -201,6 +207,7 @@ export function createReceiver(deps: HandoffServiceDeps): HandoffReceiver {
 
   async function poll(mine: Run, current: OpenCode): Promise<void> {
     const sentAt = clock.monotonic();
+    const { back } = current;
     let envelope: HandoffEnvelope | null = null;
     current.polling = true;
     try {
@@ -209,7 +216,7 @@ export function createReceiver(deps: HandoffServiceDeps): HandoffReceiver {
     } catch (caught) {
       if (mine.signal.aborted) return;
       const error = toAppError(caught, 'receive-handoff');
-      if (error.code === 'HANDOFF_CODE_EXPIRED') return endWith({ phase: 'expired' });
+      if (error.code === 'HANDOFF_CODE_EXPIRED') return expire(current);
       if (error.code === 'UNKNOWN') return unreadable(error.details);
       current.failures += 1;
       if (current.failures >= HANDOFF_MAX_FAILED_POLLS) {
@@ -229,11 +236,37 @@ export function createReceiver(deps: HandoffServiceDeps): HandoffReceiver {
     if (left <= 0) {
       // Still not answering: it stays said, and `retry` then asks for a new code.
       if (failing) closeCode();
-      else endWith({ phase: 'expired' });
+      else expire(current);
       return;
     }
     if (!failing) state.set(current.shown);
+    if (back && current.failures === 0) current.back = false;
     pollIn(Math.min(left, Math.max(0, sentAt + HANDOFF_POLL_MS - now)), mine, current);
+  }
+
+  /** The code is over; a new one by itself when the app has just come back. */
+  function expire({ back }: OpenCode): void {
+    endWith({ phase: 'expired' });
+    if (back) void start();
+  }
+
+  /** The code shows again, and is asked for at once. */
+  function askNow(current: OpenCode): void {
+    state.set(current.shown);
+    if (current.polling) return;
+    stopPoll?.();
+    void poll(run, current);
+  }
+
+  function comeBack(): void {
+    if (open !== null) {
+      open.back = true;
+      open.failures = 0;
+      askNow(open);
+      return;
+    }
+    const { phase } = state.get();
+    if (phase === 'expired' || phase === 'unavailable') void start();
   }
 
   function endWith(next: ReceiveState): void {
@@ -495,6 +528,7 @@ export function createReceiver(deps: HandoffServiceDeps): HandoffReceiver {
     publish();
   }
 
+  const stopWatching = deps.lifecycle?.on('visible', comeBack);
   void start();
   return {
     state,
@@ -510,10 +544,7 @@ export function createReceiver(deps: HandoffServiceDeps): HandoffReceiver {
       }
       // The code shows again; one more failed poll says so again.
       open.failures = HANDOFF_MAX_FAILED_POLLS - 1;
-      state.set(open.shown);
-      if (open.polling) return;
-      stopPoll?.();
-      void poll(run, open);
+      askNow(open);
     },
     tick: (key, on) => change((row) => row.key === key, ticked(on)),
     tickAll: (on) => change(() => true, ticked(on)),
@@ -532,6 +563,7 @@ export function createReceiver(deps: HandoffServiceDeps): HandoffReceiver {
     waitForKeep,
     dispose() {
       disposed = true;
+      stopWatching?.();
       restart();
     },
   };

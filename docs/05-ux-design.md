@@ -15,6 +15,7 @@
 - **TV px** means CSS pixels on the 1920×1080 TV design canvas (§3.2). Phone, Fold and desktop values are plain CSS px, which equal points on the iPhone.
 - Placeholders only: `http://provider.example:8080`, `USER`, `PASS`. Names such as "Trial Monday", "Channel A", "FR | News" and "The Long Film Title" are invented examples.
 - The product is called **Salon** (OD-04). The wordmark in the frames is the plain word "Salon".
+- **What changed on 2027-01-02 (`AND-03e`):** in the Android app a phone and a tablet receive accounts too, **Receive from another device** (§4.1, §4.2, §4.3, §4.4): the same S04 in a touch layout, with the words of this device (§4.3.1). S05 keeps its name, **Send to TV**, and says "the other device" of the one that receives (§4.3.2).
 - **What changed on 2027-01-02 (`AND-05b`; [ADR-0021](adr/0021-android-app.md) §4):** in the Android app, the subtitles' look and the size of their letters (§4.11.1), and the words of a film or a channel whose sound this device can't play (§4.18).
 - **What changed on 2027-01-01 (`UI-22`; US-74, OD-34):** films and series by the language they were made in and by year, with one sheet of filters, designed for the TV first: §4.7.1, and its rows in §2.10, §4.15.2, §5.4 and §5.9.
 - **What changed on 2027-01-01 (`AND-03`; [ADR-0021](adr/0021-android-app.md) §3.4):** in the Android app, **Home server**, where its address is typed (§4.12.5), and the ways to it: Receive from my phone (§4.1, §4.3), Search (§4.10). There too, Back on Home leaves without a question, as J5 said (§5.2 row 10), and no sentence names a browser (§7.6).
@@ -286,7 +287,7 @@ These steps, and the loading below, were proved in Chromium 79 with a prototype 
 | `type-body` | 24 / 32 | 16 / 24 | 16 / 24 | 16 / 24 | 400, 600 on keys | Facts at the end of a row, inputs, default text |
 | `type-secondary` | 22 / 30 | 14 / 20 | 14 / 20 | 14 / 20 | 400 | Hints, captions |
 | `type-label` | 22 / 28 | 13 / 16 | 13 / 16 | 13 / 16 | 600 | Badges, chips; tab labels on touch, 400 at rest and 600 when open |
-| `type-numeral-xl` | 64 / 72 | 40 / 48 | 36 / 44 | 40 / 48 | 600, tabular | Number entry. The code of S04 on the wall uses 176 / 196 on TV (`UI-19`) |
+| `type-numeral-xl` | 64 / 72 | 40 / 48 | 36 / 44 | 40 / 48 | 600, tabular | Number entry. The code of S04 on the wall uses 176 / 196 on TV (`UI-19`), and 56 / 64 on the page on touch (`AND-03e`) |
 
 These sizes are set for Rubik.
 
@@ -649,7 +650,7 @@ Every screen of `UI-13b` and later has the same parts, given by the shell (`pack
 | S01 Welcome | *Good evening*, two lines; the mark in the window, its lamp out when the home server doesn't answer | Receive from my phone · Type it here · About | Add an account |
 | S02 Add an account | — (plain stage: the title in the table) | The form in one column of 880; its key at the foot | Check account |
 | S03 Check card | The account's name, "Active", its end | Save account · its name | Save account |
-| S04 Receive | The code; the QR code in the window | What is happening, then the accounts received; Keep them | — |
+| S04 Receive | The code; the QR code in the window | What is happening, then the accounts received; Keep them | In the Android app (`AND-03e`): nothing with the code, then **Keep ‹n› accounts** |
 | S05 Send to TV | — | — (never on a TV) | Send ‹n› accounts |
 | S06 Chooser | a side sheet, with the open category's choices under the accounts (§4.4) | — | a bottom sheet |
 | S07 Accounts | The focused account: name, state, end | Rows, one per account | Add an account |
@@ -773,7 +774,7 @@ Wireframes show layout, order and focus, not final visuals. TV frames represent 
 | S01 | Welcome (first launch) | `#/welcome` | US-01, US-54 | v0.1 (Receive from my phone: round 14, with the companion) | §4.1 | §4.1 |
 | S02 | Add or replace an account (login form) | `#/accounts/new`, `#/accounts/:id/replace` | US-02, US-03, US-08, US-10 | v0.1 | §4.2 | §4.2 |
 | S03 | Account check card | step of S02 | US-04 | v0.1 | §4.2 | §4.2 |
-| S04 | Receive from my phone (TV): the code, then the accounts received | `#/receive` | US-05 | **Round 14**, with the companion (OD-16) | §4.3.1 | — |
+| S04 | Receive from my phone (TV; in the Android app a phone and a tablet too, `AND-03e`): the code, then the accounts received | `#/receive` | US-05 | **Round 14**, with the companion (OD-16) | §4.3.1 | §4.3.1 |
 | S05 | Send to TV (phone, tablet, desktop; also the QR page) | `#/send?code=` | US-05 | **Round 14**, with the companion (OD-16) | — | §4.3.2 |
 | S06 | Account chooser and switcher (popover or sheet): **All accounts** first with two or more saved accounts | layer on any top-level screen | US-07, US-09, US-69 | v0.1 | §4.4 | §4.4 |
 | S07 | Accounts manager | `#/accounts` | US-06, US-08 | v0.1 | §4.4 | §4.4 |
@@ -801,12 +802,13 @@ Wireframes show layout, order and focus, not final visuals. TV frames represent 
 **The look** (OD-22)
 - **TV:** the wall says *Good evening* (the hour's greeting, §2.12) in `type-wall-1`, then two lines: "Salon has no account yet. Your phone can send it yours." and, smaller, "Salon is a player: it comes with no channels and no films." The window holds the mark. The table (768) holds **Receive from my phone** (focused; only with the companion), **Type it here**, and **About** as a third key; under them, small, "You are responsible for having the rights to the sources you add." Back leaves as it does from Home (§5.2 row 10). **Without the companion** the lamp of the mark is out, the line is "Your home server doesn't answer. You can type an account here." where a companion is expected, else "Add your provider account to start."; the keys are **Add an account**, **Try again** where one is expected, and **About** last. Expected: the last ask got no answer or an error. A 404 says there is no home server: no Try again. **In the Android app** Receive from my phone is there without a server too, and while it is silent: it opens Home server, where its address is typed (§4.12.5).
 - **Laptop:** the same on its own wall, without Receive: **Add an account** first, and "Add your provider account to start."
-- **Fold and phone:** the window with the mark, the greeting under it, the same lines, **Add an account** in the slot, and **About** as a line of text on the page. They don't receive either: the laptop's line.
+- **Fold and phone:** the window with the mark, the greeting under it, the same lines, **Add an account** in the slot, and **About** as a line of text on the page. In a browser they don't receive either: the laptop's line. **In the Android app** they do (`AND-03e`): **Receive from another device** is a key on the page, under the words, with a line of its own. Add an account keeps the slot, so that no key moves under the thumb when the home server answers late.
 
 | English | Français |
 |---|---|
 | Salon has no account yet. Your phone can send it yours. | Salon n’a encore aucun compte. Votre téléphone peut lui envoyer les vôtres. |
 | Add your provider account to start. | Ajoutez le compte de votre fournisseur pour commencer. |
+| *The app on a phone:* Salon has no account yet. Another device, or this phone’s browser, can send it yours. (on a tablet and the Fold opened: this device’s browser) | Salon n’a encore aucun compte. Un autre appareil, ou le navigateur de ce téléphone, peut lui envoyer les vôtres. (le navigateur de cet appareil) |
 | Your home server doesn’t answer. You can type an account here. | Le serveur de la maison ne répond pas. Vous pouvez saisir un compte ici. |
 | Salon is a player: it comes with no channels and no films. | Salon est un lecteur : il n’apporte ni chaîne ni film. |
 | Type it here | Saisir ici |
@@ -814,7 +816,7 @@ Wireframes show layout, order and focus, not final visuals. TV frames represent 
 **Rules**
 - **Nothing but the actions, the mark and three lines** (US-01 AC1): no other image. Without the companion **Add an account** is focused.
 - **With the companion** (`capabilities.features.handoff`, round 14, OD-16), TV mode has **Receive from my phone**, first and focused. **Without the companion the button isn't there** and the screen is the two-action one (US-05 AC7). If the companion's answer comes after the screen is drawn, the button is added and the focus stays where it is, unless nobody has pressed a key yet: then it goes to the button.
-- **The form is always a page of its own** (`UI-19`), on the phone and the laptop too: until then the welcome held it there. Receiving on a phone or a laptop is Later: round 14 sends from them only.
+- **The form is always a page of its own** (`UI-19`), on the phone and the laptop too: until then the welcome held it there. A phone's or a laptop's browser only sends. In the Android app a phone and a tablet receive too (`AND-03e`): the app has a storage of its own, so the accounts of the browser beside it aren't there.
 - The disclaimer line is the short version of PRD §7 L6. About carries the full text.
 
 Pictures: [`tv-welcome`](design/tv-welcome.webp), [`tv-welcome-no-server`](design/tv-welcome-no-server.webp).
@@ -840,7 +842,7 @@ Pictures: [`tv-welcome`](design/tv-welcome.webp), [`tv-welcome-no-server`](desig
 - **Show password** shows it for 30 s or until the screen is left (US-10 AC2).
 - **Replace mode** (`#/accounts/:id/replace`): the title reads "Replace details for “Trial Monday”" (the nickname in `<bdi>`). The check card's main button becomes **Replace**. A different host shows the warning from US-08 AC3, with **Save as a new account** focused.
 - **The add form, on a server where a saved account has lost its login** (`AND-03b`): the card says "“Papa” uses this server too, but its login was lost. Salon can't tell whether it is this account.", in French "« Papa » utilise aussi ce serveur, mais ses identifiants ont été perdus. Salon ne peut pas savoir si c'est ce compte." Two keys: **Save as a new account** (focused, with its name's field above), then **Replace “Papa”**.
-- **In TV mode, with the companion** (round 14), the add form shows **Receive from my phone** above the fields. It's one Up from the server field, which keeps the initial focus. It isn't in replace mode, and it isn't there without the companion.
+- **In TV mode, with the companion** (round 14), the add form shows **Receive from my phone** above the fields. It's one Up from the server field, which keeps the initial focus. It isn't in replace mode, and it isn't there without the companion. In the Android app a phone and a tablet have it at the same place, **Receive from another device** (`AND-03e`).
 - **Before the handoff is on the household's server, and as a second way after it:** the server field fills all three fields from a full provider link pasted into it, in TV mode too (OD-16 item 5). A phone's remote-control app with a keyboard can paste that link. UNVERIFIED on the CHiQ.
 - The check runs once per press. **No automatic retry after a refused login** (US-04 AC2).
 - **After Save account,** the language step (S20, §4.17) opens when this provider host has no content-language choice yet; otherwise Home opens (US-04 AC7, US-63 AC1).
@@ -855,13 +857,14 @@ Accounts that come from the phone don't use this card: they have their own list,
 **The look** (OD-22)
 - **TV, the code:** the wall says "On your phone, scan this, or type this code in Salon", then the code alone, very large (176 / 196), in two groups of three. The QR code fills the window (ink on linen, quiet zone kept). The table says what is happening, with the phone icon: "Waiting for your phone", then "9 min left", and one key, **Type it with the remote**.
 - **TV, the accounts received:** the wall says how many came ("4 accounts received") and one line under it: "Choose the ones to keep on this TV." while the remote is on the keys, the account's name, state and end while it is on a row or its box; the table (376) holds the rows with their boxes and, at its foot, the focused key **Keep 4 accounts**. The rules, the states and the words of §4.3.1 hold. **A TV that has no account yet** keeps what it receives by itself once every account has answered Active, Home opens, and a notice says how many and which (J11, §5.4; the rules are in §4.3.1).
+- **Fold and phone in the Android app, the same S04** (`AND-03e`): no wall, so the words are on the page and the code is large under them; the QR code only where there is room, on a tablet and the Fold opened; then the accounts received, with **Keep 4 accounts** in the slot (§4.3.1).
 - **Fold and phone, Send to TV:** the accounts are rows with a tick box; **Send 4 accounts** is the slot's main key, with the number in it. The code is typed in one field of six digits (§2.16) that opens the number pad.
 
 **Release: round 14** (`ONB-05`, `SRV-19`, US-05; OD-16), with the companion ([ADR-0012](adr/0012-phone-to-tv-account-handoff.md)). (Rewritten 2026-12-21, `DOC-0012b`: one or several accounts in one go.)
 
 **Purpose:** move the accounts saved on the phone to the TV with a one-time code, several at once, so nobody types a password with a remote (US-05).
 
-**Only where the companion answers.** Every entry point below depends on `capabilities.features.handoff`. Without a companion (a 404, an error such as a 502, or no answer when the app starts) **none of them is shown**, on the TV or the phone: no disabled button and no reason to read, just today's screens. Nothing in the app leads to `#/send` then, but its address can still be opened, typed by hand or from a TV's QR code. It opens Send to TV, which says **Sending to a TV needs the home server** and why, with **OK** to Accounts, or to Welcome with no saved account (words in §4.3.2). `#/receive` typed by hand opens Salon as usual: today `#/send` is the only address the app reads when it starts. **The Android app** is the exception, on the TV: without an address, or while the server at it is silent, Receive from my phone shows and opens Home server (§4.12.5).
+**Only where the companion answers.** Every entry point below depends on `capabilities.features.handoff`. Without a companion (a 404, an error such as a 502, or no answer when the app starts) **none of them is shown**, on the TV or the phone: no disabled button and no reason to read, just today's screens. Nothing in the app leads to `#/send` then, but its address can still be opened, typed by hand or from a TV's QR code. It opens Send to TV, which says **Sending accounts needs the home server** and why, with **OK** to Accounts, or to Welcome with no saved account (words in §4.3.2). `#/receive` typed by hand opens Salon as usual: today `#/send` is the only address the app reads when it starts. **The Android app** is the exception, on every device: without an address, or while the server at it is silent, its Receive shows and opens Home server (§4.12.5).
 
 **Where it's offered**
 
@@ -871,6 +874,7 @@ Accounts that come from the phone don't use this card: they have their own list,
 | TV | The account form, S02 in TV mode (§4.2); the chooser's **Add account** row opens it | A button above the fields |
 | TV | Accounts (§4.4) | Next to **Add account**; one Left or Right away |
 | TV | The sheet of Home's expiry line (§4.5) and the "Account expired" panel (§4.14.2) | Between **Replace** and **Switch account** |
+| Phone, tablet, **in the Android app only** (`AND-03e`) | Welcome (§4.1); the add form, above the fields (§4.2); Accounts, before **Send to TV** (§4.4) | **Receive from another device** |
 | Phone, tablet, desktop | Accounts (§4.4) | **Send to TV**, a top action; also in each account's menu, with that account ticked |
 | Phone, tablet, desktop | The check card (§4.2) | **Save and send to TV** |
 | Phone | The QR code on the TV | `#/send?code=…`, the code filled in |
@@ -941,6 +945,25 @@ Accounts that come from the phone don't use this card: they have their own list,
 | The notice, on a TV that had no account | ‹5› accounts kept on this TV: ‹name›, ‹name›, ‹name› and ‹2› others. To remove one: Settings → Accounts. | ‹5› comptes gardés sur cette TV : ‹nom›, ‹nom›, ‹nom› et ‹2› autres. Pour en retirer un : Réglages → Comptes. |
 | Back's question | Leave without keeping them? · The accounts you received won't be saved on this TV. · **Keep choosing** · Leave | Quitter sans les garder ? · Les comptes reçus ne seront pas enregistrés sur cette TV. · **Continuer à choisir** · Quitter |
 
+**On a phone and a tablet, in the Android app** (`AND-03e`). The same screen, rules and words as above, except:
+- **The usual case is one phone:** its browser has the accounts, and the app beside it has none. So the page says where to type the code, with the names of our own screens, and the code is large enough to be remembered from one app to the next. **Type the details instead** is on the page; nothing is in the slot.
+- **The QR code** shows under the code on a tablet and the Fold opened, for another phone: a phone can't scan its own screen.
+- **The app is hidden while the code is typed.** The code stays the same as long as it is valid. Back in front, the app asks the home server at once, and what was sent is there. A code that expired meanwhile gives a new one by itself, without a word; one that expires in front of the person says so, as on the TV.
+- **The accounts received:** the page scrolls whole, with **Check again** at its end. A row is stacked, as in Accounts: the name and the result, the host and the end, then what Keep does. **Keep ‹3› accounts** is in the slot; it waits there during the checks, and the page says why when nothing is ticked.
+- **It always waits for Keep,** on a device without an account too: J11 is the TV's, where each press costs.
+
+| Where | English | Français |
+|---|---|---|
+| The button that opens it | Receive from another device | Recevoir depuis un autre appareil |
+| The page's name | Receive accounts | Recevoir des comptes |
+| What to do with the code | Open Salon in this phone’s browser or on another device, go to Accounts → Send to TV, and type this code (on a tablet and the Fold opened: this device’s browser) | Ouvrez Salon dans le navigateur de ce téléphone ou sur un autre appareil, allez dans Comptes → Envoyer vers la TV, et tapez ce code (le navigateur de cet appareil) |
+| Under the QR code | Another phone can scan this instead. | Un autre téléphone peut aussi le scanner. |
+| Waiting | Waiting for your accounts | On attend vos comptes |
+| What came can't be read | Salon couldn’t read what was sent. | Salon n’a pas pu lire ce qui a été envoyé. |
+| The line under the count | Keep it on this device? · Choose the ones to keep on this device. | Le garder sur cet appareil ? · Choisissez ceux à garder sur cet appareil. |
+| Under an account it has | Already on this device: its details will be updated · The one on this device stays as it is. | Déjà sur cet appareil : ses identifiants seront mis à jour · Celui de cet appareil reste tel quel. |
+| Back's question | … won’t be saved on this device. | … ne seront pas enregistrés sur cet appareil. |
+
 **Focus (TV)**
 
 ```mermaid
@@ -972,16 +995,16 @@ Pictures: [`tv-receive`](design/tv-receive.webp), [`tv-accounts-received`](desig
 - The phone doesn't check saved accounts again before it sends them; the TV checks each one. Up to 40 accounts go at once (`HANDOFF_MAX_ACCOUNTS`).
 - **Send a new account instead ›** is the second way: the three fields with smart paste (§4.2), for an account this device doesn't have. It's checked here first (`ONB-06`), then sent. **Save it on this phone too** is ticked in the app and unticked on the QR page in Safari.
 - **The iPhone's camera opens Safari, not the Home Screen app,** and Safari has its own storage: the QR page sees no saved account there, so it opens on the new-account form, with a line that says where the saved ones are. On an Android phone the camera usually opens the browser Salon was used in, so the list shows. UNVERIFIED on both.
-- **The main button** counts: **Send ‹3› accounts**. It stays disabled until the code is complete and at least one account is ticked, and says which is missing. After it: **"Sent. Look at the TV."**, with **Done**.
+- **The main button** counts: **Send ‹3› accounts**. It stays disabled until the code is complete and at least one account is ticked, and says which is missing. After it: **"Sent. Look at the other device."**, with **Done**.
 - **A code that doesn't work** (mistyped, expired or already used; the server can't tell which) keeps the ticks, clears the code and puts the cursor back in it. Five wrong codes in a minute block this device for one minute (US-05 AC5).
-- **When sending fails, the words say only what is sure.** The helper **refused** (503): nothing was sent, the ticks and the code stay, and **Try again** sends again. **No answer** in 10 s, or a connection lost on the way: the accounts may be on the TV already, and a code works once ([`03-architecture.md`](03-architecture.md) §6.2). So there is no Try again and no "Nothing was sent": the person looks at the TV first. The ticks (or the fields) stay and the code is cleared, ready for a new code if nothing is there.
+- **When sending fails, the words say only what is sure.** The helper **refused** (503): nothing was sent, the ticks and the code stay, and **Try again** sends again. **No answer** in 10 s, or a connection lost on the way: the accounts may be there already, and a code works once ([`03-architecture.md`](03-architecture.md) §6.2). So there is no Try again and no "Nothing was sent": the person looks at the other device first. The ticks (or the fields) stay and the code is cleared, ready for a new code if nothing is there.
 - The foot line says where the accounts go. Passwords are never shown here.
 
 | Where | English | Français |
 |---|---|---|
 | The action, and the title | Send to TV | Envoyer vers la TV |
 | On the check card | Save and send to TV | Enregistrer et envoyer vers la TV |
-| The code | Code shown on the TV | Code affiché sur la TV |
+| The code (the receiver may be a phone, `AND-03e`) | Code shown on the other device | Code affiché sur l’autre appareil |
 | The list | Accounts to send | Comptes à envoyer |
 | The first row | All | Tous |
 | An account that is out | Expired: it can't be sent · Disabled: it can't be sent · Login refused: it can't be sent | Expiré : impossible de l’envoyer · Désactivé : impossible de l’envoyer · Accès refusé : impossible de l’envoyer |
@@ -990,16 +1013,16 @@ Pictures: [`tv-receive`](design/tv-receive.webp), [`tv-accounts-received`](desig
 | The iPhone's QR page | Your saved accounts are in Salon on your Home Screen: Accounts → Send to TV. | Vos comptes enregistrés sont dans Salon, sur votre écran d’accueil : Comptes → Envoyer vers la TV. |
 | The main button | Send 1 account · Send ‹3› accounts | Envoyer 1 compte · Envoyer ‹3› comptes |
 | … for a new account | Check and send | Vérifier et envoyer |
-| … disabled | Enter the 6 digits shown on the TV. · Tick at least one account. | Saisissez les 6 chiffres affichés sur la TV. · Cochez au moins un compte. |
+| … disabled | Enter the 6 digits of the code. · Tick at least one account. | Saisissez les 6 chiffres du code. · Cochez au moins un compte. |
 | While sending | Sending… | Envoi… |
-| Sent | Sent. Look at the TV. · ‹3› accounts sent. · Done | Envoyé. Regardez la TV. · ‹3› comptes envoyés. · Terminé |
-| A code that doesn't work | This code doesn't work. Check the 6 digits on the TV: a code lasts 10 minutes and works once. | Ce code ne fonctionne pas. Vérifiez les 6 chiffres sur la TV : un code est valable 10 minutes et ne sert qu’une fois. |
+| Sent | Sent. Look at the other device. · ‹3› accounts sent. · Done | Envoyé. Regardez l’autre appareil. · ‹3› comptes envoyés. · Terminé |
+| A code that doesn't work | This code doesn't work. Check its 6 digits: a code lasts 10 minutes and works once. | Ce code ne fonctionne pas. Vérifiez ses 6 chiffres : un code est valable 10 minutes et ne sert qu’une fois. |
 | Too many wrong codes | Too many wrong codes. Wait a minute, then try again. | Trop de codes erronés. Attendez une minute, puis réessayez. |
 | The helper refuses it (503) | The home server's helper isn't responding. Nothing was sent. · Try again | L’assistant du serveur de la maison ne répond pas. Rien n’a été envoyé. · Réessayer |
-| No answer, or the connection was lost | The home server didn't answer, but the TV may have what you sent. Look at the TV first. If nothing is there, go back on the TV, choose Receive from my phone again, then enter the new code here. | Le serveur de la maison n’a pas répondu, mais la TV a peut-être reçu votre envoi. Regardez d’abord la TV. S’il n’y a rien, revenez en arrière sur la TV, choisissez de nouveau Recevoir depuis mon téléphone, puis saisissez ici le nouveau code. |
+| No answer, or the connection was lost | The home server didn't answer, but the other device may have what you sent. Look at it first. If nothing is there, go back on that device, choose Receive… again, then enter the new code here. | Le serveur de la maison n’a pas répondu, mais l’autre appareil a peut-être reçu votre envoi. Regardez-le d’abord. S’il n’y a rien, revenez en arrière sur l’autre appareil, choisissez de nouveau Recevoir…, puis saisissez ici le nouveau code. |
 | `#/send` opened from its address, before the companion has answered | Asking the home server… | Connexion au serveur de la maison… |
-| … without the companion (§4.3) | Sending to a TV needs the home server · Salon's helper on your home server isn't answering, so this device can't send accounts to a TV. On the TV, you can still type the details. · OK | L’envoi vers une TV passe par le serveur de la maison · L’assistant de Salon sur le serveur de la maison ne répond pas, donc cet appareil ne peut pas envoyer de comptes vers une TV. Sur la TV, vous pouvez toujours saisir les informations. · OK |
-| The foot line | They go through your home server, which deletes them as soon as the TV has them. | Ils passent par le serveur de la maison, qui les supprime dès que la TV les a reçus. |
+| … without the companion (§4.3) | Sending accounts needs the home server · Salon's helper on your home server isn't answering, so this device can't send accounts. On the other device, you can still type the details. · OK | L’envoi de comptes passe par le serveur de la maison · L’assistant de Salon sur le serveur de la maison ne répond pas, donc cet appareil ne peut pas envoyer de comptes. Sur l’autre appareil, vous pouvez toujours saisir les informations. · OK |
+| The foot line | They go through your home server, which deletes them as soon as the other device has them. | Ils passent par le serveur de la maison, qui les supprime dès que l’autre appareil les a reçus. |
 
 **Focus and order:** ‹ Back · code · All · each account · Send a new account instead · Send. On the desktop, Tab follows that order, Space ticks and Enter in the code field moves to the list. On touch the main button is in the slot, with why it waits under it, and it stands over the keyboard. Rows are 56 px tall, without boxes, and tap anywhere on the row to tick. **Tablet and desktop:** the same column, 480 px wide, centred. Once sent, Back is **Done**.
 
@@ -1062,7 +1085,7 @@ Pictures: [`tv-receive`](design/tv-receive.webp), [`tv-accounts-received`](desig
 - One row per account, in the user's order: nickname, partly hidden host, status chip, countdown or "No expiry", and "In use" on the active one (US-06 AC1).
 - OK on a row (TV) or tapping it (phone) opens the **account menu**: **Use this account** · **Replace details…** · **Status** · **Rename** · **Delete**. With the companion (round 14), the phone, tablet and desktop menu adds **Send to TV** after Status: S05 opens with that account ticked (§4.3.2). (amended 2026-12-21, OD-16: the TV's menu gets no "Receive replacement from phone"; **Receive from my phone** covers it, with its offer to replace an account that is out.) **Use this account** makes it the account in use and keeps the chooser's view: under All accounts its channels and films then come first (ADR-0020 §9.3).
 - Delete asks for confirmation, with **Cancel** focused: "Delete “Backup” from this device? Favourites and progress for its server are kept." (US-06 AC3).
-- Top action: **Add account**. With the companion (round 14), TV mode adds **Receive from my phone** before it, and the phone, the tablet and the desktop add **Send to TV** after it (on touch it is on the page, over the rows, since Add account is in the slot). Without the companion only **Add account** is there.
+- Top action: **Add account**. With the companion (round 14), TV mode adds **Receive from my phone** before it, and the phone, the tablet and the desktop add **Send to TV** after it (on touch it is on the page, over the rows, since Add account is in the slot). In the Android app a phone and a tablet have **Receive from another device** there too, before Send to TV (`AND-03e`). Without the companion only **Add account** is there.
 - Statuses refresh on opening, at most once every 30 s per account (US-06 AC4). A row being refreshed keeps its old values and shows "Checking…" in tertiary text.
 
 ```text
@@ -2658,7 +2681,7 @@ Both rows show only with **two or more saved accounts** ([ADR-0020](adr/0020-sev
 ```
 
 #### 4.12.5 Home server, in the Android app (`AND-03`; ADR-0021 §3.4)
-On the web the page comes from the home server, so there is nothing to ask. The Android app starts without one and has no address of its own, so the person types it, when a feature needs it: Settings → Accounts → **Home server** (`#/settings/server`), **Receive from my phone** on a TV (§4.1, §4.3), **Type the server’s address** in Search (§4.10).
+On the web the page comes from the home server, so there is nothing to ask. The Android app starts without one and has no address of its own, so the person types it, when a feature needs it: Settings → Accounts → **Home server** (`#/settings/server`), **Receive from my phone** on a TV and **Receive from another device** on a phone (§4.1, §4.3), **Type the server’s address** in Search (§4.10).
 
 - **The page** has the account form's look (§4.2): the title, what the server gives, one field, one key (in the slot on touch). On the TV the field is focused without its keyboard, OK opens it, and its Done asks the server at once; with the field emptied, Done only goes to the key. The field is high enough to stay above the keyboard.
 - **As little typing as possible:** the name or the numbers are enough. Without `http://` or `https://` both are asked, and `http` wins when both answer. Without a port it is the usual one (80, 443); another one is typed. The placeholder is `salon.example` and nothing else.
@@ -2668,8 +2691,8 @@ On the web the page comes from the home server, so there is nothing to ask. The 
 | Where | English | Français |
 |---|---|---|
 | The title, the row | Home server | Serveur de la maison |
-| The row's line | Searches everything your accounts have, and sends an account from your phone to your TV. | Cherche dans tout ce que contiennent vos comptes, et envoie un compte du téléphone à la TV. |
-| The page's first line | Salon’s server at home makes two things possible: searching everything your accounts have, and sending an account from your phone to your TV. Salon plays without it too. | Le serveur de Salon à la maison permet deux choses : chercher dans tout ce que contiennent vos comptes, et envoyer un compte du téléphone à la TV. Salon fonctionne aussi sans lui. |
+| The row's line | Searches everything your accounts have, and sends accounts from one device to another. | Cherche dans tout ce que contiennent vos comptes, et envoie des comptes d’un appareil à l’autre. |
+| The page's first line | Salon’s server at home makes two things possible: searching everything your accounts have, and sending accounts from one device to another. Salon plays without it too. | Le serveur de Salon à la maison permet deux choses : chercher dans tout ce que contiennent vos comptes, et envoyer des comptes d’un appareil à l’autre. Salon fonctionne aussi sans lui. |
 | The field | Address of the home server · The one that opens Salon in a browser at home. Salon adds http by itself. | Adresse du serveur de la maison · Celle qui ouvre Salon dans un navigateur à la maison. Salon ajoute http tout seul. |
 | The key | Use this server · Asking the server… · Use no server | Utiliser ce serveur · Connexion au serveur… · N’utiliser aucun serveur |
 | It answered | Salon’s server answered. Salon starts again with it… | Le serveur de Salon a répondu. Salon redémarre avec lui… |
@@ -2898,7 +2921,7 @@ Empty rows on Home are hidden, never shown empty. Elsewhere, an empty area says 
 | **Leave the app** (Back on Home or Welcome, in a browser only: the Android app leaves at once, §5.2 row 10) | Leave Salon? | **Stay** · Leave | Back = Stay. UNVERIFIED: what "Leave" can do in a TV browser tab; if the browser can't close the page, "Leave" is replaced by the hint "Press the Home button on your remote to leave." (US-12 AC3) |
 | **Stream-link warning** (first external open per device) | This link contains your account password. Only open it in apps you trust. | **Continue** · Cancel · check box "Don't show this again" | US-45 AC4 |
 | **Category options** (⋯ in the toolbar, or long press on the phone) | ‹Category name› | **Hide this category** · Cancel | After hiding, the next category is selected and a toast says "Action is hidden. Settings → Content languages brings it back." (US-48 AC2). Hiding is the same as unticking the category in S20 |
-| **Leaving received accounts** (Back on S04 once accounts have arrived) | Leave without keeping them? The accounts you received won't be saved on this TV. | **Keep choosing** · Leave | §4.3.1. Back = Keep choosing |
+| **Leaving received accounts** (Back on S04 once accounts have arrived) | Leave without keeping them? The accounts you received won't be saved on this TV (a phone: on this device). | **Keep choosing** · Leave | §4.3.1. Back = Keep choosing |
 | **Delete account** | Delete “‹nickname›” from this device? Favourites and progress for its server are kept. | **Cancel** · Delete | Destructive action never focused first |
 | **Different server on replace** | Different server: favourites and progress from ‹pro•••:8080› won't match. | **Save as a new account** · Replace anyway | US-08 AC3 |
 | **Update available** (the line on Home only, §4.5, never during playback) | A new version of Salon is ready. | **Reload now** · **Not now**, in its sheet | US-62 AC4 |
@@ -3623,7 +3646,7 @@ The target is WCAG 2.2 AA where it applies (PRD §5.7). What must be measured, a
 - **Toggles** use `aria-pressed` ("Favourite, on"). **Switches** use `role="switch"` ("Français, on"). **S20 review rows** are check boxes named from the category and its state ("FR | News, shown").
 - **Language of parts** (PRD §5.7): the root `lang` follows the interface language; language names (Français, العربية, English) and the S20 switches carry their own `lang`, so VoiceOver switches voice. Language chips are read by their spoken names (§4.18).
 - **Seek bar:** `role="slider"` with `aria-valuetext` such as "42 minutes 10 seconds of 1 hour 52 minutes".
-- **Announcements:** status changes (toasts, "Reconnecting…", search result counts, "Sent. Look at the TV.") go to a polite live region. Player and check-card errors use `role="alert"`. **Countdowns are not live regions**, so they don't speak every minute.
+- **Announcements:** status changes (toasts, "Reconnecting…", search result counts, "Sent. Look at the other device.") go to a polite live region. Player and check-card errors use `role="alert"`. **Countdowns are not live regions**, so they don't speak every minute.
 - **Codes** are read digit by digit ("Code: 4 8 2, 9 1 3").
 - **Route changes:** on touch and desktop the screen title is focused and read; on TV the initial focus rule applies (§5.4).
 - **Dialogs and sheets:** `role="dialog"`, `aria-modal`, labelled by their title; focus trapped and returned on close.
@@ -3678,7 +3701,7 @@ The target is WCAG 2.2 AA where it applies (PRD §5.7). What must be measured, a
 
   Durations and countdowns come from catalogue strings with plurals, because `Intl.DurationFormat` doesn't exist in Chromium 79. UNVERIFIED (G0b): that the LG browser and the CHiQ WebView carry French `Intl` data; where one doesn't, the catalogue supplies the French day and month abbreviations.
 - **Provider text** (titles, names, plots) gets `dir="auto"` and is wrapped in `<bdi>` inside an interface sentence ("Replace details for “‹nickname›”"), so Arabic and mixed titles display correctly in both interfaces (US-61 AC4). In lists and grids, the name is an inline `<bdi>` inside a block with the interface direction, so all rows line up on one side.
-- **The Android app has its own words** where a browser's sentence speaks of itself (`AND-03`): "this browser" is "this device" or "this app" ("cet appareil", "cette application"), and "reload the page" is "close Salon and open it again" ("fermez Salon et rouvrez-le"). The key **Reload** is **Start Salon again** ("Redémarrer Salon"). This document gives the browser's words; the app's are beside them in the catalogues.
+- **The Android app has its own words** where a browser's sentence speaks of itself (`AND-03`): "this browser" is "this device" or "this app" ("cet appareil", "cette application"), and "reload the page" is "close Salon and open it again" ("fermez Salon et rouvrez-le"). The key **Reload** is **Start Salon again** ("Redémarrer Salon"). This document gives the browser's words; the app's are beside them in the catalogues. A browser is named only where one is meant: the page that sends the accounts (§4.3.1), the home server's address (§4.12.5).
 - **Language names** are written in their own language: Français, العربية, English (S20 switches, track orders, track menus, the interface-language menu). "Subtitled" and every other word follow the interface language.
 - **Sentence case** everywhere; no all-caps.
 

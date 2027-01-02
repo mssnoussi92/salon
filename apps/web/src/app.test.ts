@@ -2386,7 +2386,7 @@ describe('Send to TV (US-05b; 05 §4.3; ADR-0012 §11)', () => {
     page.location.hash = `#/send?code=${CODE}`;
     await start(page);
     await vi.waitFor(
-      () => expect(document.body.textContent).toContain('Sending to a TV needs the home server'),
+      () => expect(document.body.textContent).toContain('Sending accounts needs the home server'),
       FIRST_CHUNK,
     );
     expect(codeField()).toBeNull();
@@ -2419,7 +2419,7 @@ describe('Send to TV (US-05b; 05 §4.3; ADR-0012 §11)', () => {
     );
     button('Send 1 account').click();
     await vi.waitFor(
-      () => expect(document.body.textContent).toContain('Sent. Look at the TV.'),
+      () => expect(document.body.textContent).toContain('Sent. Look at the other device.'),
       FIRST_CHUNK,
     );
     const puts = companion.requests.filter((request) => request.url.includes('/handoff/'));

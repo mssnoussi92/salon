@@ -865,6 +865,7 @@ export async function startApp(browser: Browser, parts: AppParts): Promise<App |
           known: homeServer.origin() !== null,
           silent: companion.silent,
         },
+        lifecycle,
       }),
   });
   // The account form (US-02), its check card's Save and send to TV with the companion (US-05b).

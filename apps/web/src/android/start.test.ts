@@ -295,51 +295,57 @@ it('forgets the home server with the rest, after Reset app', async () => {
   expect(requests).toEqual([]);
 });
 
-it('a TV without a home server: Receive leads to its address, which is kept, and Salon starts again', async () => {
-  const { reload } = await start({ ui: 'tv' });
-  await vi.waitFor(() => expect(screenName()).toBe(WELCOME));
-  const button = (label: string) =>
-    vi.waitFor(() => {
-      const found = [...document.querySelectorAll('button')].find((b) => b.textContent === label);
-      if (found === undefined) throw new Error(`no "${label}"`);
+it.each([
+  ['tv', 'Receive from my phone'],
+  ['touch', 'Receive from another device'],
+] as const)(
+  'a %s without a home server: “%s” leads to its address, which is kept, and Salon starts again',
+  async (ui, receive) => {
+    const { reload } = await start({ ui });
+    await vi.waitFor(() => expect(screenName()).toBe(WELCOME));
+    const button = (label: string) =>
+      vi.waitFor(() => {
+        const found = [...document.querySelectorAll('button')].find((b) => b.textContent === label);
+        if (found === undefined) throw new Error(`no "${label}"`);
+        return found;
+      });
+    (await button(receive)).click();
+    const input = await vi.waitFor(() => {
+      const found = document.querySelector('input');
+      if (found === null) throw new Error('no field');
       return found;
     });
-  (await button('Receive from my phone')).click();
-  const input = await vi.waitFor(() => {
-    const found = document.querySelector('input');
-    if (found === null) throw new Error('no field');
-    return found;
-  });
-  vi.stubGlobal('fetch', (path: string, init: RequestInit) => {
-    const url = new Headers(init.headers).get('X-Salon-Url') ?? '';
-    requests.push(`${path} ${url}`);
-    const body = JSON.stringify({
-      apiVersion: 1,
-      buildId: 'test',
-      serverTime: 0,
-      features: {
-        handoff: true,
-        searchIndex: false,
-        relay: false,
-        sync: false,
-        catalogueCache: false,
-        qaSink: false,
-      },
-      appOrigins: {},
+    vi.stubGlobal('fetch', (path: string, init: RequestInit) => {
+      const url = new Headers(init.headers).get('X-Salon-Url') ?? '';
+      requests.push(`${path} ${url}`);
+      const body = JSON.stringify({
+        apiVersion: 1,
+        buildId: 'test',
+        serverTime: 0,
+        features: {
+          handoff: true,
+          searchIndex: false,
+          relay: false,
+          sync: false,
+          catalogueCache: false,
+          qaSink: false,
+        },
+        appOrigins: {},
+      });
+      const headers = { 'X-Salon-Status': '200', 'X-Salon-Final-Url': url };
+      return Promise.resolve(new Response(body, { status: 200, headers }));
     });
-    const headers = { 'X-Salon-Status': '200', 'X-Salon-Final-Url': url };
-    return Promise.resolve(new Response(body, { status: 200, headers }));
-  });
-  input.value = 'salon.example';
-  input.dispatchEvent(new Event('input', { bubbles: true }));
-  (await button('Use this server')).click();
-  await vi.waitFor(() => expect(reload).toHaveBeenCalledTimes(1), { timeout: 3_000 });
-  expect(requests).toEqual([
-    '/native/ http://salon.example/api/v1/capabilities',
-    '/native/ https://salon.example/api/v1/capabilities',
-  ]);
-  expect(localStorage.getItem(android.SERVER_KEY)).toBe('http://salon.example');
-});
+    input.value = 'salon.example';
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+    (await button('Use this server')).click();
+    await vi.waitFor(() => expect(reload).toHaveBeenCalledTimes(1), { timeout: 3_000 });
+    expect(requests).toEqual([
+      '/native/ http://salon.example/api/v1/capabilities',
+      '/native/ https://salon.example/api/v1/capabilities',
+    ]);
+    expect(localStorage.getItem(android.SERVER_KEY)).toBe('http://salon.example');
+  },
+);
 
 /** The bridge, whose answers wait until `open` says so. */
 function held(app: SalonNativePort, open: Promise<void>): SalonNativePort {

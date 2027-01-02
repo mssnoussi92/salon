@@ -12,8 +12,8 @@ export const RECEIVE_FROM_FORM = `${RECEIVE_PATH}?from=form`;
 
 /**
  * What a screen needs to offer **Receive from my phone** (05 §4.3 "Where it's offered"): the route,
- * and whether to show it at all. In TV mode only (US-05 AC1; receiving on a phone or a laptop is
- * Later, 05 §4.1).
+ * and whether to show it at all. Only where a device receives (./here.ts): a TV (US-05 AC1), and in the
+ * Android app a phone and a tablet (AND-03e).
  */
 export interface ReceiveEntry {
   readonly path: string;

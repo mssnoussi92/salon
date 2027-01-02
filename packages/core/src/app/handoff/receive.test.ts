@@ -235,6 +235,133 @@ describe('the companion stops answering (US-05 AC7; 03 §6.2)', () => {
   });
 });
 
+// The same phone types the code in its browser meanwhile: the app is hidden, its timers late or stopped
+// (`clock.advance` once: what fell due runs once, as it does when a page wakes up).
+describe('the app comes back in front (AND-03e)', () => {
+  /** The companion has no session for the receiver's code any more: its next poll gets a 404. */
+  const forget = (h: TestHandoff) => void h.companion.codes.push('000000');
+
+  it('asks for the same code at once: what was sent meanwhile is there, without a wait', async () => {
+    const h = await setupHandoff();
+    const receiver = h.service.receive();
+    await h.pass(2_500);
+    h.companion.waiting = envelopeOf(sentAccount('USER1'), sentAccount('USER2'));
+    h.comeBack();
+    await flush();
+    expect(h.companion.polls).toEqual([2_000, 2_500]);
+    expect(h.companion.codes).toHaveLength(1);
+    expect(listOf(receiver).accounts).toHaveLength(2);
+    // Received: coming back again changes nothing.
+    h.comeBack();
+    await flush();
+    expect(listOf(receiver).accounts).toHaveLength(2);
+    receiver.dispose();
+  });
+
+  it('keeps the code that nothing came on, and its two seconds', async () => {
+    const h = await setupHandoff();
+    const receiver = h.service.receive();
+    await h.pass(3_000);
+    h.comeBack();
+    await flush();
+    expect(receiver.state.get()).toEqual({ phase: 'waiting', code: '482913' });
+    await h.pass(2_000);
+    expect(h.companion.polls).toEqual([2_000, 3_000, 5_000]);
+    receiver.dispose();
+  });
+
+  it('leaves the poll under way alone: it may hold the accounts', async () => {
+    const h = await setupHandoff();
+    const receiver = h.service.receive();
+    let open: () => void = () => undefined;
+    h.companion.gate = {
+      promise: new Promise<void>((resolve) => (open = resolve)),
+      resolve: () => undefined,
+      reject: () => undefined,
+    };
+    await h.pass(2_000);
+    h.comeBack();
+    await flush();
+    expect(h.companion.polls).toEqual([2_000]);
+    h.companion.waiting = envelopeOf(sentAccount('USER1'));
+    h.companion.gate = null;
+    open();
+    await flush();
+    expect(receiver.state.get().phase).toBe('received');
+    receiver.dispose();
+  });
+
+  it('a code that ended while nobody looked gives way to a new one by itself', async () => {
+    const h = await setupHandoff();
+    const receiver = h.service.receive();
+    await h.pass(2_000);
+    await h.pass(10 * MINUTE);
+    expect(receiver.state.get()).toEqual({ phase: 'expired' });
+    h.comeBack();
+    await flush();
+    expect(receiver.state.get()).toEqual({ phase: 'waiting', code: '482914' });
+    expect(receiver.secondsLeft.get()).toBe(600);
+    receiver.dispose();
+  });
+
+  it('so does one that the companion has forgotten, when the sleeping device’s clock gives it time', async () => {
+    const h = await setupHandoff();
+    const receiver = h.service.receive();
+    await h.pass(2_000);
+    forget(h);
+    h.comeBack();
+    await flush();
+    expect(receiver.state.get()).toEqual({ phase: 'waiting', code: '482915' });
+    expect(receiver.secondsLeft.get()).toBe(600);
+    receiver.dispose();
+  });
+
+  it('a code that ends in sight says so, as on a TV, long after the app came back', async () => {
+    const h = await setupHandoff();
+    const receiver = h.service.receive();
+    await h.pass(2_000);
+    h.comeBack();
+    await h.pass(2_000);
+    forget(h);
+    await h.pass(2_000);
+    expect(receiver.state.get()).toEqual({ phase: 'expired' });
+    await h.pass(10_000);
+    expect(receiver.state.get()).toEqual({ phase: 'expired' });
+    receiver.dispose();
+  });
+
+  it('a network that wakes up after the app: the code shows meanwhile, and one that is over is still replaced', async () => {
+    const h = await setupHandoff();
+    const receiver = h.service.receive();
+    await flush();
+    h.companion.failure = fail('COMPANION_UNAVAILABLE', 'receive-handoff');
+    await h.pass(8_000);
+    expect(receiver.state.get().phase).toBe('unavailable');
+    h.comeBack();
+    await flush();
+    expect(receiver.state.get()).toEqual({ phase: 'waiting', code: '482913' });
+    h.companion.failure = null;
+    forget(h);
+    await h.pass(2_000);
+    expect(receiver.state.get()).toEqual({ phase: 'waiting', code: '482915' });
+    receiver.dispose();
+  });
+
+  it('no code for want of a network: one is asked for again; closed, nothing is', async () => {
+    const h = await setupHandoff();
+    h.companion.failure = fail('DEVICE_OFFLINE', 'receive-handoff');
+    const receiver = h.service.receive();
+    await flush();
+    expect(receiver.state.get().phase).toBe('unavailable');
+    h.companion.failure = null;
+    h.comeBack();
+    await flush();
+    expect(receiver.state.get()).toEqual({ phase: 'waiting', code: '482913' });
+    receiver.dispose();
+    expect(h.comeBack()).toBe(0);
+  });
+});
+
 describe('what came can’t be read (ADR-0012 §3)', () => {
   it('says so and keeps nothing, and a new code works', async () => {
     const h = await setupHandoff();

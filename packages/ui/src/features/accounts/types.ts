@@ -104,8 +104,8 @@ export interface AccountsDeps {
   /** The account form (US-02, then US-04's check card): **Add account** opens it. */
   readonly add: string;
   /**
-   * **Receive from my phone** (US-05a; 05 §4.4): before Add account in TV mode, while the
-   * companion offers the handoff. Absent: never.
+   * **Receive from my phone** (US-05a; 05 §4.4): before Add account in TV mode, and on touch in the
+   * Android app (AND-03e), while the companion offers the handoff. Absent: never.
    */
   readonly receive?: ReceiveEntry;
   /** The same form in its replace mode for one account (US-08): **Replace details…** opens it. */
