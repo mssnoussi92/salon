@@ -3,7 +3,7 @@
     <!-- The wall's darkest colour (tokens.css): the first frame already has it. -->
     <color name="night">#07030D</color>
     <color name="words">#FFF3EC</color>
-    <!-- Under the subtitles: `--color-veil-mid` of the page. -->
+    <!-- Under the subtitles: the page's color-veil-mid (tokens.css). -->
     <color name="band">#B812051C</color>
 
     <style name="Salon" parent="android:Theme.Material.NoActionBar">
