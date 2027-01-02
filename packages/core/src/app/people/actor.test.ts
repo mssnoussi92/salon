@@ -173,6 +173,23 @@ describe('B6: the films with an actor, of several accounts', () => {
     },
   );
 
+  it('one told the first part of its films, and its index is gone at the next opening: still sorting', async () => {
+    const s = await setupPeople({
+      1: { 'FR | Films': filmsFrom(1_000, 250, 2025) },
+      2: { 'FR | Films': [film(2, 1700)] },
+    });
+    const first = await s.actor(MARCHELIN);
+    expect(rowsOf(first).movie.number).toBeNull();
+    first.close();
+    s.have.delete(1);
+    s.built.set(2, 2);
+    const visit = await s.actor(MARCHELIN, 2_000);
+    visit.need('movie', 150);
+    await passing(s.t, 2_000);
+    expect(filmsIn(visit)).toHaveLength(101);
+    expect(rowsOf(visit).movie.number).toBe('sorting');
+  });
+
   it('an index that is written again between two pages gives no title twice', async () => {
     const s = await setupPeople({ 1: { 'FR | Films': filmsFrom(1_000, 150, 2026) } });
     const visit = await s.actor(MARCHELIN);
@@ -554,6 +571,20 @@ describe('an actor’s page that is closed', () => {
       expect(filmsIn(visit)).toHaveLength(152);
       expect(yearsIn(visit).slice(0, 4)).toEqual([2026, 2025, 2024, 2024]);
       expect(rowsOf(visit).movie.number).toBe(152);
+    });
+
+    it('an account that had failed the last time isn’t waited for: its films go last', async () => {
+      const s = await setupPeople({
+        1: { 'FR | Films': [film(1, 2000)] },
+        2: { 'FR | Films': [film(2, 2026)] },
+      });
+      s.answer.status = (n) => (n === 2 ? 500 : undefined);
+      (await s.actor(MARCHELIN, 2_000)).close();
+      s.answer.status = () => undefined;
+      const visit = s.service.actor(personOf(MARCHELIN));
+      visit.settle();
+      await passing(s.t, 2_000);
+      expect(yearsIn(visit)).toEqual([2000, 2026]);
     });
 
     it('a Back, which doesn’t: no card moves', async () => {

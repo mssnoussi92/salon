@@ -266,9 +266,9 @@ export function createSmartList({
 
   /** Cards that may not move: those up to the last one on screen, and the first `kept`. */
   const stillNow = (kept: number): number => Math.min(shown.length, Math.max(held, kept));
-  /** Its cards weren't put in: who settled the list is still owed that. */
+  /** Its cards weren't put in: who settled a list with `lateLast` is still owed that. */
   const owe = ({ settles }: Join): void => {
-    isToSettle ||= settles;
+    isToSettle ||= settles && lateLast;
   };
 
   /**
@@ -278,6 +278,8 @@ export function createSmartList({
   function update(): void {
     // At first the accounts are shown together (DESIGN.md §6).
     if (!isLate && parts.some(isBeginning)) {
+      // Without `lateLast` the first cards stay where they are, whenever the accounts answer (US-72).
+      if (!lateLast) isToSettle = false;
       show();
       return;
     }

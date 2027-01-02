@@ -120,8 +120,12 @@ export interface ActorVisit {
   hold(kind: TitleKind, count: number): void;
   /**
    * Every card takes its place by its year, also one that came late. For a page that is opened anew; after
-   * a Back the cards are as they were left. When the accounts are being asked, it is done with what they
-   * answer: until then the cards stay where they are.
+   * a Back the cards are as they were left.
+   * - When the accounts are all asked anew, since an index was made again, it is done with what they answer:
+   *   until then the cards stay where they are. That can be as late as the film database answers, so the
+   *   page says `hold` as soon as somebody may press a card.
+   * - Else it is done at once. It doesn't wait for an account that is asked again by itself, as one that had
+   *   failed: its films go last, and take their places at the next `settle`.
    */
   settle(): void;
   /** Asks again whoever didn't answer. */

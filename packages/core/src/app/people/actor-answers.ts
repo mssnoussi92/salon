@@ -125,6 +125,8 @@ export function createActorAnswers(
 
     of(kind, account) {
       const { id, libraryKey } = account;
+      // It is read from the start: what it told at the last opening may have been a part of it.
+      said[kind].delete(id);
       const library = createAccountLibrary(deps, account, kind);
       const pages = createIndexPages(true);
 
