@@ -1,8 +1,13 @@
 // The actors on the device over the accounts and the indexes of ../salon/indexes.test-support.ts (US-75,
 // UI-23), imported by tests only. Every title and every person is invented (ADR-0024 §9: nothing of the
 // film database's is given to an agent or written in a test).
-import { itemKeyOf, type SmartKind } from '../../domain/index.ts';
-import { writable, type CompanionClient, type ServerCapabilities } from '../../ports/index.ts';
+import { fail, itemKeyOf, type SmartKind } from '../../domain/index.ts';
+import {
+  writable,
+  type CompanionClient,
+  type ServerCapabilities,
+  type TitlesPage,
+} from '../../ports/index.ts';
 import { personOf, setupIndexed, type IndexedOptions } from '../salon/indexes.test-support.ts';
 import { passing, type Panel, type Title } from '../salon/titles.test-support.ts';
 import type { BuildPlan } from '../search/types.ts';
@@ -63,6 +68,12 @@ export async function setupPeople(
   const plan = writable<BuildPlan>([]);
   /** Whose build was refused or has failed. */
   const refused = new Set<number>();
+  /** How often an account's index was looked for: nobody does for ever. */
+  const looked = { times: 0 };
+  /** What an index answers, changed. */
+  const edit = { page: (page: TitlesPage): TitlesPage => page };
+  /** Whose category lists can't be read. */
+  const unread = new Set<number>();
   const home = { asks: 0, says: capabilities };
   /** Who was asked about whom: `cast 1 1000`, `person 1`. */
   const asked: string[] = [];
@@ -81,9 +92,21 @@ export async function setupPeople(
     const service = createPeople({
       ...t.deps,
       view: t.view,
-      catalogues: t.catalogues,
+      catalogues: {
+        of(id) {
+          const all = t.catalogues.of(id);
+          if (!unread.has(t.number(id))) return all;
+          return {
+            ...all,
+            categories: () => Promise.reject(fail('PROVIDER_UNREACHABLE', 'load-categories')),
+          };
+        },
+      },
       indexes: {
-        ...s.indexes,
+        refOf(id) {
+          looked.times += 1;
+          return s.indexes.refOf(id);
+        },
         plan,
         canBeMade: (id) => !refused.has(t.number(id)),
       },
@@ -93,7 +116,7 @@ export async function setupPeople(
         await Promise.resolve();
         s.said.set(home.says);
       },
-      index: s.index,
+      index: { titles: async (...asks) => edit.page(await s.index.titles(...asks)) },
       people,
       limits: { maxCopies: 10_000, ...limits },
     });
@@ -113,6 +136,9 @@ export async function setupPeople(
     ...s,
     plan,
     refused,
+    looked,
+    edit,
+    unread,
     home,
     asked,
     start,

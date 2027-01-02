@@ -14,6 +14,7 @@ import {
   NAMESAKE,
   PEOPLE,
   rowsOf,
+  SAMIR,
   setupPeople,
   STRANGER,
   watchCards,
@@ -86,6 +87,42 @@ describe('B6: the films with an actor, of several accounts', () => {
     expect(s.askedTitles()).toEqual([
       ...['1 movie 0', '1 series 0', '2 movie 0', '2 series 0', '3 movie 0', '3 series 0'],
     ]);
+  });
+
+  it('and without its adult lists, which it may show elsewhere; nor a title that is in one of them too', async () => {
+    const s = await setupPeople({
+      1: {
+        'FR | Films': [film(1, 2019), film(2, 2026)],
+        'AR | Films': [film(3, 2020)],
+        'FR | ADULTS XXX': [film(7, 2023)],
+      },
+    });
+    const library = s.t.choices.of(s.t.key(1));
+    await library.setSelection({ fr: true, ar: false, en: true, sub: true });
+    await library.setShowAdult(true);
+    s.edit.page = (page) => ({
+      ...page,
+      items: page.items.map((one) => (one.id === '2' ? { ...one, categoryIds: ['1', '3'] } : one)),
+    });
+    const visit = await s.actor(MARCHELIN);
+    expect(s.questions.map(({ request }) => request.excludeCategoryIds)).toEqual([
+      ['2', '3'],
+      ['2', '3'],
+    ]);
+    expect(filmsIn(visit)).toEqual(['Example 1 (2019)']);
+  });
+
+  it('series alone: nobody says "none" before they are there', async () => {
+    const s = await setupPeople({
+      1: { 'FR | Séries': [filmWith(MARCHELIN, 1, 2020, { only: 'series' })] },
+    });
+    const visit = s.service.actor(personOf(MARCHELIN));
+    const seen: string[] = [];
+    visit.state.subscribe(({ titles }) => seen.push(titles.s));
+    await passing(s.t, 1_000);
+    expect([...new Set(seen)]).toEqual(['loading', 'ready']);
+    expect(rowsOf(visit).movie).toEqual({ cards: [], number: 0, isComing: false });
+    expect(rowsOf(visit).series.number).toBe(1);
   });
 
   it('a list of 250 is asked for a part at a time: no number before it was read to the end', async () => {
@@ -179,6 +216,18 @@ describe('B6: the films with an actor, of several accounts', () => {
     expect(filmsIn(visit)).toEqual(['Example 2 (2026)', 'Example 1 (2020)']);
   });
 
+  it('one row has its films, and nobody has answered for the other: shown after 1.5 s', async () => {
+    const s = await setupPeople({ 1: { 'FR | Films': [film(1, 2020)] } });
+    s.answer.ms = () => (s.questions.slice(-1)[0]?.request.kind === 'series' ? 8_000 : 20);
+    const visit = await s.actor(MARCHELIN, 1_400);
+    expect(titlesOf(visit)).toEqual({ s: 'loading' });
+    await passing(s.t, 300);
+    expect(rowsOf(visit).movie.number).toBe(1);
+    expect(rowsOf(visit).series).toEqual({ cards: [], number: null, isComing: true });
+    await passing(s.t, 8_000);
+    expect(rowsOf(visit).series).toEqual({ cards: [], number: 0, isComing: false });
+  });
+
   it('the first 503 is about the person: no other account is asked', async () => {
     const panels = Object.fromEntries(
       Array.from({ length: 12 }, (_, at) => [at + 1, { 'FR | Films': [film(at + 1, 2020)] }]),
@@ -197,6 +246,9 @@ describe('B6: the films with an actor, of several accounts', () => {
       who: PEOPLE[MARCHELIN],
       titles: { s: 'failed', why: 'film-database-silent' },
     });
+    const { times } = s.looked;
+    await passing(s.t, 1_000);
+    expect(s.looked.times).toBe(times);
     // Try again.
     s.answer.isDatabaseSilent = false;
     visit.retry();
@@ -272,6 +324,23 @@ describe('what is missing on an actor’s page (B5)', () => {
     expect(titlesOf(await s.actor(MARCHELIN))).toEqual({ s: 'empty', why: 'untold' });
   });
 
+  it('what an account hides can’t be read: its films aren’t asked for', async () => {
+    const s = await setupPeople({ 1: HAS, 2: HAS });
+    s.unread.add(2);
+    const visit = await s.actor(MARCHELIN);
+    expect(s.askedTitles()).toEqual(['1 movie 0', '1 series 0']);
+    expect(copiesIn(s, visit)).toEqual(['1:1']);
+    expect(rowsOf(visit).movie).toMatchObject({ number: null, isComing: false });
+    visit.close();
+    s.unread.add(1);
+    const alone = await s.actor(SAMIR);
+    expect(titlesOf(alone)).toEqual({ s: 'failed', why: 'accounts' });
+    s.unread.clear();
+    alone.retry();
+    await passing(s.t, 1_000);
+    expect(titlesOf(alone)).toEqual({ s: 'empty', why: 'none' });
+  });
+
   it('the home server doesn’t answer', async () => {
     const s = await setupPeople({ 1: HAS, 2: HAS });
     (await s.film(1, '1')).close();
@@ -340,7 +409,7 @@ describe('what is missing on an actor’s page (B5)', () => {
 describe('an actor’s page that is closed', () => {
   it('asks nothing more, and takes back what was on its way', async () => {
     const panels = Object.fromEntries(
-      Array.from({ length: 12 }, (_, at) => [at + 1, { 'FR | Films': [film(at + 1, 2020)] }]),
+      Array.from({ length: 12 }, (_, at) => [at + 1, { 'FR | Films': [film(at + 1, 2001 + at)] }]),
     );
     const s = await setupPeople(panels);
     s.answer.ms = () => 200;
@@ -352,7 +421,24 @@ describe('an actor’s page that is closed', () => {
     // Nothing was drawn, so they are all asked together again: the films are in order.
     const again = await s.actor(MARCHELIN, 5_000);
     expect(rowsOf(again).movie.number).toBe(12);
-    expect(copiesIn(s, again)[0]).toBe('1:1');
+    expect([copiesIn(s, again)[0], copiesIn(s, again)[11]]).toEqual(['12:12', '1:1']);
+  });
+
+  it('asks an account that couldn’t tell again, at the next opening', async () => {
+    const panel = { 'FR | Films': [film(1, 2020)] };
+    const s = await setupPeople(
+      { 1: panel, 2: { 'FR | Films': [film(2, 2026)] } },
+      { sorted: [1] },
+    );
+    const visit = await s.actor(MARCHELIN);
+    expect(rowsOf(visit).movie.number).toBe('sorting');
+    s.sorted.push(2);
+    visit.close();
+    s.askedTitles();
+    const again = await s.actor(MARCHELIN);
+    expect(s.askedTitles()).toEqual(['2 movie 0', '2 series 0']);
+    expect(filmsIn(again)).toEqual(['Example 1 (2020)', 'Example 2 (2026)']);
+    expect(rowsOf(again).movie.number).toBe(2);
   });
 
   it('does nothing more by its old visit, once it was opened again', async () => {
@@ -373,11 +459,11 @@ describe('an actor’s page that is closed', () => {
     const s = await setupPeople({ 1: { 'FR | Films': [film(1, 2020)] } });
     (await s.actor(MARCHELIN)).close();
     s.panels[1] = { 'FR | Films': [film(1, 2020), film(2, 2026)] };
-    await passing(s.t, 11 * 3_600_000);
+    s.t.clock.advance(11 * 3_600_000);
     const before = await s.actor(MARCHELIN);
     expect(filmsIn(before)).toEqual(['Example 1 (2020)']);
     before.close();
-    await passing(s.t, 2 * 3_600_000);
+    s.t.clock.advance(2 * 3_600_000);
     const after = await s.actor(MARCHELIN);
     expect(after.state.get().who).toEqual(PEOPLE[MARCHELIN]);
     expect(filmsIn(after)).toEqual(['Example 2 (2026)', 'Example 1 (2020)']);

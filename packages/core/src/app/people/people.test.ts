@@ -190,6 +190,26 @@ describe('B7: what stays in memory', () => {
     expect(s.askedTitles()).toEqual(['1 movie 0', '1 series 0']);
   });
 
+  it('a page that is open goes on, whatever else is opened; left, it goes with the next one', async () => {
+    const films = Array.from({ length: 60 }, (_, at) => filmWith(MARCHELIN, at + 1, 2_026 - at));
+    const s = await setupPeople(
+      { 1: { 'FR | Films': films } },
+      { limits: { kept: 1, maxCopies: 1 } },
+    );
+    const open = await s.actor(MARCHELIN);
+    await s.film(1, '1');
+    await s.actor(SAMIR);
+    expect(rowsOf(open).movie.cards).toHaveLength(40);
+    open.need('movie', 60);
+    await passing(s.t, 500);
+    expect(rowsOf(open).movie).toMatchObject({ number: 60 });
+    open.close();
+    await s.film(1, '3');
+    s.askedTitles();
+    (await s.actor(MARCHELIN)).close();
+    expect(s.askedTitles()).toEqual(['1 movie 0', '1 series 0']);
+  });
+
   it('nothing in the stores of the device, in an export, in a favourite or in a log', async () => {
     const s = await setupPeople({ 1: ONE });
     (await s.film(1, '1')).close();

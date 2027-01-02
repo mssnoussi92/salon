@@ -6,7 +6,7 @@ import { createAsksInTime } from '../salon/asked-often.ts';
 import type { PeopleDeps } from './types.ts';
 
 /** What `question` gives. Rejects with its refusal, and on `signal` also while it hasn't been sent. */
-export type Asks = <T>(question: () => Promise<T>, signal: AbortSignal) => Promise<T>;
+type Asks = <T>(question: () => Promise<T>, signal: AbortSignal) => Promise<T>;
 
 export interface Asking {
   /** Now, whatever else is asked: about one person, or one title. */

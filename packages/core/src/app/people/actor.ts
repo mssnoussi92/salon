@@ -85,7 +85,6 @@ export function createActor(person: PersonId, deps: ActorDeps): Actor {
   let rows: Rows = { movie: NO_ROW, series: NO_ROW };
   /** The rows have been shown. */
   let isDrawn = false;
-  let isOpening = false;
   /** The first answer was `togetherMs` ago: a row that has cards waits for the other no longer. */
   let isOver = false;
   let stopTogether: Unsubscribe | undefined;
@@ -164,7 +163,7 @@ export function createActor(person: PersonId, deps: ActorDeps): Actor {
     isDrawn = hasCards && (isDrawn || isOver || !KINDS.some((kind) => lists[kind].waits()));
     if (isDrawn) return { s: 'ready', rows };
     if (problem !== null) return problem;
-    // What an account has told isn't among the cards yet.
+    // What an account has told isn't among the cards yet: both rows' answers may come at one moment.
     const isJoining = KINDS.some(
       (kind) => standings[kind].includes('told') && visits?.[kind].state.get().s !== 'ready',
     );
@@ -173,7 +172,6 @@ export function createActor(person: PersonId, deps: ActorDeps): Actor {
   }
 
   function draw(): void {
-    if (isOpening) return;
     state.set({ who, titles: visits === null ? (problem ?? LOADING) : titlesNow() });
     deps.onDrawn();
   }
@@ -183,11 +181,9 @@ export function createActor(person: PersonId, deps: ActorDeps): Actor {
   function openLists(): void {
     answers.begin();
     const isTold = KINDS.every((kind) => standingsOf(kind).every((one) => one === 'told'));
-    isOpening = true;
     // Nothing was shown: the accounts are asked together again, so that the films are in order.
     if (!isDrawn && !isTold) for (const kind of KINDS) lists[kind].askAgain();
     visits = { movie: lists.movie.open(), series: lists.series.open() };
-    isOpening = false;
     draw();
   }
 

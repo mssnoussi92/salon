@@ -6,7 +6,7 @@ import type { AnsweringAccount } from '../search/found.ts';
 import type { AccountItem, LibraryChoices } from '../sources/types.ts';
 import type { SmartTitlesDeps } from './types.ts';
 
-export interface LibraryRead {
+interface LibraryRead {
   readonly categories: readonly Category[];
   /** What a title of its index becomes an item with. */
   readonly from: AnsweringAccount;
