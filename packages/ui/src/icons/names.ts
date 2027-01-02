@@ -61,6 +61,8 @@ export const ICON_NAMES = [
   'sources',
   // Search (US-37): it doesn't mirror (UX §7.8).
   'search',
+  // Films and series by language and by year (UI-22): the row that opens the filters.
+  'filter',
 ] as const;
 
 export type IconName = (typeof ICON_NAMES)[number];

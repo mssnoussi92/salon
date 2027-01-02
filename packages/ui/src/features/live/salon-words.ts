@@ -30,7 +30,7 @@ const OF_TITLES: Readonly<Partial<Record<ThemeId, MessageKey & `browse.s${string
 export type NamedRow = Extract<Narrowing, { readonly by: 'country' | 'theme' }>;
 
 /** Each kind's themes alone come here with it (`THEMES_OF`). */
-function themeName(t: Translator['t'], kind: SalonCategory['kind'], about: ThemeId): string {
+export function themeName(t: Translator['t'], kind: SalonCategory['kind'], about: ThemeId): string {
   const ofTitles = kind === 'live' ? undefined : OF_TITLES[about];
   return t(ofTitles ?? (`live.salon.theme.${about}` as ThemeKey));
 }

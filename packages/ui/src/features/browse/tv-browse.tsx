@@ -264,7 +264,8 @@ export function BrowseWall(props: {
         return undefined;
       }
       const entry = rail.shown[at.index];
-      return entry?.salon?.isWay === true ? entry : undefined;
+      // The row of the filters is one too: over it stands what they rule.
+      return entry?.salon?.isWay === true && entry.salon.sign === undefined ? entry : undefined;
     };
     const what = (): WallWords => {
       const other = way();
@@ -304,7 +305,11 @@ export function BrowseWall(props: {
     };
     return (): WallWords => {
       const said = what();
-      const now = model.origins?.say(said, on(model.gridId.get()), on(LANGUAGES)) ?? said;
+      // The other list is none of this rail's.
+      const now =
+        (way() === undefined
+          ? model.origins?.say(said, on(model.gridId.get()), on(LANGUAGES))
+          : undefined) ?? said;
       const facts = [now.facts, around.current.whose ?? ''].filter((each) => each !== '');
       return { ...now, facts: facts.join(' · ') };
     };

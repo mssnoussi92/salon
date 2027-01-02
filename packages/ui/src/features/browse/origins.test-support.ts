@@ -1,23 +1,25 @@
 // Test support for the rail by language and by year (UI-22): a stand-in for the service of core/app/salon/
 // origins, over ./salon.test-support.ts's cards. It answers as the real one: `hold` and `enter` change the
 // state within the call, an entry that didn't change is the same object, and a place opens on the same row
-// when it has it. Each test says what a place has. Placeholders only: every title is made up. Imported by
+// when it has it. With filters every row opens another list, under `‹its ID› ‹the filters›`, and the rows
+// that lists' names make are gone. Each test says what a place has. Placeholders only: every title is made up. Imported by
 // tests only.
 import type {
   OriginEntry,
   OriginEntryId,
+  OriginFilters,
   OriginPlace,
   OriginRail,
   OriginRailState,
   OriginRailVisit,
   OriginRow,
-  SalonEntry,
   SalonRailState,
 } from '@salon/core/app';
+import { NO_FILTERS, ORIGIN_GENRES, TOP_CARDS } from '@salon/core/app';
 import { salonCategoryOf, type ThemeId } from '@salon/core/domain';
 import { writable } from '@salon/core/ports';
 import { together } from './grouped.test-support.ts';
-import { fakeSalonTitles, type FakeSalonTitles } from './salon.test-support.ts';
+import { fakeSalonTitles, type FakeSalonTitles, type FilteredEntry } from './salon.test-support.ts';
 import { sync } from './test-support.tsx';
 import type { BrowseKind, OriginLists, SalonTitleLists } from './types.ts';
 
@@ -74,6 +76,12 @@ const keyOf = (row: OriginRow): string => {
   }
 };
 
+/** ` comedy 7 ar`: what an entry's ID is followed by while they are on. */
+const byThem = ({ genres, ratingMin, availableIn }: OriginFilters): string =>
+  [...genres, ratingMin, availableIn]
+    .flatMap((each) => (each === null ? [] : [` ${String(each)}`]))
+    .join('');
+
 export interface FakeOrigins {
   /** What the screens are given, with today's rail beside it. */
   readonly salon: FakeSalonTitles & SalonTitleLists;
@@ -83,11 +91,18 @@ export interface FakeOrigins {
   readonly rail: () => OriginRail;
   /** The service says something else: another state, or other facts of the same rail. */
   set(state: OriginRailState | Partial<OriginRail>): void;
+  /** Somebody joins or leaves: every entry is made anew, over the same filters. */
+  takePart(facts?: Partial<OriginRail>): void;
+  /** As the screen asks for them, without its presses. */
+  choose(filters: OriginFilters): void;
+  enter(place: OriginPlace): void;
   /** From now on a place has these rows. */
   give(place: OriginPlace, rows: readonly OriginRow[]): void;
   /** Where each visit was opened, in turn, and how many are open. */
   readonly opened: readonly (string | null)[];
   readonly visits: { readonly now: number };
+  /** The filters asked for, in turn. */
+  readonly filtered: readonly OriginFilters[];
   /** What was held, in turn. */
   readonly held: readonly string[];
   readonly retried: { readonly times: number };
@@ -99,7 +114,8 @@ export function fakeOrigins(
   o: {
     readonly kind?: BrowseKind;
     readonly places?: readonly OriginPlace[];
-    /** The row of Arabic that is open at the first opening; All years by default, as the service has it. */
+    /** What is open at the first opening: All years of Arabic by default, as the service has it. */
+    readonly place?: OriginPlace;
     readonly start?: string;
     /** What the service says first; the rail at once when it is absent. */
     readonly first?: OriginRailState;
@@ -114,7 +130,8 @@ export function fakeOrigins(
   const places = o.places ?? PLACES;
   const salon = fakeSalonTitles(o.today);
   const given = new Map<OriginPlace, readonly OriginRow[]>();
-  const known = new Map<string, OriginEntry>();
+  let known = new Map<string, OriginEntry>();
+  let filters = o.facts?.filters ?? NO_FILTERS;
   const id = (place: OriginPlace, row: string): OriginEntryId => `${kind}/from/${place}/${row}`;
 
   function entry(place: OriginPlace, row: OriginRow): OriginEntry {
@@ -130,16 +147,17 @@ export function fakeOrigins(
         where: {},
         narrowBy: [],
         folded: [],
-      } as unknown as SalonEntry;
+        filteredBy: byThem(filters),
+      } as unknown as FilteredEntry;
       made = { id: of, place, row, opens };
       known.set(of, made);
     }
     return made;
   }
   const rowsOf = (place: OriginPlace): readonly OriginEntry[] =>
-    (
-      given.get(place) ?? (place === 'all' ? OF_ALL : place.startsWith('ar/') ? OF_COUNTRY : ROWS)
-    ).map((row) => entry(place, row));
+    (given.get(place) ?? (place === 'all' ? OF_ALL : place.startsWith('ar/') ? OF_COUNTRY : ROWS))
+      .filter(({ by }) => by !== 'theme' || filters === NO_FILTERS)
+      .map((row) => entry(place, row));
 
   const top = entry('all', { by: 'best' });
   const open = (place: OriginPlace, row: string, before?: OriginRail): OriginRail => {
@@ -149,7 +167,6 @@ export function fakeOrigins(
     return {
       places,
       top,
-      filters: { genres: [], ratingMin: null, availableIn: null },
       availableIn: [],
       isAsking: false,
       isSorting: false,
@@ -158,6 +175,7 @@ export function fakeOrigins(
       notes: [],
       ...o.facts,
       ...before,
+      filters,
       place,
       entries,
       open: entries.find((each) => keyOf(each.row) === row) ?? first,
@@ -165,7 +183,7 @@ export function fakeOrigins(
   };
 
   const ready = (at: string | null): OriginRailState => {
-    const [, , ...rest] = (at ?? id('ar', o.start ?? 'all')).split('/');
+    const [, , ...rest] = (at ?? id(o.place ?? 'ar', o.start ?? 'all')).split('/');
     const row = rest.pop() ?? 'all';
     const place = PLACES.find((each) => each === rest.join('/')) ?? 'ar';
     const isTop = at === top.id;
@@ -175,6 +193,7 @@ export function fakeOrigins(
 
   const state = writable<OriginRailState>(o.first ?? ready(null));
   const opened: (string | null)[] = [];
+  const filtered: OriginFilters[] = [];
   const held: string[] = [];
   const visits = { now: 0 };
   const retried = { times: 0 };
@@ -182,6 +201,20 @@ export function fakeOrigins(
     const now = state.get();
     if (now.s !== 'ready') throw new Error(`the rail is ${now.s}`);
     return now.rail;
+  };
+
+  const enter = (place: OriginPlace): void => {
+    const rail = railNow();
+    state.set({ s: 'ready', rail: open(place, keyOf(rail.open.row), rail) });
+  };
+  const filter = (next: OriginFilters): void => {
+    filtered.push(next);
+    filters = byThem(next) === '' ? NO_FILTERS : next;
+    known = new Map();
+    const rail = railNow();
+    const best = entry('all', { by: 'best' });
+    const now = open(rail.place, keyOf(rail.open.row), { ...rail, top: best });
+    state.set({ s: 'ready', rail: rail.open.id === top.id ? { ...now, open: best } : now });
   };
 
   const visitOf = (at: string | null): OriginRailVisit => {
@@ -193,14 +226,11 @@ export function fakeOrigins(
       hold(of) {
         held.push(of);
         const rail = railNow();
-        const found = [top, ...rail.entries].find((each) => each.id === of);
+        const found = [rail.top ?? top, ...rail.entries].find((each) => each.id === of);
         if (found !== undefined) state.set({ s: 'ready', rail: { ...rail, open: found } });
       },
-      enter(place) {
-        const rail = railNow();
-        state.set({ s: 'ready', rail: open(place, keyOf(rail.open.row), rail) });
-      },
-      filter: () => undefined,
+      enter,
+      filter,
       retry: () => void (retried.times += 1),
       close: () => void (visits.now -= 1),
     };
@@ -215,6 +245,8 @@ export function fakeOrigins(
       count: titles.s === 'ready' ? titles.rows.length : 0,
       isWhole: fake.isWhole && titles.s === 'ready' && titles.reading.rest === 'none',
     }),
+    genres: ORIGIN_GENRES,
+    topCards: TOP_CARDS,
   };
   const across = o.across?.across.loaded() ?? undefined;
   const fake: FakeOrigins = {
@@ -223,6 +255,14 @@ export function fakeOrigins(
     rail: railNow,
     set: (next) =>
       sync(() => state.set('s' in next ? next : { s: 'ready', rail: { ...railNow(), ...next } })),
+    takePart(facts) {
+      known = new Map();
+      const now = railNow();
+      const top = entry('all', { by: 'best' });
+      fake.set({ ...open(now.place, keyOf(now.open.row), { ...now, top }), ...facts });
+    },
+    choose: (next) => sync(() => filter(next)),
+    enter: (place) => sync(() => enter(place)),
     give(place, rows) {
       given.set(place, rows);
       const now = state.get();
@@ -232,6 +272,7 @@ export function fakeOrigins(
     },
     opened,
     visits,
+    filtered,
     held,
     retried,
     isWhole: true,

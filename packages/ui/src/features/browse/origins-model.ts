@@ -4,8 +4,16 @@
 // foot are ./salon-model.ts's, whole. A chunk of its own, which a TV asks for when the service has this rail.
 // - The service says which rows there are and which one is open; this one opens what the remote rests on,
 //   and Favourites, which the service doesn't know.
+// - The filters are the service's too, in memory. They don't rule Favourites: a choice made from there opens
+//   the entry behind them.
 // - The visit is the host's (./origins-stage.ts): it was open before this was loaded.
-import type { GroupNote, OriginRail, OriginRailVisit, SalonTitlesState } from '@salon/core/app';
+import type {
+  GroupNote,
+  OriginFilters,
+  OriginRail,
+  OriginRailVisit,
+  SalonTitlesState,
+} from '@salon/core/app';
 import type { AccountId } from '@salon/core/domain';
 import { writable } from '@salon/core/ports';
 import type { AppContext, RouteParams } from '../../shell/types.ts';
@@ -14,14 +22,12 @@ import { createSelectOnFocus, type RailState } from '../live/live-view.ts';
 import type { SalonRailHost, SalonRailModel } from '../live/salon-rail-model.ts';
 import { FAVOURITES_ROW, TO_PROVIDER, type SalonRailEntry } from '../live/salon-rail.ts';
 import type { BrowseModel, EntryReading } from './browse-view.ts';
+import { NO_FILTERS, openFilters } from './filters-sheet.tsx';
 import { createPlaces } from './origins-places.tsx';
-import { createOriginRows, type OriginRows } from './origins-rows.ts';
-import { createOriginNames, type OriginNames } from './origins-words.ts';
+import { createOriginRows, FILTERS_ID, type OriginRows } from './origins-rows.ts';
+import { createOriginNames, isFiltered, type OriginNames } from './origins-words.ts';
 import { createSalonModel, type SalonModelDeps } from './salon-model.ts';
 import type { BrowseSection, BrowseShared, OriginLists } from './types.ts';
-
-/** The Top 500 and Best rated end there (05 §4.7.1): a better title that comes takes another's place. */
-const TOP_CARDS = 500;
 
 const railOf = (visit: OriginRailVisit): OriginRail | null => {
   const now = visit.state.get();
@@ -31,12 +37,18 @@ const railOf = (visit: OriginRailVisit): OriginRail | null => {
 const isSameRows = (a: readonly SalonRailEntry[], b: readonly SalonRailEntry[]): boolean =>
   a.length === b.length && a.every((row, at) => row === b[at]);
 
-/** `onEnter`: gives the function that opens a place, and says which row is then open. */
+interface OriginRailHost {
+  /** Given the function that changes what the service has open, and says which row is then open. */
+  readonly onEnter: (enter: (change: () => void) => string) => void;
+  /** OK on the row of the filters. */
+  readonly openFilters: () => void;
+}
+
 function createOriginRail(
   host: SalonRailHost,
   visit: OriginRailVisit,
   rows: OriginRows,
-  onEnter: (enter: (open: () => void) => string) => void,
+  { onEnter, openFilters }: OriginRailHost,
 ): SalonRailModel {
   const rail = writable<RailState<SalonRailEntry>>({ s: 'loading' });
   const selected = writable<SalonRailEntry | null>(null);
@@ -47,6 +59,8 @@ function createOriginRail(
   /** Favourites is what is open: the service keeps an entry of its own behind it. */
   let isStarred = false;
   let isOver = false;
+  /** Those that the open entry was opened with. */
+  let filters: OriginFilters | null = null;
   let stop: (() => void) | undefined;
   const pause = createSelectOnFocus(host.ctx.clock, () => selected.get()?.id, select);
 
@@ -77,7 +91,10 @@ function createOriginRail(
     if (drawn.s !== 'ready' || !isSameRows(drawn.shown, shown)) {
       rail.set({ s: 'ready', shown, total: shown.length });
     }
-    if (row.id !== before?.id) host.onOpen(row);
+    // The same row with other filters is another list, seen from its first title.
+    const isAnew = filters !== null && filters !== now.filters;
+    filters = now.filters;
+    if (row.id !== before?.id || isAnew) host.onOpen(row, isAnew);
     else if (row.entry !== before.entry) host.onUpdate(row, before);
   }
 
@@ -92,6 +109,10 @@ function createOriginRail(
     pause.cancel();
     if (id === TO_PROVIDER.id) {
       host.toProvider();
+      return;
+    }
+    if (id === FILTERS_ID) {
+      openFilters();
       return;
     }
     // OK on the entry that failed, or was stopped, is a Try again.
@@ -127,7 +148,8 @@ function createOriginRail(
     under: () => undefined,
     show,
     select,
-    focus: (id, waitMs) => pause.focus(id === TO_PROVIDER.id ? null : id, waitMs),
+    focus: (id, waitMs) =>
+      pause.focus(id === TO_PROVIDER.id || id === FILTERS_ID ? null : id, waitMs),
     touch: () => undefined,
     // The cards' own too: of a row that only lists' names make, the rail alone asks for what is missing.
     retry() {
@@ -150,7 +172,7 @@ function createOriginRail(
 
 /** An entry's reading with what the service knows of it: whether the cards are a total, and its own end. */
 function readings(
-  { cardsOf }: OriginLists,
+  { cardsOf, topCards }: OriginLists,
   visit: OriginRailVisit,
   older: () => string,
 ): (titles: SalonTitlesState) => EntryReading | null {
@@ -162,7 +184,7 @@ function readings(
       const { count, isWhole } = cardsOf(titles, now);
       const is = {
         ...titles.reading,
-        isWhole: isWhole || (now.open.row.by === 'best' && count >= TOP_CARDS),
+        isWhole: isWhole || (now.open.row.by === 'best' && count >= topCards),
         over: now.open.row.by === 'all' ? older : undefined,
       };
       last = { of: titles, in: now, is };
@@ -174,6 +196,9 @@ function readings(
 /** The entry of the titles whose year or language nobody knows yet, while the home server sorts. */
 const isBeingSorted = ({ open: { place, row }, isSorting }: OriginRail): boolean =>
   isSorting && (row.by === 'undated' || place === 'unsaid');
+
+/** The wall's facts have room for so many letters (38rem of `type-title-2`): what comes after is cut. */
+const WALL_LETTERS = 39;
 
 /** What the wall adds to the words of every rail. */
 function sayOf(
@@ -189,16 +214,19 @@ function sayOf(
     const origin = (model.selected.get() as SalonRailEntry | null)?.origin?.entry;
     const now = railOf(visit);
     if (origin === undefined || now === null) return words;
-    const add: string[] = [];
+    const { t, format } = ctx.i18n.translator.get();
+    const facts = (...all: readonly string[]): string =>
+      all.filter((each) => each !== '').join(' · ');
     if (poster !== undefined) {
       if (origin.place !== 'all' || origin.row.by !== 'best') return words;
-      const { format } = ctx.i18n.translator.get();
-      add.push(names.say().rank(format.number(poster + 1)), words.facts);
-    } else {
-      if (!isBeingSorted(now)) return words;
-      add.push(words.facts, names.say().sorting);
+      return { ...words, facts: facts(names.say().rank(format.number(poster + 1)), words.facts) };
     }
-    return { ...words, facts: add.filter((each) => each !== '').join(' · ') };
+    const on = names.filters(now.filters, origin.place, t);
+    const after = facts(words.facts, isBeingSorted(now) ? names.say().sorting : '');
+    const whole = facts(on?.whole ?? '', after);
+    // The number is said nowhere else: the filters are said as on the rail before it is cut.
+    const isLong = on !== null && whole.length > WALL_LETTERS;
+    return { ...words, facts: isLong ? facts(on.short, after) : whole };
   };
 }
 
@@ -213,7 +241,17 @@ export function createOriginsModel(
   const { kind } = section;
   const names = createOriginNames(ctx.i18n, kind);
   const rows = createOriginRows(names);
-  let enter: (open: () => void) => string = () => '';
+  let enter: (change: () => void) => string = () => '';
+  /** Another value each time the remote is to go to the open row. */
+  const toOpen = writable<object | null>(null);
+  const goToOpen = (): void => toOpen.set({});
+  const apply = (filters: OriginFilters): void => void enter(() => visit.filter(filters));
+  const filter = (): void => {
+    const rail = railOf(visit);
+    if (rail === null) return;
+    const { genres } = lists;
+    openFilters(ctx.overlays, { kind, names, visit, rail, genres, apply }, goToOpen);
+  };
   const model = createSalonModel(
     ctx,
     shared,
@@ -222,14 +260,18 @@ export function createOriginsModel(
       ...deps,
       other: {
         name: 'origins',
-        makeRail: (host) => createOriginRail(host, visit, rows, (given) => void (enter = given)),
+        makeRail: (host) =>
+          createOriginRail(host, visit, rows, {
+            onEnter: (given) => void (enter = given),
+            openFilters: filter,
+          }),
         follow: visit.state,
         readingOf: readings(lists, visit, () => names.say().older[kind]),
       },
     },
     params,
   );
-  const places = createPlaces(names, visit, (place) => enter(() => visit.enter(place)));
+  const places = createPlaces(names, visit, (place) => enter(() => visit.enter(place)), toOpen);
   const say = sayOf(names, model, visit, ctx);
   const openId = (): string | undefined => railOf(visit)?.open.id;
   return {
@@ -242,10 +284,34 @@ export function createOriginsModel(
       say: (words, poster, language) =>
         (language === undefined ? null : places.say(language, ctx.i18n.translator.get().t)) ??
         say(words, poster),
-      missing(what) {
-        if (what === 'away') return names.say().away;
+      hold(id) {
+        const rows = model.rail.get();
+        const row = rows.s === 'ready' ? rows.shown.find((each) => each.id === id) : undefined;
+        if ((row as SalonRailEntry | undefined)?.origin === undefined) return false;
+        if (model.selected.get()?.id !== id) model.select(id);
+        filter();
+        return true;
+      },
+      away: () => names.say().away,
+      empty() {
         const now = railOf(visit);
-        return now !== null && isBeingSorted(now) ? names.say().sorts[kind] : null;
+        if (now === null) return null;
+        const words = names.say();
+        const { t } = ctx.i18n.translator.get();
+        if (isFiltered(now.filters, now.open.place)) {
+          return {
+            text: words.nothing(names.entry(now.open, t)),
+            action: {
+              label: words.clear,
+              // The key goes, and the rows that come back with the films push the open one down.
+              onPress() {
+                apply(NO_FILTERS);
+                goToOpen();
+              },
+            },
+          };
+        }
+        return isBeingSorted(now) ? { text: words.sorts[kind] } : null;
       },
     },
     dispose() {

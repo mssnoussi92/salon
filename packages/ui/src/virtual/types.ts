@@ -117,6 +117,8 @@ export interface VirtualProps<T> {
   readonly entryIndex?: () => number;
   /** Runs before the built-in Back to the start (US-12 AC5); true consumes the press. */
   readonly onBack?: (at: FocusTarget) => boolean;
+  /** OK held on an item (J13); with it, a plain OK acts when the key is let go (focus/src/ok-hold.ts). */
+  readonly onHold?: (at: FocusTarget) => boolean;
   /** Runs after the virtualiser, which keeps the repeats of an arrow that races (DESIGN.md §17). */
   readonly onAction?: (event: InputEvent, at: FocusTarget) => ActionResult;
   /**
