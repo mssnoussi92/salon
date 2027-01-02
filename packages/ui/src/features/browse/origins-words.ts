@@ -48,9 +48,8 @@ interface Words {
   readonly any: string;
   readonly genre: string;
   readonly allGenres: string;
-  /** "Available in" among the filters that are on, and alone on the row, which has no room for it. */
+  /** "Available in" among the filters that are on: neither the rail nor the wall has room for the whole. */
   readonly availableIn: Readonly<Record<'ar' | 'fr', string>>;
-  readonly availableShort: Readonly<Record<'ar' | 'fr', string>>;
   /** An entry that has nothing with the filters. */
   readonly nothing: (entry: string) => string;
 }
@@ -95,8 +94,7 @@ const EN: Words = {
   any: 'All',
   genre: 'Genre',
   allGenres: 'All genres',
-  availableIn: { ar: 'Available in Arabic', fr: 'Available in French' },
-  availableShort: { ar: 'In Arabic', fr: 'In French' },
+  availableIn: { ar: 'In Arabic', fr: 'In French' },
   nothing: (entry) => `Nothing in ${entry} with these filters.`,
 };
 
@@ -140,8 +138,7 @@ const FR: Words = {
   any: 'Toutes',
   genre: 'Genre',
   allGenres: 'Tous les genres',
-  availableIn: { ar: 'Disponible en arabe', fr: 'Disponible en français' },
-  availableShort: { ar: 'En arabe', fr: 'En français' },
+  availableIn: { ar: 'En arabe', fr: 'En français' },
   nothing: (entry) => `Rien dans ${entry} avec ces filtres.`,
 };
 
@@ -149,11 +146,11 @@ const FR: Words = {
 export interface FilterWords {
   /** On the rail: the first of them, and how many more, "Comedy +1". */
   readonly short: string;
-  /** On the wall: "Comedy, 7 and more, available in Arabic". */
+  /** On the wall: "Comedy, 7 and more, in Arabic". */
   readonly whole: string;
 }
 
-/** As it stands after another word: "Comedy, available in Arabic". */
+/** As it stands after another word: "Comedy, in Arabic". */
 const inside = (words: string): string => words.charAt(0).toLowerCase() + words.slice(1);
 
 /** What one reads or hears takes the place of "available in" there. */
@@ -255,14 +252,11 @@ export function createOriginNames(
       const words = say();
       const on = genres.map((genre) => themeName(t, kind, genre));
       if (ratingMin !== null) on.push(words.ratingFrom(ratingMin));
-      const language = isByLanguage(of) ? null : availableIn;
-      if (language !== null) on.push(words.availableIn[language]);
+      if (availableIn !== null && !isByLanguage(of)) on.push(words.availableIn[availableIn]);
       const [first, ...others] = on;
       if (first === undefined) return null;
-      const more = others.length === 0 ? '' : ` +${String(others.length)}`;
-      const isAlone = more === '' && language !== null;
       return {
-        short: isAlone ? words.availableShort[language] : first + more,
+        short: others.length === 0 ? first : `${first} +${String(others.length)}`,
         whole: [first, ...others.map(inside)].join(', '),
       };
     },

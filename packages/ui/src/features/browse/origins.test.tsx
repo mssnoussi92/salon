@@ -710,8 +710,8 @@ describe('the filters (B5 to B7)', () => {
     await settle();
     expect(sheet()).toEqual([]);
     expect([b.focused(), onRow(b)]).toEqual(['rail', '20268 and more +1']);
-    expect(label(b, 1)).toBe('Filters: 8 and more, available in Arabic');
-    expect(wall(b)).toEqual(['Arabic · 2026', '8 and more, available in Arabic · 5 films']);
+    expect(label(b, 1)).toBe('Filters: 8 and more, in Arabic');
+    expect(wall(b)).toEqual(['Arabic · 2026', '8 and more, in Arabic · 5 films']);
   });
 
   it('each goes round: 7, 8, all; Arabic, French, all', async () => {
@@ -793,6 +793,15 @@ describe('the filters (B5 to B7)', () => {
     // The one that nothing changed since keeps its place.
     await press(b, 'left', 'down', 'right');
     expect([b.heading(), b.index()]).toEqual(['Arabic · 2025 · 80 films', 6]);
+  });
+
+  it('too long for the wall beside the number: said there as on the rail, and the number is whole', async () => {
+    const fake = answered({ start: '2026', facts: { filters: of(['comedy'], 7, 'ar') } });
+    leaves(fake, fake.id('ar', '2026'), 'comedy 7 ar', 38);
+    const b = await start(fake);
+    await press(b, 'left');
+    expect(wall(b)).toEqual(['Arabic · 2026', 'Comedy +2 · 38 films']);
+    expect(label(b, 1)).toBe('Filters: comedy, 7 and more, in Arabic');
   });
 
   it('they stay from year to year and from language to language', async () => {
@@ -914,8 +923,8 @@ describe('the filters (B5 to B7)', () => {
     ]);
     await press(b, ...times(4, 'down'), 'ok');
     expect(onRow(b)).toBe('2026Comédie +2');
-    expect(wall(b)).toEqual(['Arabe · 2026', 'Comédie, 7 et plus, disponible en arabe · 2 séries']);
-    expect(label(b, 1)).toBe('Filtres\u202f: comédie, 7 et plus, disponible en arabe');
+    expect(wall(b)).toEqual(['Arabe · 2026', 'Comédie, 7 et plus, en arabe · 2 séries']);
+    expect(label(b, 1)).toBe('Filtres\u202f: comédie, 7 et plus, en arabe');
   });
 
   it('Back from a film finds the list with its filters, and the poster', async () => {

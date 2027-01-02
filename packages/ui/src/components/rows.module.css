@@ -273,13 +273,15 @@
   line-height: var(--type-label-line);
 }
 
-/* A sign in the dot's place, as wide as the dot and its room: the words stay in line with the others'. */
+/* A sign in the dot's place, wider than it on both sides: a step further from the words, which stay in line
+   with the others'. */
 .sign {
   display: flex;
   flex: none;
   justify-content: center;
   inline-size: var(--lamp-dot-size);
-  margin-inline-end: var(--space-3);
+  margin-inline-start: calc(-1 * var(--space-1));
+  margin-inline-end: calc(var(--space-3) + var(--space-1));
 }
 
 /* Where the languages end: a line over the row. */

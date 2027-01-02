@@ -199,6 +199,9 @@ function readings(
 const isBeingSorted = ({ open: { place, row }, isSorting }: OriginRail): boolean =>
   isSorting && (row.by === 'undated' || place === 'unsaid');
 
+/** The wall's facts have room for so many letters (38rem of `type-title-2`): what comes after is cut. */
+const WALL_LETTERS = 39;
+
 /** What the wall adds to the words of every rail. */
 function sayOf(
   names: OriginNames,
@@ -214,15 +217,18 @@ function sayOf(
     const now = railOf(visit);
     if (origin === undefined || now === null) return words;
     const { t, format } = ctx.i18n.translator.get();
-    const add: string[] = [];
+    const facts = (...all: readonly string[]): string =>
+      all.filter((each) => each !== '').join(' · ');
     if (poster !== undefined) {
       if (origin.place !== 'all' || origin.row.by !== 'best') return words;
-      add.push(names.say().rank(format.number(poster + 1)), words.facts);
-    } else {
-      add.push(names.filters(now.filters, origin.place, t)?.whole ?? '', words.facts);
-      if (isBeingSorted(now)) add.push(names.say().sorting);
+      return { ...words, facts: facts(names.say().rank(format.number(poster + 1)), words.facts) };
     }
-    return { ...words, facts: add.filter((each) => each !== '').join(' · ') };
+    const on = names.filters(now.filters, origin.place, t);
+    const after = facts(words.facts, isBeingSorted(now) ? names.say().sorting : '');
+    const whole = facts(on?.whole ?? '', after);
+    // The number is said nowhere else: the filters are said as on the rail before it is cut.
+    const isLong = on !== null && whole.length > WALL_LETTERS;
+    return { ...words, facts: isLong ? facts(on.short, after) : whole };
   };
 }
 
