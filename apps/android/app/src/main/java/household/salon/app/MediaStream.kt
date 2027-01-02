@@ -37,6 +37,7 @@ internal class MediaStream(
     context: Context,
     private val load: Load,
     private val stage: Stage,
+    private val sound: Sound,
     userAgent: () -> String,
     private val keepScreenOn: (Boolean) -> Unit,
     private val to: Stream.Listener,
@@ -46,10 +47,8 @@ internal class MediaStream(
     private val wire = Wire(load.address, endless = load.live && !isPlaylist, userAgent)
     private val player: ExoPlayer = ExoPlayer.Builder(context.applicationContext)
         .setLoadControl(DefaultLoadControl.Builder().setTargetBufferBytes(bufferBytes(context)).build())
-        // Android's rules, by Media3: another app's sound pauses us for as long as it lasts, or for
-        // good when it stays; and headphones pulled out pause.
-        .setAudioAttributes(AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MOVIE).build(), true)
-        .setHandleAudioBecomingNoisy(true)
+        // The sound is asked for by [Sound], for all players together, and so are headphones pulled out.
+        .setAudioAttributes(AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MOVIE).build(), false)
         // The screen is kept on instead; the manifest doesn't ask for the permission this takes.
         .setWakeMode(C.WAKE_MODE_NONE)
         .setUsePlatformDiagnostics(false)
@@ -59,6 +58,7 @@ internal class MediaStream(
 
     /** The first picture, or the first sound, is there. */
     private var started = false
+    private var isOver = false
     private var mood = ""
     private var tracks = ""
     private val period = Timeline.Period()
@@ -114,7 +114,7 @@ internal class MediaStream(
             .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true).build()
         player.setMediaSource(source(), if (load.live) C.TIME_UNSET else (load.startAtSec * 1000).toLong())
         player.prepare()
-        player.play()
+        sound.open { if (!closed) player.playWhenReady = it }
         main.postDelayed(firstPicture, LOOK_EVERY_MS)
     }
 
@@ -147,8 +147,8 @@ internal class MediaStream(
         }
     }
 
-    override fun play() = player.play()
-    override fun pause() = player.pause()
+    override fun play() = sound.play()
+    override fun pause() = sound.pause()
 
     override fun seek(sec: Double) {
         if (!load.live) player.seekTo((sec * 1000).toLong())
@@ -231,8 +231,12 @@ internal class MediaStream(
         if (closed || player.playbackState == Player.STATE_IDLE) return
         // No first picture will come from a stream that has none.
         if (player.playbackState == Player.STATE_READY && !player.currentTracks.isTypeSelected(C.TRACK_TYPE_VIDEO)) start()
-        wake(player.playWhenReady && player.playbackState != Player.STATE_ENDED)
+        val isOver = player.playbackState == Player.STATE_ENDED
+        wake(player.playWhenReady && !isOver)
         tellMood()
+        if (isOver == this.isOver) return
+        this.isOver = isOver
+        sound.over(isOver)
     }
 
     private fun start() {
