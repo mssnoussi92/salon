@@ -6,6 +6,7 @@ import {
   type Clock,
   type InputAction,
   type InputEvent,
+  type UiMode,
   type WritableStore,
 } from '@salon/core/ports';
 import { createFocusEngine, type FocusEngine } from '@salon/focus';
@@ -87,19 +88,19 @@ export function unmountKits(): void {
   for (const k of live.splice(0)) k.unmount();
 }
 
-export function kit(locale: Locale = 'en'): Kit {
-  const made = makeKit(locale);
+export function kit(locale: Locale = 'en', mode: UiMode = 'desktop'): Kit {
+  const made = makeKit(locale, mode);
   live.push(made);
   return made;
 }
 
-function makeKit(locale: Locale): Kit {
+function makeKit(locale: Locale, mode: UiMode): Kit {
   const engine = createFocusEngine({ dir: writable('ltr'), defer: () => undefined });
   const clock = manualClock();
   const translator = writable(translatorFor(locale));
   const images = createImagePipeline({ clock });
-  // The mode is the one whose layout doesn't follow the window's size.
-  const ui = { mode: writable('desktop') };
+  // The mode, unless a test asks for another, is the one whose layout doesn't follow the window's size.
+  const ui = { mode: writable(mode) };
   const app = { clock, i18n: { translator }, images, ui } as unknown as AppContext;
   const host = document.createElement('div');
   document.body.append(host);

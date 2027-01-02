@@ -5,6 +5,9 @@
 // - editing: the DOM focus is in the <input> (the system keyboard opens) and the engine's focus,
 //   with its ring, stays on the box. The keyboard owns the arrows and the digits ('native');
 //   Enter/Done ends editing and calls `onCommit` (the form moves on); Back ends editing first.
+//   Android's keyboard takes that Back for itself and tells the page nothing: the caret stays in the
+//   <input>. So an Up or a Down that reaches the page ends editing and moves between fields. Left to
+//   the browser, it would go to the next <input>, whose keyboard opens by itself (AND-04).
 // Touch and desktop focus the <input> directly, by a tap, a click or the Tab key. "Editing" is
 // read from the DOM focus each time, so no state can drift from what the browser does.
 // The line under a field (its hint or its error) comes, changes and goes after the click when a
@@ -14,7 +17,7 @@ import type { ComponentChildren } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { useTranslator } from '../i18n/use-translator.ts';
 import { Icon } from '../icons/index.ts';
-import { useApp } from '../shell/context.ts';
+import { useApp, useUiMode } from '../shell/context.ts';
 import { useFocusEngine } from '../shell/focus/index.ts';
 import { FOCUS_RING_CLASSES } from '../styles/index.ts';
 import { ToggleButton } from './button.tsx';
@@ -56,6 +59,7 @@ export interface TextFieldProps extends FocusableProps {
 
 export function TextField(props: TextFieldProps) {
   const { t } = useTranslator();
+  const tv = useUiMode() === 'tv';
   const { id, type = 'text', disabled = false } = props;
   const { error, hint } = useStill({ error: props.error, hint: props.hint });
   const box = useRef<HTMLElement | null>(null);
@@ -76,6 +80,10 @@ export function TextField(props: TextFieldProps) {
         if (event.action !== 'ok') return undefined;
         if (event.phase === 'down') startEditing();
         return true;
+      }
+      if (tv && (event.action === 'up' || event.action === 'down')) {
+        stopEditing();
+        return undefined;
       }
       if (event.action !== 'ok') return 'native';
       if (event.phase === 'down') {
