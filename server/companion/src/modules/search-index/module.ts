@@ -161,19 +161,14 @@ export const index: CompanionModule = {
 
     /**
      * What the person of `where` plays in. **Before any index is asked for:** the film database may take
-     * 10 s, and a question that waited for it among the indexes would hold every search and rail.
+     * 10 s, and a question that waited for it among the indexes would hold every search and rail. So while
+     * it is silent the answer is 503, whatever the index is, also when there is none.
      */
     async function playedBy(
-      { indexId: given }: OfIndex['Params'],
       { kind, where }: TitlesRequest,
       reply: FastifyReply,
     ): Promise<ReadonlySet<number> | undefined> {
       if (where?.person === undefined) return undefined;
-      const indexId = parseIndexId(given);
-      // Nothing is asked for an index that isn't there.
-      if (indexId === null || files.get(indexId) === undefined) {
-        throw new ApiError(404, 'not-found');
-      }
       const somebody = await people.personOf(where.person);
       if (somebody.ok) return somebody.value.titles[kind];
       const { error } = somebody;
@@ -255,7 +250,7 @@ export const index: CompanionModule = {
         schema: { body: TitlesRequestSchema },
       },
       async ({ params, body }, reply) => {
-        const played = await playedBy(params, body, reply);
+        const played = await playedBy(body, reply);
         return answerFrom(params, 'titles', (index) => titlesIn(index, body, played));
       },
     );
