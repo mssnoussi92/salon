@@ -57,7 +57,6 @@ const FOOT_SHARE = 0.08;
  * they grow on an upright phone alone, whose picture is a third of the screen; a TV's are 58 px of 1080.
  */
 const LETTERS_SHARE = 0.0533;
-const LETTERS_REM = 1;
 /** The contract's limit (`player.layout`). */
 const MOST = 300;
 
@@ -96,7 +95,7 @@ export function createUnderlay(place: (layout: PictureLayout) => void): Underlay
     const rem = parseFloat(getComputedStyle(root).fontSize);
     const lift =
       over > 0 ? pixels(over + aboveTableRem(root) * rem) : Math.round(rect.h * FOOT_SHARE);
-    const size = Math.ceil((100 * LETTERS_REM * rem) / (LETTERS_SHARE * box.height));
+    const size = Math.ceil((100 * rem) / (LETTERS_SHARE * box.height));
     say(whole ? null : rect, Math.min(lift, rect.h), Math.max(100, Math.min(size, MOST)));
   };
   const later = (): void => {
