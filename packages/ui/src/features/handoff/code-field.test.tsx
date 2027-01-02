@@ -9,9 +9,9 @@ afterEach(unmountKits);
 
 const page = (
   <>
-    <Button id="above">Above</Button>
+    <Button id="above" label="Above" onPress={() => undefined} />
     <CodeField id="code" label="Code" hint="Six digits" value="12" onInput={() => undefined} />
-    <Button id="below">Below</Button>
+    <Button id="below" label="Below" onPress={() => undefined} />
   </>
 );
 
