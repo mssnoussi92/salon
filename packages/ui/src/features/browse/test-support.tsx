@@ -61,6 +61,7 @@ import {
 import { browseFeature, MOVIES } from './index.ts';
 import type {
   BrowseAccount,
+  BrowseDeps,
   BrowseSection,
   ItemOpener,
   SalonTitleLists,
@@ -438,8 +439,11 @@ export interface BrowseOptions {
     readonly takingPart: ReadableStore<readonly AccountId[]>;
     readonly view: ReadableStore<'all' | 'one'>;
   };
-  /** Salon's own categories (US-72, ./salon.test-support.ts); omitted: the chunk didn't load. */
-  readonly salon?: SalonTitleLists;
+  /**
+   * Salon's own categories (US-72, ./salon.test-support.ts), or what gives them; omitted: the chunk
+   * didn't load.
+   */
+  readonly salon?: SalonTitleLists | NonNullable<BrowseDeps['salon']>;
   /** The first screen: the first section's by default; `/home` (its "coming soon") to come back to. */
   readonly root?: string;
 }
@@ -487,6 +491,7 @@ export async function startBrowse(options: BrowseOptions = {}): Promise<Browse> 
   setViewport(options.viewport ?? (uiMode === 'touch' ? PHONE : WINDOW));
   const player = playerFeature({ uiMode });
   const sections = options.sections ?? [MOVIES];
+  const { salon } = options;
   const deps = {
     session: { active },
     player,
@@ -495,7 +500,9 @@ export async function startBrowse(options: BrowseOptions = {}): Promise<Browse> 
     ...(options.accounts === undefined
       ? {}
       : { takingPart: options.accounts.takingPart, view: options.accounts.view }),
-    ...(options.salon === undefined ? {} : { salon: () => Promise.resolve(options.salon ?? null) }),
+    ...(salon === undefined
+      ? {}
+      : { salon: typeof salon === 'function' ? salon : () => Promise.resolve(salon) }),
   };
   const browsed = sections.map((section) => browseFeature(section, deps));
   const shell = createShell({

@@ -817,6 +817,28 @@ describe('who has it', () => {
     },
   );
 
+  it('with one account the TV alone asks for it, and again at each opening until it is there', async () => {
+    const { salon } = answered({ across: together({ accounts: [MONDAY] }) });
+    const ask = vi.fn<(alsoForOne?: boolean) => Promise<typeof salon | null>>();
+    ask.mockResolvedValue(null);
+    const catalogue = fakeCatalogue();
+    catalogue.categories.mockResolvedValue(cached(categories(3)));
+    catalogue.items.mockResolvedValue(cached(films(4)));
+    const b = await startBrowse({
+      uiMode: 'tv',
+      catalogue,
+      salon: ask,
+      sections: [MOVIES, SERIES],
+    });
+    expect(ask.mock.calls).toEqual([[true]]);
+    expect(b.heading()).toBe('Category 1 · 4 films');
+    // The home server has sorted them since.
+    ask.mockResolvedValue(salon);
+    await b.open('/series');
+    await b.open('/movies');
+    expect(b.heading()).toBe('Arabic · 80 films');
+  });
+
   it('the household starts with the providers’ list: the rail is a step away', async () => {
     const fake = answered();
     fake.salon.view.mockReturnValue('provider');
