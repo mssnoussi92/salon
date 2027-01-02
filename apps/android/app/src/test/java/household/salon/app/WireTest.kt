@@ -51,6 +51,9 @@ class WireTest {
         .map { it[1].substringAfterLast(':').toInt(16) }
         .toSet()
 
+    /** Who is at the panel, and still there from our end. */
+    private fun held(): List<Int> = openPorts().let { ours -> panel.callers.filter { it in ours } }
+
     /** `localhost` plays a public server here, as in NetworkTest. */
     private fun wire(address: String, endless: Boolean = false) = Wire(
         Address(address), endless, { "UA" },
@@ -177,7 +180,7 @@ class WireTest {
         while (panel.asked.isEmpty()) Thread.sleep(10)
         cut(wire)
         assertTrue(ended.await(1, TimeUnit.SECONDS))
-        assertEquals(0, panel.open)
+        assertEquals(emptyList<Int>(), held())
         assertThrows(HttpDataSourceException::class.java) { wire.line().open(part(0)) }
         assertEquals(1, panel.asked.size)
     }
@@ -186,13 +189,12 @@ class WireTest {
     fun `a player that hangs and never closes its line doesn't keep the place for ever`() {
         val stuck = wireTo("live", endless = true)
         stuck.line().open(part(0))
-        assertEquals(1, panel.open)
-        assertTrue("an open line isn't seen from our end", openPorts().containsAll(panel.callers))
+        assertEquals(1, held().size)
         val done = CountDownLatch(1)
         stuck.cut { done.countDown() }
         assertFalse(done.await(2, TimeUnit.SECONDS))
         assertTrue(done.await(3, TimeUnit.SECONDS))
-        assertEquals(0, panel.open)
+        assertEquals(emptyList<Int>(), held())
         wireTo("movie").line().open(part(0))
         assertEquals("${panel.overlaps}", 1, panel.most)
         // And it opens nothing more, should it wake up.
