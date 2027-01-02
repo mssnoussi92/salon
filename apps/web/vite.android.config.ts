@@ -5,7 +5,7 @@
 // One page in one APK: no /r/<buildId>/, no .gz, and no update from the server.
 import { fileURLToPath } from 'node:url';
 import { defineConfig, type Plugin } from 'vite';
-import { appConfig, type Variant } from './vite.config.ts';
+import { appConfig, noHlsWorker, type Variant } from './vite.config.ts';
 
 const file = (path: string): string => fileURLToPath(new URL(path, import.meta.url));
 /** What app.ts and companion.ts take from src/platform: both files give way to the one below. */
@@ -41,29 +41,14 @@ function androidPage(): Plugin {
   };
 }
 
-/**
- * hls.js's worker. Vite writes the file for platform-web's import alone, in the page's bundle and in the
- * data worker's, though no engine of the web's is in this page (src/android/platform.ts): without it
- * the APK is 118 KB smaller.
- */
-function noHlsWorker(): Plugin {
-  const nothing = '\0salon:no-hls-worker';
-  return {
-    name: 'salon:no-hls-worker',
-    enforce: 'pre',
-    resolveId: (source) => (source === 'hls.js/dist/hls.worker.js?url' ? nothing : null),
-    load: (id) => (id === nothing ? "export default '';" : null),
-  };
-}
-
 const ANDROID: Variant = {
   dir: 'android',
   base: () => '/',
   // With the hash: every version of the app serves its files at the same address, for ever (PageFiles.kt).
   assetName: 'assets/[name]-[hash]',
   classNames: 'android-class-names.json',
+  // No engine of the web's is in this page (src/android/platform.ts): without the file the APK is 118 KB smaller.
   plugins: [androidPage(), noHlsWorker()],
-  workerPlugins: () => [noHlsWorker()],
   define: (buildId) => ({
     'import.meta.env.SALON_ANDROID': 'true',
     'import.meta.env.SALON_BUILD_ID': JSON.stringify(buildId),

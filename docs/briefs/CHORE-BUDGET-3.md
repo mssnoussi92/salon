@@ -4,7 +4,7 @@
 |---|---|
 | Release / milestone | v0.2, after `CMP-08` and `UI-22` (room for what comes next) |
 | Priority, size, lane | M; M; L1 Toolchain with L3 (`core/app/accounts`) and L5 (`apps/web`). Reviewer: a different agent. No design PR |
-| Written, status | the author for the orchestrator, 2027-01-02. In review (PR #314) |
+| Written, status | the author for the orchestrator, 2027-01-02. Done (PR #314); two points of its review in a second one |
 
 The CSS limit of 2026-12-25 (#201) is named `CHORE-BUDGET-3` too, in 02, 04, 07 and `UI-13b`'s brief. It had no brief of its own; this one is about the JavaScript only.
 
@@ -65,3 +65,8 @@ Bytes, gzip level 9, as the gate counts them. Each line is a build with those ab
 First download ≤ 150 KB, a lazy chunk ≤ 60 KB. Credentials go where they went: a draft's are masked in the log before anything is sent or said, and a part that fails to load gives a code, never its address. Out of scope: films and series (`UI-22`), Salon's own sources, the Android player, `server/`, another limit.
 
 **UNVERIFIED:** the real TVs, the iPhone, and Chromium 79 beyond what CI checks.
+
+## 8. After the review of #314
+- **A file that never answers held the queue,** and a switch of account behind it. A press waits 10 s for `account-changes`, from the press, then fails as when the file is refused. A late answer makes no change; the next press has the file at once. The browser doesn't ask again for a file it still waits for, so until the dead connection ends, each press gives up after 10 s, and the switch works.
+- **hls.js's worker was in the build twice** (118 KB each). The data worker's bundle imports `platform-web` for its `fetch`, and Vite writes the file for the `?url` import alone. Both builds leave it out of that bundle now (`noHlsWorker`), and `check-budgets` refuses a file that is there with and without a hash.
+- **Left to the owner's next window on the server:** `salon-activate` refusing an id that is in `staging.history`.
