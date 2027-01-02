@@ -304,3 +304,14 @@ jobs:
           tail -n 20 "${RUNNER_TEMP}/emulator.txt" || true
           timeout 30 adb -s emulator-5554 logcat -d -s AndroidRuntime:E TestRunner:I chromium:E DEBUG:F ActivityManager:W |
             tail -n 200 | cut -c 1-300 || true
+          timeout 60 adb -s emulator-5554 pull /data/local/tmp/salon-seen seen || true
+
+      # SalonTest takes it when it gives up waiting. Invented data only, as all that these tests show.
+      - name: The screen at that moment
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: seen-${{ strategy.job-index }}
+          path: seen
+          if-no-files-found: ignore
+          retention-days: 7

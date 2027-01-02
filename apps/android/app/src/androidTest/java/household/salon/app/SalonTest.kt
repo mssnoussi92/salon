@@ -3,14 +3,19 @@ package household.salon.app
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.net.Uri
+import android.os.Handler
+import android.os.Looper
 import android.util.Log
 import android.view.KeyEvent
+import android.view.PixelCopy
 import android.view.View
 import android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON
 import androidx.lifecycle.Lifecycle
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import java.io.File
+import java.util.concurrent.CompletableFuture
+import java.util.concurrent.TimeUnit
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -135,13 +140,13 @@ class SalonTest : InTheApp() {
 
     private fun playsThenLeaves(way: String) {
         // The screen is kept on from the moment the player tries, before the provider is asked.
-        eventually("$way is asked", 60) { films.asked.lastOrNull()?.startsWith(way) == true }
-        eventually("$way plays", 60) { isScreenKeptOn() }
+        watched("$way is asked", 60) { films.asked.lastOrNull()?.startsWith(way) == true }
+        watched("$way plays", 60) { isScreenKeptOn() }
         assertEquals(View.VISIBLE, look { it.stage.visibility })
         // What the phone's bars go by.
         assertTrue(page().place, page().place.startsWith(Bars.PLAYER))
         // The channel's file is a few seconds long, then the page covers it.
-        if (way.startsWith("movie/")) eventually("the film is seen through the page") { colours() > 4 }
+        if (way.startsWith("movie/")) watched("the film is seen through the page", 30) { colours() > 4 }
         // The first Back may only put the controls away (05 §4.11.1).
         var presses = 0
         while (look { it.stage.visibility } != View.GONE) {
@@ -157,14 +162,78 @@ class SalonTest : InTheApp() {
 
     private fun isScreenKeptOn() = look { it.window.attributes.flags and FLAG_KEEP_SCREEN_ON != 0 }
 
+    /** Where the film is on the screen: left, top, width, height. */
+    private fun film(): List<Int> = look {
+        val film = it.stage.surface
+        IntArray(2).also(film::getLocationOnScreen).let { (left, top) -> listOf(left, top, film.width, film.height) }
+    }
+
     /** How many clearly different colours the screen has on a line across the film's place, over the controls. */
     private fun colours(): Int {
-        val (x, y, w, h) = look {
-            val film = it.stage.surface
-            IntArray(2).also(film::getLocationOnScreen).let { (left, top) -> listOf(left, top, film.width, film.height) }
+        val (x, y, w, h) = film()
+        return colours(InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot(), x, y + h / 3, w)
+    }
+
+    private fun colours(picture: Bitmap, x: Int, y: Int, w: Int): Int {
+        val seen = picture.copy(Bitmap.Config.ARGB_8888, false)
+        return (0 until 16).map { seen.getPixel(x + w * (2 * it + 1) / 32, y) and 0xC0C0C0 }.toSet().size
+    }
+
+    /** As [eventually]; when it never happens, the failure also says what was there instead. */
+    private fun watched(what: String, seconds: Int, happens: () -> Boolean) = try {
+        eventually(what, seconds, happens)
+    } catch (never: AssertionError) {
+        // The picture first: a page that hangs takes its time to say so.
+        val told = listOf(::screenTells, ::pageTells, ::appTells).map { tell -> runCatching { tell() }.getOrElse { "can't tell: $it" } }
+        throw AssertionError((listOf(never.message) + told).joinToString("\n"), never)
+    }
+
+    /** How the page stands, and who paints something over the film, seen or not. */
+    private fun pageTells(): String {
+        val (x, y, w, h) = film()
+        val said = js(
+            "(() => { const at = [${x + w / 2}, ${y + h / 3}].map(px => px / devicePixelRatio); " +
+                "const marks = e => [...e.attributes].filter(a => /^(id|class|data-.*)$/.test(a.name)).map(a => a.name + '=' + a.value); " +
+                "const name = e => [e.tagName, ...marks(e)].join(' '); " +
+                "const clear = e => { let all = 1; for (; e; e = e.parentElement) all *= getComputedStyle(e).opacity; return all; }; " +
+                "const paints = (e, part) => { const s = getComputedStyle(e, part); return s.display !== 'none' && s.visibility !== 'hidden' && " +
+                "(!part || s.content !== 'none') && (s.backgroundImage !== 'none' || !/^rgba.*, 0\\)$/.test(s.backgroundColor)) && clear(e) > 0; }; " +
+                "const over = [...document.querySelectorAll('*')].filter(e => { const r = e.getBoundingClientRect(); " +
+                "return r.left <= at[0] && r.right >= at[0] && r.top <= at[1] && r.bottom >= at[1]; })" +
+                ".flatMap(e => [null, '::before', '::after'].filter(part => paints(e, part)).map(part => name(e) + (part || ''))); " +
+                "return name(document.documentElement) + '; over the film: ' + (over.join(' | ') || 'nothing') + '; its words: ' + " +
+                "document.getElementById('app').innerText.replace(/\\s+/g, ' ').slice(0, 300); })()",
+        )
+        return "The page at ${page().place}: $said"
+    }
+
+    /** The app's own layers, the film's picture without what lies over it, and the last messages. */
+    private fun appTells(): String {
+        val app = look { a ->
+            "the stage ${a.stage.visibility == View.VISIBLE}, its black cover ${a.stage.getChildAt(1).visibility == View.VISIBLE}, " +
+                "the surface ${a.stage.surface.holder.surface.isValid}, the window's focus ${a.hasWindowFocus()}"
         }
-        val screen = InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot().copy(Bitmap.Config.ARGB_8888, false)
-        return (0 until 16).map { screen.getPixel(x + w * (2 * it + 1) / 32, y + h / 3) and 0xC0C0C0 }.toSet().size
+        val picture = Bitmap.createBitmap(160, 90, Bitmap.Config.ARGB_8888)
+        val copied = CompletableFuture<Int>()
+        val film = runCatching {
+            PixelCopy.request(look { it.stage.surface }, picture, { copied.complete(it) }, Handler(Looper.getMainLooper()))
+            val end = copied.get(10, TimeUnit.SECONDS)
+            if (end == PixelCopy.SUCCESS) "${colours(picture, 0, 30, 160)}" else "none, PixelCopy says $end"
+        }.getOrElse { "none: $it" }
+        val (times, messages) = shell("logcat -d -v time -s Salon:I").lines().filter { it.contains("/Salon") }.partition { it.contains("player.time") }
+        return "The app: $app; the film at ${film()}; colours on the screen ${colours()}, in the film itself $film; " +
+            "its time was last told at: ${times.lastOrNull()}\n" + messages.takeLast(20).joinToString("\n")
+    }
+
+    /** One of Android's windows may lie over the app's. android.yml keeps the picture. */
+    private fun screenTells(): String {
+        val picture = "${System.currentTimeMillis()}.png"
+        shell("mkdir -p $PICTURES")
+        shell("screencap -p $PICTURES/$picture")
+        val windows = shell("dumpsys window windows").split("\n  Window #").drop(1).filter { it.contains("isVisible=true") }
+            .map { it.substringAfter('{').substringBefore('}').substringAfterLast(' ') }
+        return "The focus: ${Regex("mCurrentFocus=.*").find(shell("dumpsys window displays"))?.value}; " +
+            "the windows, from the top: $windows; the picture: $picture"
     }
 
     private fun back() {
@@ -239,6 +308,9 @@ class SalonTest : InTheApp() {
         private fun categories(vararg names: String) = names.withIndex().joinToString(",", "[", "]") { (at, name) ->
             """{"category_id":"${at + 1}","category_name":"$name","parent_id":0}"""
         }
+
+        /** The shell's own folder: the app's goes with the app. */
+        const val PICTURES = "/data/local/tmp/salon-seen"
 
         const val FILM = """{"num":1,"name":"Invented Film","stream_type":"movie","stream_id":1,"stream_icon":"","rating":"",
             "added":"1700000000","category_id":"1","container_extension":"mp4"}"""
