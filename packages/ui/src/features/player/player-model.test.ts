@@ -386,6 +386,26 @@ describe('seeking (US-42 AC2; 05 §4.11.1, §6.3)', () => {
     expect(model.controls.get()).toBe(false);
   });
 
+  it('a drag the system takes away asks for nothing, and the head goes back (an Android Back)', () => {
+    const { model, playback, clock } = setUp();
+    playback.position.set({ current: 600, duration: 6000 });
+    playing(playback);
+    model.scrub(40, 'move');
+    expect(model.scrubbing.get()).toBe(true);
+    model.scrub(20, 'cancel');
+    expect(model.scrubbing.get()).toBe(false);
+    expect(model.time.get()).toMatchObject({ position: 600, seeking: false });
+    clock.advance(5_000);
+    expect(model.controls.get()).toBe(false);
+    // Taken hold of with the controls gone: they go again.
+    model.scrub(40, 'move');
+    expect(model.controls.get()).toBe(true);
+    model.scrub(20, 'cancel');
+    expect(model.controls.get()).toBe(false);
+    clock.advance(5_000);
+    expect(playback.seekTo).not.toHaveBeenCalled();
+  });
+
   it('the buffered end comes from the <video>', () => {
     const { model, playback } = setUp(FILM, { video: bufferedVideo(590, 700) });
     playing(playback);

@@ -353,7 +353,7 @@ describe('SeekBar', () => {
       ]);
     });
 
-    it('a cancelled drag ends where it was; a secondary button does nothing', () => {
+    it('a drag the system takes away is no lift; a secondary button does nothing', () => {
       const onScrub = vi.fn();
       const { slider } = scrubbable(onScrub);
       press(slider, 'pointerdown', { pointerId: 2, clientX: 100, button: 2 });
@@ -362,8 +362,23 @@ describe('SeekBar', () => {
       press(slider, 'pointercancel', { pointerId: 2, clientX: 160 });
       expect(onScrub.mock.calls).toEqual([
         [672, 'move'],
-        [672, 'end'],
+        [672, 'cancel'],
       ]);
+    });
+
+    it('a second finger on it, or its capture lost, is no lift either', () => {
+      const onScrub = vi.fn<NonNullable<SeekBarProps['onScrub']>>();
+      const { slider } = scrubbable(onScrub);
+      press(slider, 'pointerdown', { pointerId: 2, clientX: 160 });
+      press(slider, 'pointerdown', { pointerId: 3, clientX: 400 });
+      press(slider, 'pointermove', { pointerId: 3, clientX: 500 });
+      press(slider, 'pointerup', { pointerId: 2, clientX: 160 });
+      expect(onScrub.mock.calls.map(([, phase]) => phase)).toEqual(['move', 'cancel']);
+      onScrub.mockClear();
+      press(slider, 'pointerdown', { pointerId: 4, clientX: 160 });
+      press(slider, 'lostpointercapture', { pointerId: 4, clientX: 160 });
+      press(slider, 'pointerup', { pointerId: 4, clientX: 160 });
+      expect(onScrub.mock.calls.map(([, phase]) => phase)).toEqual(['move', 'cancel']);
     });
 
     it('without onScrub, or with no length, the bar takes no pointer', () => {

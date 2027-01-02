@@ -309,8 +309,11 @@ export interface PlayerModel extends ScreenModel {
   seekKey(direction: 1 | -1, event: Pick<InputEvent, 'phase' | 'heldMs'>): void;
   /** −10 s and +10 s (the buttons), FF and RW (±30 s): the head moves, the seek waits 500 ms. */
   skip(deltaSec: number): void;
-  /** A finger or a mouse on the seek bar: the head follows while it moves, the seek is at `end`. */
-  scrub(sec: number, phase: 'move' | 'end'): void;
+  /**
+   * A finger or a mouse on the seek bar: the head follows while it moves, the seek is at `end`. At `cancel`
+   * (the system took the finger) the head goes back to the film's own time, and nothing is asked for.
+   */
+  scrub(sec: number, phase: 'move' | 'end' | 'cancel'): void;
   /** The time is held: on the bar, or by a drag in the low part of the picture. */
   readonly scrubbing: ReadableStore<boolean>;
   /**
@@ -1023,8 +1026,18 @@ export function createPlayerModel(
     commitLater();
     return to - from;
   };
-  const scrub = (sec: number, phase: 'move' | 'end'): void => {
+  /** The controls were on the screen when the time was taken hold of. */
+  let shownBefore = true;
+  const scrub = (sec: number, phase: 'move' | 'end' | 'cancel'): void => {
+    if (phase === 'cancel') {
+      const held = scrubbing.get();
+      dropHead();
+      // All as it was: a Back that comes next leaves the film, and doesn't only hide what the finger brought.
+      if (held) (shownBefore ? show : hide)();
+      return;
+    }
     if (!seekable()) return;
+    if (!scrubbing.get()) shownBefore = controls.get();
     cancelCommit();
     preview.set(clampTo(sec, playback.position.get().duration));
     scrubbing.set(phase === 'move');
@@ -1407,7 +1420,7 @@ export function createPlayerModel(
           drag(share, phase) {
             const { current, duration = 0 } = playback.position.get();
             if (phase === 'start') grip = preview.get() ?? current;
-            scrub(grip + share * duration, phase === 'end' ? 'end' : 'move');
+            scrub(grip + share * duration, phase === 'start' ? 'move' : phase);
           },
           zap(step) {
             if (left || stepFilm(step)) return;

@@ -31,7 +31,9 @@ export interface SeekBarProps extends FocusableProps {
    * The pointer on the track (US-42 AC3: touch drags the bar): `move` while it is down, `end` when
    * it lifts or is taken away; `sec` is the time under it. Without it the bar takes no pointer.
    */
-  readonly onScrub?: (sec: number, phase: 'move' | 'end') => void;
+  readonly onScrub?: (sec: number, phase: 'move' | 'end' | 'cancel') => void;
+  /** How near the window's left or right side a finger is the system's (Android's Back), not the bar's: px. */
+  readonly edge?: number;
 }
 
 /** `value / duration`, kept between 0 and 1. */
@@ -54,6 +56,14 @@ function useScrub(props: SeekBarProps) {
   if (onScrub === undefined || props.duration <= 0) return { track, handlers: {} };
   const start: PointerHandler = (event) => {
     if (event.button !== 0) return;
+    if (down.current !== null && !event.isPrimary) {
+      // A second finger ends it, as it ends every gesture (05 §5.8).
+      down.current = null;
+      onScrub(timeAt(event.clientX), 'cancel');
+      return;
+    }
+    const aside = Math.min(event.clientX, window.innerWidth - event.clientX);
+    if (event.pointerType === 'touch' && aside < (props.edge ?? 0)) return;
     down.current = event.pointerId;
     // Later moves come here even off the bar (Chromium 79 and iOS 13 have pointer capture).
     event.currentTarget.setPointerCapture(event.pointerId);
@@ -62,18 +72,22 @@ function useScrub(props: SeekBarProps) {
   const move: PointerHandler = (event) => {
     if (down.current === event.pointerId) onScrub(timeAt(event.clientX), 'move');
   };
-  const end: PointerHandler = (event) => {
-    if (down.current !== event.pointerId) return;
-    down.current = null;
-    onScrub(timeAt(event.clientX), 'end');
-  };
+  const over =
+    (phase: 'end' | 'cancel'): PointerHandler =>
+    (event) => {
+      if (down.current !== event.pointerId) return;
+      down.current = null;
+      onScrub(timeAt(event.clientX), phase);
+    };
   return {
     track,
     handlers: {
       onPointerDown: start,
       onPointerMove: move,
-      onPointerUp: end,
-      onPointerCancel: end,
+      onPointerUp: over('end'),
+      // Taken away is not lifted: Android takes the finger of its Back gesture so.
+      onPointerCancel: over('cancel'),
+      onLostPointerCapture: over('cancel'),
     },
   };
 }

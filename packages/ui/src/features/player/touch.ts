@@ -75,9 +75,9 @@ export interface TouchHost {
   hideControls(): void;
   /**
    * A drag in the low part of the picture: the controls come, and the time is `share` of the film further
-   * than it was at its start; the seek when the finger lifts.
+   * than it was at its start; the seek when the finger lifts, none when it is taken away.
    */
-  drag(share: number, phase: 'start' | 'move' | 'end'): void;
+  drag(share: number, phase: 'start' | 'move' | 'end' | 'cancel'): void;
   /** The next (1) or previous (−1) channel, through the zapper (the banner at once), or film. */
   zap(step: 1 | -1): void;
 }

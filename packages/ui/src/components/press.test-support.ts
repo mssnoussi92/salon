@@ -67,6 +67,10 @@ export const letGo = (by: Pointer, at: At): Promise<unknown> =>
     ? mouse('mouseReleased', at)
     : cdp().send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
 
+/** The system takes the finger that is down, as Android does for its Back gesture. */
+export const takeFinger = (): Promise<unknown> =>
+  cdp().send('Input.dispatchTouchEvent', { type: 'touchCancel', touchPoints: [] });
+
 /** The finger that is down moves to `to`, as a drag does, in steps from `from`. */
 export async function dragTo(from: At, to: At, steps = 8): Promise<void> {
   for (let i = 1; i <= steps; i += 1) {
