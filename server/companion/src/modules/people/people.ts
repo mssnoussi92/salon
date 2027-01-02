@@ -4,7 +4,8 @@
 // - On a connection of its own, 4 requests a second at most, and while an index is built too: one weighs
 //   a few KB. A 429 stops them for the time it says. The photos have connections of their own, to
 //   another host (photo-client.ts), which has its own word to wait.
-// - Two who ask the same thing share one request. A question has 10 s in all, its wait included.
+// - Two who ask the same thing share one request. Whoever asks has an answer after 10 s, whatever it
+//   took: its wait, and two requests where one isn't enough.
 // - Answers stay in this process's memory alone: 7 days, 4 MB, and 12 MB of photos. The start of a build
 //   empties it, and while one runs an answer stays for a minute, for the questions of the page that
 //   asked, and a photo not at all: the process has little room then (search-index/DESIGN.md §12). A
@@ -20,7 +21,7 @@ import { createTmdbClient, type TmdbClient, type TmdbFailure } from '../tmdb/cli
 import { faceOf, playersOf, somebodyOf, type Face, type Player, type Somebody } from './credits.ts';
 import { createKept, type Kept } from './kept.ts';
 import { createPersonIds } from './person-id.ts';
-import { createPhotoClient } from './photo-client.ts';
+import { createPhotoClient, type PhotoClientDeps } from './photo-client.ts';
 
 const DAY_MS = 24 * 60 * 60_000;
 /** TMDB allows six months. Nobody needs a page's actors to be older than a week. */
@@ -79,9 +80,10 @@ export interface PeopleDeps {
   readonly idKey: Buffer;
   readonly clock: Clock;
   readonly log: Pick<Logger, 'info' | 'warn'>;
-  /** A test's: they connect to a server of its own, for the facts and for the photos. */
+  /** A test's: it connects to a server of its own. */
   readonly agent?: Agent;
-  readonly photoAgent?: Agent;
+  /** The same for the photos: where their server is. */
+  readonly photosFrom?: PhotoClientDeps['to'];
 }
 
 /** null: an answer too, that TMDB has nobody and nothing of that number. */
@@ -100,6 +102,7 @@ interface Source<K> {
   notBefore: number;
 }
 
+const SILENT = { ok: false, error: { code: 'silent' } } as const;
 const BAD_ANSWER = { ok: false, error: { code: 'bad-answer' } } as const;
 const nobody = (code: Nobody['code']) => ({ ok: false, error: { code } }) as const;
 
@@ -127,7 +130,7 @@ export function createPeople(deps: PeopleDeps): People {
   };
   const photoClient = createPhotoClient({
     ...{ clock, idleMs: IDLE_MS },
-    ...(deps.photoAgent && { agent: deps.photoAgent }),
+    ...(deps.photosFrom && { to: deps.photosFrom }),
   });
   const clear = (): void => {
     facts.kept.clear();
@@ -158,13 +161,14 @@ export function createPeople(deps: PeopleDeps): People {
     source: Source<K>,
     what: string,
     name: string,
+    until: number,
     read: (signal: AbortSignal) => Promise<Read<K>>,
   ): Promise<Result<K | null, Silence>> {
+    const from = clock.monotonic();
     const limit = new AbortController();
-    const cancel = clock.after(QUESTION_MS, () => {
+    const cancel = clock.after(until - from, () => {
       limit.abort();
     });
-    const from = clock.monotonic();
     try {
       const answer = await read(AbortSignal.any([closing.signal, limit.signal]));
       if (!answer.ok && answer.error.code !== 'not-found') {
@@ -181,30 +185,45 @@ export function createPeople(deps: PeopleDeps): People {
     }
   }
 
+  /** What somebody else asked already, for as long as this one can wait: it may have more time. */
+  async function shared<K>(
+    asking: Promise<Result<K | null, Silence>>,
+    until: number,
+  ): Promise<Result<K | null, Silence>> {
+    let cancel = (): void => undefined;
+    const late = new Promise<Result<never, Silence>>((resolve) => {
+      cancel = clock.after(until - clock.monotonic(), () => {
+        resolve(SILENT);
+      });
+    });
+    return Promise.race([asking, late]).finally(cancel);
+  }
+
   /** What is known under this name, or what the film database says now. */
   async function known<K>(
     source: Source<K>,
     what: string,
     name: string,
+    /** On the clock that never goes back: when whoever asks has to have an answer. */
+    until: number,
     read: (token: string, signal: AbortSignal) => Promise<Read<K>>,
   ): Promise<Result<K | null, Silence>> {
     const token = isOn() ? key?.read() : undefined;
     if (token === undefined) {
       // Taken away, or refused: what came by it goes too.
       clear();
-      return { ok: false, error: { code: 'silent' } };
+      return SILENT;
     }
     const had = source.kept.get(name);
     if (had !== undefined) return { ok: true, value: had };
     const wait = source.notBefore - clock.monotonic();
     if (wait > 0) return { ok: false, error: { code: 'silent', retryAfterMs: wait } };
-    let asking = source.asked.get(name);
-    if (asking === undefined) {
-      asking = askFor(source, what, name, (signal) => read(token, signal)).finally(() =>
-        source.asked.delete(name),
-      );
-      source.asked.set(name, asking);
-    }
+    const others = source.asked.get(name);
+    if (others !== undefined) return shared(others, until);
+    const asking = askFor(source, what, name, until, (signal) => read(token, signal)).finally(() =>
+      source.asked.delete(name),
+    );
+    source.asked.set(name, asking);
     return asking;
   }
 
@@ -213,8 +232,9 @@ export function createPeople(deps: PeopleDeps): People {
     what: string,
     number: number,
     read: (client: TmdbClient, signal: AbortSignal) => Promise<Read<T>>,
+    until = clock.monotonic() + QUESTION_MS,
   ): Promise<Result<T | null, Silence>> {
-    const answer = await known(facts, what, `${what} ${number}`, async (token, signal) => {
+    const answer = await known(facts, what, `${what} ${number}`, until, async (token, signal) => {
       const said = await read(clientFor(token), signal);
       if (said.ok || said.error.code === 'not-found') key?.accepted();
       return said;
@@ -291,25 +311,35 @@ export function createPeople(deps: PeopleDeps): People {
     async photoOf(person, size) {
       const number = ids.numberOf(person);
       if (number === undefined) return nobody('not-ours');
+      const until = clock.monotonic() + QUESTION_MS;
       // A device may have the row for longer than we have its cast: a restart, a build, seven days.
       const had = isOn() ? keptFaceOf(number) : undefined;
       const face: Result<Face | null, Silence> =
         had === undefined
-          ? await fact('face', number, (from, signal) =>
-              aboutPerson(from, number, {}, faceOf, signal),
+          ? await fact(
+              'face',
+              number,
+              (from, signal) => aboutPerson(from, number, {}, faceOf, signal),
+              until,
             )
           : { ok: true, value: had };
       if (!face.ok) return face;
       const path = face.value?.photo;
       if (path === undefined) return nobody('nobody');
-      const photo = await known(photos, 'photo', `${size} ${path}`, async (_token, signal) => {
-        const answer = await photoClient.get(path, size, signal);
-        if (!answer.ok) return answer;
-        // A small one shares its memory with others, and would hold theirs for as long as it is kept.
-        const own = Buffer.allocUnsafeSlow(answer.value.byteLength);
-        answer.value.copy(own);
-        return { ok: true, value: own };
-      });
+      const photo = await known(
+        photos,
+        'photo',
+        `${size} ${path}`,
+        until,
+        async (_token, signal) => {
+          const answer = await photoClient.get(path, size, signal);
+          if (!answer.ok) return answer;
+          // A small one shares its memory with others, and would hold theirs for as long as it is kept.
+          const own = Buffer.allocUnsafeSlow(answer.value.byteLength);
+          answer.value.copy(own);
+          return { ok: true, value: own };
+        },
+      );
       if (!photo.ok) return photo;
       return photo.value === null ? nobody('nobody') : { ok: true, value: photo.value };
     },

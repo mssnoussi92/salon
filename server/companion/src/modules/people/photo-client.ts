@@ -9,7 +9,7 @@
 // - a JPEG of 500 KB at most, or nothing.
 //
 // A failure is a code: no address and no path is in it. This file logs nothing.
-import { Agent, request } from 'node:https';
+import { Agent, request, type AgentOptions } from 'node:https';
 import type { IncomingMessage } from 'node:http';
 import type { Result } from '@salon/core/domain';
 import type { Clock, PhotoSize } from '@salon/core/ports';
@@ -39,19 +39,17 @@ export interface PhotoClientDeps {
   readonly clock: Clock;
   /** How long a connection that nobody uses stays. */
   readonly idleMs: number;
-  /** A test's, which connects to a server of its own. */
-  readonly agent?: Agent;
+  /** A test's: the address of a server of its own, in the place of the real one. */
+  readonly to?: Pick<AgentOptions, 'host' | 'port' | 'ca'>;
 }
 
 type Answer = Awaited<ReturnType<PhotoClient['get']>>;
 type Code = Exclude<TmdbFailure['code'], 'limited'>;
 const failed = (code: Code): Answer => ({ ok: false, error: { code } });
 
-export function createPhotoClient({
-  clock,
-  idleMs,
-  agent = new Agent({ keepAlive: true, maxSockets: AT_ONCE, timeout: idleMs }),
-}: PhotoClientDeps): PhotoClient {
+export function createPhotoClient({ clock, idleMs, to }: PhotoClientDeps): PhotoClient {
+  const agent = new Agent({ keepAlive: true, maxSockets: AT_ONCE, timeout: idleMs, ...to });
+
   async function ask(path: string, signal: AbortSignal): Promise<Answer> {
     const headers = { Accept: 'image/jpeg', 'User-Agent': 'Salon' };
     const sent = request({ host: HOST, path, agent, signal, headers });

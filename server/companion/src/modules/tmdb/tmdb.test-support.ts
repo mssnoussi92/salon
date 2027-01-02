@@ -312,6 +312,8 @@ export interface MockServer extends Panel {
   readonly headers: readonly IncomingHttpHeaders[];
   /** Connects to this server in the place of the real one, and checks its certificate. */
   readonly agent: Agent;
+  /** The same, for whoever makes an agent of its own. */
+  readonly to: { readonly host: string; readonly port: number; readonly ca: string };
 }
 
 const HOST = 'api.themoviedb.org';
@@ -328,17 +330,13 @@ export async function startMockTmdb(answer: RequestListener, name = HOST): Promi
     { tls },
   );
   // What an agent is made with takes the place of what the request says: here the address alone.
-  const agent = new Agent({
-    keepAlive: true,
-    maxSockets: 1,
-    host: '127.0.0.1',
-    port: server.port,
-    ca: tls.cert,
-  });
+  const to = { host: '127.0.0.1', port: server.port, ca: tls.cert };
+  const agent = new Agent({ keepAlive: true, maxSockets: 1, ...to });
   return {
     ...server,
     headers,
     agent,
+    to,
     close() {
       agent.destroy();
       return server.close();
