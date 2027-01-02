@@ -2,14 +2,14 @@
 // contract's own answers give it (./indexes.test-support.ts): what it must settle before a screen or a
 // route is built on it. The device's part is UI-23's PR 5. Every title and every person is invented.
 import { afterEach, describe, expect, it } from 'vitest';
-import { toAppError } from '../../domain/index.ts';
+import { parsePersonId, toAppError, type PersonId } from '../../domain/index.ts';
 import type { TitlesRequest } from '../../ports/index.ts';
 import { personOf, setupIndexed } from './indexes.test-support.ts';
 import { closeTitles, passing, type Panel } from './titles.test-support.ts';
 
 afterEach(closeTitles);
 
-const [MARCHELIN, NAMESAKE, SAMIR, STRANGER] = [1, 2, 3, 4];
+const [MARCHELIN, NAMESAKE, SAMIR, STRANGER, GONE] = [1, 2, 3, 4, 5];
 const PEOPLE = {
   [MARCHELIN]: { name: 'Théo Marchelin', hasPhoto: true },
   [NAMESAKE]: { name: 'Théo Marchelin', hasPhoto: false },
@@ -143,12 +143,22 @@ describe('what an error is about', () => {
     expect(await s.statusOf(s.titles(1, filmsWith(MARCHELIN, { where: {} })))).toBe(200);
   });
 
-  it('nobody of that ID: 404, but 400 in a question of titles, where a 404 is "no such index"', async () => {
+  it('an ID that the home server never gave: 404, but 400 in a question of titles, where a 404 is "no such index"', async () => {
     const s = await setup();
-    const nobody = personOf(99);
+    const nobody = parsePersonId('f'.repeat(32)) as PersonId;
     expect(await s.statusOf(s.people.person(nobody))).toBe(404);
     expect(await s.statusOf(s.people.photo(nobody, 'window'))).toBe(404);
-    expect(await s.statusOf(s.titles(1, filmsWith(99)))).toBe(400);
+    const where = { person: nobody };
+    expect(await s.statusOf(s.titles(1, filmsWith(MARCHELIN, { where })))).toBe(400);
+  });
+
+  it('somebody whom the film database has no more: 404, and no title has them', async () => {
+    const s = await setup();
+    expect(await s.statusOf(s.people.person(personOf(GONE)))).toBe(404);
+    const page = await s.done(s.titles(1, filmsWith(GONE)));
+    expect(page).toMatchObject({ items: [], total: 0, scores: [] });
+    // Which isn't "nobody can tell yet".
+    expect(page.isSorted).toBeUndefined();
   });
 
   it('somebody without a photo: 404, as their name says already', async () => {

@@ -25,14 +25,14 @@ export type Parse<T> = (body: unknown) => Result<T, readonly string[]>;
 
 export interface Asking {
   /** The companion takes JSON only (its CSRF guard). */
-  post(path: string, body: unknown, endpoint: string): Question;
-  get(path: string, endpoint: string): Question;
+  readonly post: (path: string, body: unknown, endpoint: string) => Question;
+  readonly get: (path: string, endpoint: string) => Question;
   /**
    * A 2xx answer. Every other end rejects with `COMPANION_UNAVAILABLE`, and with `httpStatus` when
    * something answered; a device that knows it is offline says `DEVICE_OFFLINE`.
    */
-  ask(question: Question, guards: Guards): Promise<HttpResponse>;
-  read<T>(response: HttpResponse, parse: Parse<T>): Promise<T>;
+  readonly ask: (question: Question, guards: Guards) => Promise<HttpResponse>;
+  readonly read: <T>(response: HttpResponse, parse: Parse<T>) => Promise<T>;
 }
 
 export function createAsking(deps: AskingDeps): Asking {
