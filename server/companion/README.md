@@ -4,7 +4,7 @@ The small Node server behind Caddy that answers `/api/*` ([ADR-0010](../../docs/
 
 | Route | Answer |
 |---|---|
-| `GET /api/v1/health` | `status`, `instance`, `version`, `buildId`, `uptimeSeconds`, `memory`, `counts` (`handoffCodes`: the open codes; `indexes`: the finished files; `indexBuilds`: 1 while one runs; `residentIndexes`, `residentIndexMb`: those in memory). With `SALON_TMDB=1` also `tmdbKey`: `present`, `missing` or `refused` (by TMDB) |
+| `GET /api/v1/health` | `status`, `instance`, `version`, `buildId`, `uptimeSeconds`, `memory`, `counts` (`handoffCodes`: the open codes; `indexes`: the finished files; `indexBuilds`: 1 while one runs; `residentIndexes`, `residentIndexMb`: those in memory; `peopleKb`: what the actors' pages have asked for). With `SALON_TMDB=1` also `tmdbKey`: `present`, `missing` or `refused` (by TMDB) |
 | `GET /api/v1/capabilities` | `ServerCapabilities` ([03 §3.4.8](../../docs/03-architecture.md)): a feature is `true` while its module runs; `appOrigins` from the settings |
 | `POST /api/v1/handoff/sessions` | The TV: `{ code, pollToken, expiresAt }`; 503 while 16 codes are open. The body is `{}` |
 | `PUT /api/v1/handoff/sessions/:code` | The phone, with the envelope: 204; 404 unknown, ended or read; 410 already sent to, not read yet; 429 after 5 wrong codes in a minute |
@@ -13,8 +13,10 @@ The small Node server behind Caddy that answers `/api/*` ([ADR-0010](../../docs/
 | `GET /api/v1/index/:indexId` | How that index is: `state`, `step`, `builtAt`, `counts`, `error`; 404 when there is none |
 | `POST /api/v1/index/builds/:indexId/cancel` | 204, once no build of it runs. The body is `{}` |
 | `POST /api/v1/index/:indexId/search` | A `SearchRequest`: 200 with `SearchResults`; 404 when there is no index |
-| `POST /api/v1/index/:indexId/titles` | A `TitlesRequest`, a smart category's filter or what one of Salon's own categories asks (`salonTitles`, `US-72`): 200 with a `TitlesPage`, the newest first, 100 at most; 404 when there is no index, or one from before the filters (format 1). Also by where the titles were made, and the best first (`titleOrigins`, `US-74`) |
+| `POST /api/v1/index/:indexId/titles` | A `TitlesRequest`, a smart category's filter or what one of Salon's own categories asks (`salonTitles`, `US-72`): 200 with a `TitlesPage`, the newest first, 100 at most; 404 when there is no index, or one from before the filters (format 1). Also by where the titles were made, and the best first (`titleOrigins`, `US-74`); with an actor, and the newest year first (`people`, `US-75`): then 503 while the film database is silent |
 | `POST /api/v1/index/:indexId/shelves` | A `ShelvesRequest`: 200 with `Shelves`, how many films, or series, are in each group of origin, region and year (`US-74`); 404 as for the titles |
+| `POST /api/v1/index/:indexId/cast` | `{ kind, itemId }`: 200 with a `Cast`, who plays in that title (`people`, `US-75`), asked of the film database at that moment; 404 as for the titles; 503 while it is silent, with `Retry-After` when it says how long |
+| `GET /api/v1/people/:person` | Who that is, by the ID that a cast gave: 200 with `{ name, hasPhoto }`; 404 for nobody; 503 as above |
 | `GET /api/v1/index/:indexId/categories/:kind/:categoryId/items?offset=0&limit=500` | A page of a category: 200 with a `CategoryItemsPage`; 404 when there is no index |
 
 A refusal or an error is `{ "error": "<code>" }` (`src/errors.ts`), never a message.
@@ -41,7 +43,7 @@ pnpm build && pnpm companion:memory
 
 It starts the built companion with the production unit's Node flags, and compares its memory with the budget in [ADR-0011 §6](../../docs/adr/0011-whole-catalogue-search-index.md): idle, during an index build of a generated catalogue, with as many indexes in memory as it keeps, and during a build beside searches. It also judges the time to reload an index, a hundred searches in five accounts (French, English, Arabic), the first and the last pages of five smart categories there, the rails of films and series, and the size of the answers. All of it goes over the API. Two to three minutes, Linux only; it ends with 1 above any limit. The times are wall-clock times: on a busy laptop they can be ten times longer. `pnpm companion:memory --large-account` takes invented names with the sizes of the largest account measured. CI runs it on pull requests that touch the companion, the sources or the text rules, and every night. It isn't a required check.
 
-`pnpm build && pnpm companion:films` does the same for a pass of the film database (`CMP-06`): 133,647 invented titles in five accounts, a stand-in for TMDB on this machine, and a person who searches and opens rails meanwhile. Two minutes; by hand, not in CI.
+`pnpm build && pnpm companion:films` does the same for a pass of the film database (`CMP-06`): 133,647 invented titles in five accounts, a stand-in for TMDB on this machine, and a person who searches and opens rails meanwhile. The memory of the actors' pages is full when it starts. Two minutes; by hand, not in CI. `--household`: 600,000 titles in twenty accounts, all written again; five minutes.
 
 `pnpm build && pnpm companion:household` types a few words, letter by letter, in an invented household of twenty accounts, and says how long each letter takes until the last account has answered. It judges nothing. Two minutes at most; Linux only, by hand.
 

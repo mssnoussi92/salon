@@ -6,7 +6,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import type { RequestListener } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import type { Category, IndexId, ItemSummary, PersonId, SmartKind } from '@salon/core/domain';
+import type { IndexId, ItemSummary, PersonId, SmartKind } from '@salon/core/domain';
 import type { Cast, Person, TitlesPage, TitlesRequest } from '@salon/core/ports';
 import { CastSchema, parseWith, PersonSchema, TitlesPageSchema } from '@salon/core/schemas';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -104,8 +104,8 @@ afterEach(async () => {
 /** The index of an account, as its last build left it, and sorted unless a test says otherwise. */
 async function put({
   indexId = A,
-  items = ITEMS as readonly ItemSummary[],
-  categories = CATEGORIES as readonly Category[],
+  items = ITEMS,
+  categories = CATEGORIES,
   isSorted = true,
 } = {}): Promise<void> {
   const files = createIndexFiles({ dir: folder, budgetBytes: 1024 ** 2, now: () => 0 });
@@ -296,9 +296,10 @@ describe('A6 the titles with somebody', () => {
     await put();
     await start();
     const person = await idOf('1');
-    const where = { person, years: { from: 2020, to: 2030 } };
+    const where = { person, yearFrom: 2020 };
     expect(idsOf(await titlesOf(person, { where }))).toEqual(['4', '2']);
-    const { order: _, ...plain } = withPerson(person);
+    // JSON leaves it out.
+    const plain = { ...withPerson(person), order: undefined };
     const added = (await post('titles', plain)).json<TitlesPage>();
     expect([idsOf(added), added.scores]).toEqual([['8', '4', '3', '2', '1'], undefined]);
   });

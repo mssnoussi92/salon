@@ -85,7 +85,9 @@ async function start({ answer, state = 'present', hasNotice = true }: Setting = 
   const make = () =>
     createPeople({ key, hasNotice, idKey: ID_KEY, clock, log, agent: server.agent });
   const people = make();
-  undo.push(people.close);
+  undo.push(() => {
+    people.close();
+  });
   /** The next request may leave at once. */
   const next = () => {
     clock.pass(GAP_MS);
@@ -101,6 +103,7 @@ async function idIn({ people, next }: Started, film: number, at = 0): Promise<Pe
   if (!cast.ok || cast.value[at] === undefined) throw new Error('nobody there');
   return cast.value[at].person;
 }
+const ANY_ID = expect.any(String) as PersonId;
 const silent = (more = {}) => ({ ok: false, error: { code: 'silent', ...more } });
 
 describe('A2 who plays in a title', () => {
@@ -109,8 +112,8 @@ describe('A2 who plays in a title', () => {
     expect(await people.castOf('movie', 1)).toEqual({
       ok: true,
       value: [
-        { person: expect.any(String), name: 'Théo Marchelin', role: 'Brenn', hasPhoto: true },
-        { person: expect.any(String), name: 'سمير الورداني', hasPhoto: false },
+        { person: ANY_ID, name: 'Théo Marchelin', role: 'Brenn', hasPhoto: true },
+        { person: ANY_ID, name: 'سمير الورداني', hasPhoto: false },
       ],
     });
     expect(server.asked).toEqual(['GET /3/movie/1/credits?language=en-US']);
@@ -180,7 +183,9 @@ describe('A7 whose ID it is', () => {
     const one = cast.ok ? cast.value[0]?.person : undefined;
     expect(one).not.toBe(other);
     const again = make();
-    undo.push(again.close);
+    undo.push(() => {
+      again.close();
+    });
     expect(await again.personOf(other)).toMatchObject({
       value: { titles: { movie: new Set([2]) } },
     });
