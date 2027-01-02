@@ -44,8 +44,9 @@ Release names follow the lean plan (OD-03): **Step A** (server setup + G0a devic
 | [0021](0021-android-app.md) | Salon as an Android app, for the TV and for the phone: web screens in the APK, Android's player under them | Accepted (2026-12-22) by the owner; the TV is measured (`AND-00`, `UI-21`): web screens there too (AM-30, AM-44, AM-62); the bridge's contract (AM-47) |
 | [0023](0023-tv-screens-in-compose.md) | The TV's screens: web lists rebuilt first, Compose over our TypeScript core as plan B | Accepted (2026-12-25), closed by the web lists: `UI-21` passes on the owner's TV (AM-62); plan B isn't started |
 | [0024](0024-salon-categories.md) | Salon's own categories: a language and a theme over every account; films and series by the language they were made in and by year; TMDB on the home server | Accepted (2026-12-25); what to do is the owner's (OD-29 to OD-31, OD-33, OD-34), how is the design of `US-72`, `CMP-06` and `CMP-08` |
+| [0025](0025-salon-anywhere.md) | "Salon anywhere": one library for every device, a public address behind a login, streams through home when away (OD-33) | **Proposed** (2027-01-02); it waits for the owner's answers (its §10). Nothing of it is built, and ADR-0001, 0003, 0010 and 0018 hold as they are |
 
-**Numbering:** the next free number is **0025** (0022 is taken by the draft #88, 0024 by `US-72`'s design).
+**Numbering:** the next free number is **0026** (0022 is taken by the draft #88, 0024 by `US-72`'s design, 0025 by the draft on "Salon anywhere").
 
 ## How ADRs change
 - **Small amendments are made in place:** the decision text is replaced (never left in two versions), the ADR gets a row in its own "Amendments" section, and the change is listed in the table below. The decisions log keeps the owner's decisions only.

@@ -58,7 +58,7 @@
    - **No request bodies, no query strings, no credentials, no full stream URLs.** The one deliberate exception is the probe beacon log in Step A, whose query carries the probe's redacted report (no credentials, no provider host).
    - `/api/v1/health` reports version, uptime, memory, number of indexes, builds running and handoff slots.
 5. **The relay (Later) runs in a separate LXC, CT 111 `salon-media`,** with `/dev/dri/renderD128` passed through and ffmpeg using **VAAPI** on the UHD 630 (not Quick Sync, which isn't supported on Gen 9.5 graphics by the current runtimes; CTO C-14, infrastructure R-7). Most work is a remux that needs no GPU. It writes HLS segments to tmpfs, stores nothing, and keeps at most **one upstream stream per account** (`SRV-05`). It's controlled by the companion and reached through Caddy (same origin as the app).
-6. **Credentials at rest on the server need the owner's approval (Q5) and a separate ADR** (vault: libsodium XChaCha20-Poly1305 with a key file). Until then, every feature that needs stored credentials (nightly pre-cache, account sync) stays off.
+6. **Credentials at rest on the server need the owner's approval (Q5) and a separate ADR** (vault: libsodium XChaCha20-Poly1305 with a key file; proposed: [ADR-0025](0025-salon-anywhere.md)). Until then, every feature that needs stored credentials (nightly pre-cache, account sync) stays off.
 7. **Operations:**
    - one command to deploy or roll back a channel: `salon-activate --channel staging|prod <buildId>` (symlink switch plus a health check; infrastructure §5.2)
    - **promote** = point production at a `buildId` already proven on staging; production refuses test-mode builds (ADR-0009 §4)

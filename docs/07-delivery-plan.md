@@ -704,7 +704,7 @@ Since OD-14 the work finishes one device at a time, the Fold 4 first, in **round
 | 1 | The Android app, until an installed version plays channels and films: the Fold 4, then the CHiQ | [ADR-0021](adr/0021-android-app.md), "Delivery" |
 | 2 | Films and series sorted with the film database: a title is looked for by its name when the provider's number is wrong; the original language and the genres; the provider's category when nothing is found. The categories wanted: [OD-34](decisions-log.md) point 4. **Under way: `CMP-08`,** the server first, because the home server needs 20 to 26 hours of slow requests; then the contract, the device's service and the screens | `US-74`, [brief](briefs/CMP-08.md), [ADR-0024](adr/0024-salon-categories.md) §1.1, §6.1, §9 |
 | 3 | The actors' pages | §6.2 row 5 |
-| 4 | "Salon anywhere": a public `https` address behind a login, the accounts and the library kept on the home server, encrypted, and streams through home when away. **An ADR first.** Until then every design keeps OD-33's rules, so that nothing is built twice | `SRV-11`, `SRV-12`, `SYNC-01` to `SYNC-04`, [ADR-0018](adr/0018-https-mode-deferred.md) |
+| 4 | "Salon anywhere": a public `https` address behind a login, the accounts and the library kept on the home server, encrypted, and streams through home when away. **An ADR first** (proposed: [ADR-0025](adr/0025-salon-anywhere.md)). Until then every design keeps OD-33's rules, so that nothing is built twice | `SRV-11`, `SRV-12`, `SYNC-01` to `SYNC-04`, [ADR-0018](adr/0018-https-mode-deferred.md) |
 | 5 | The option "Ramadan evenings", with prayer times and adhkar. It may miss Ramadan 2027 | §6.1.1 |
 
 **The whole order**
@@ -858,7 +858,7 @@ Row 1 is the base of most of the others: which screens exist, what each one play
 |---|---|---|---|---|
 | 1 | The shared base: names of the screens, who is watching what. These are the heartbeats of OD-10 item 3 and ADR-0020 §5 | SYNC-05 | The companion | M |
 | 2 | **Play on the TV**, from the phone, at the same minute; the phone as a remote, with the keyboard for search | SYNC-07, NAV-11 | 1 | M |
-| 3 | Favourites, resume points and choices shared by every screen | SYNC-01 to SYNC-04, SYNC-08 | 1; a database, and backups outside the server (O-26, OD-05); the first four come earlier, with "Salon anywhere" (OD-33), after its ADR | L |
+| 3 | Favourites, resume points and choices shared by every screen | SYNC-01 to SYNC-04, SYNC-08 | 1; a database, and backups outside the server (O-26, OD-05); the first four come earlier, with "Salon anywhere" (OD-33), after its ADR (proposed: [ADR-0025](adr/0025-salon-anywhere.md)) | L |
 | 4 | "May I have the connection?": now, after this episode, or no | SYNC-06 | 1 | M |
 | 5 | The server's hand on the TV: turn it on, open Salon, really turn it off at the end of the sleep timer (UNVERIFIED on both TVs) | | 1, and **an ADR first:** the companion's outbound guard refuses home addresses (03 §7.2) | M per TV |
 | 6 | "Fix the TV from my phone": see its error, put a channel on, use the other account, reload; the TV shows that someone is helping | DIAG-07 | 1 | M |
@@ -896,7 +896,7 @@ A new container (`CT 111 salon-media`, `INF-5`) with the graphics chip, in an ow
 | M3U lists and other sources | ACC-10 | The household gets such an account |
 | Several server addresses per account | ACC-08 | A provider gives them |
 | HTTPS mode | ADR-0018, SRV-12 | G0-17, or a browser blocks our origin; else with "Salon anywhere" (OD-33) |
-| Accounts kept on the server, for builds and checks at night | SRV-11 | The owner said yes, encrypted (OD-32 point 3): with "Salon anywhere" (OD-33), after its ADR; §6.2 rows 2 and 9 get fresher |
+| Accounts kept on the server, for builds and checks at night | SRV-11 | The owner said yes, encrypted (OD-32 point 3): with "Salon anywhere" (OD-33), after its ADR (proposed: [ADR-0025](adr/0025-salon-anywhere.md)); §6.2 rows 2 and 9 get fresher |
 | Backups outside the server, notifications when something is down | INF-5, CTO m-16 | O-26; **required before** §6.5 row 3 |
 | Watch the same film at the same time from two homes | SYNC-11 | Two homes use Salon |
 

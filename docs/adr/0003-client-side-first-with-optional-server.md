@@ -29,7 +29,7 @@ There were two options. A "thick server" (a backend-for-frontend that proxies ev
    - the relay falls back to an external player
    - the catalogue cache falls back to loading from the provider
 4. **The static server and the companion are separate processes**, so a companion crash never stops the app loading.
-5. **Credentials reach the server only for a feature that needs them**, and they're held **in memory only** (OD-02 D-10). Storing them needs the owner's approval and an ADR (vault, Later).
+5. **Credentials reach the server only for a feature that needs them**, and they're held **in memory only** (OD-02 D-10). Storing them needs the owner's approval and an ADR (vault, Later; proposed: [ADR-0025](0025-salon-anywhere.md)).
 
 ## Consequences
 - **Positive:**
