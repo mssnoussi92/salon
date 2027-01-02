@@ -7,9 +7,9 @@ import { join } from 'node:path';
 import { Worker } from 'node:worker_threads';
 import type { IndexId } from '@salon/core/domain';
 import type { LogFields } from '@salon/core/ports';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { item, putIndex, searchFor, sortIndex } from './index.test-support.ts';
-import { indexFileOf, openIndexFile, type OpenIndex } from './index-file.ts';
+import { indexFileOf, openIndexFile, type OpenIndex, type TitlesIndex } from './index-file.ts';
 import { createIndexFiles } from './index-files.ts';
 import { createResidents, RESIDENT_BYTES } from './residents.ts';
 import type { IndexFiles } from './types.ts';
@@ -61,10 +61,18 @@ async function names({ search, itemsAt }: OpenIndex) {
   return found.ok ? { ok: true as const, value: found.value.map(({ name }) => name) } : found;
 }
 
-const sizeOf = async (indexId: IndexId): Promise<number> => {
+/** The names of all its films, as a page gives them. */
+async function page({ positionsIn, itemsAt }: TitlesIndex) {
+  const found = await itemsAt([...positionsIn('movie', '1')]);
+  return found.ok ? { ok: true as const, value: found.value.map(({ name }) => name) } : found;
+}
+
+/** What it takes in memory with its words, and without them. */
+async function sizesOf(indexId: IndexId): Promise<readonly [whole: number, titles: number]> {
   const index = await openIndexFile(indexFileOf(dir, indexId));
-  return index.ok ? index.value.bytes : Number.NaN;
-};
+  if (!index.ok) throw new Error(index.error);
+  return [index.value.bytes, index.value.titles.bytes];
+}
 
 describe('the indexes in memory', () => {
   it('R1 a household’s accounts are opened once each, and not again for the next searches', async () => {
@@ -72,7 +80,7 @@ describe('the indexes in memory', () => {
     for (const id of household) await put(id, `Phare ${id.slice(0, 1)}`);
     const { residents, opened } = residentsOf();
     expect([residents.count(), residents.bytes()]).toEqual([0, 0]);
-    const ask = () => Promise.all(household.map((id) => residents.use(id, names)));
+    const ask = () => Promise.all(household.map((id) => residents.use(id, 'search', names)));
     const answers = household.map((id) => [`Phare ${id.slice(0, 1)}`]);
     expect(await ask()).toEqual(answers);
     expect(opened()).toBe('abcde');
@@ -92,31 +100,87 @@ describe('the indexes in memory', () => {
       steps.push(`${name} ends`);
       return { ok: true as const, value: name };
     };
-    const asked = [residents.use(A, work('1')), residents.use(B, work('2'))];
-    expect(await Promise.all([...asked, residents.use(A, work('3'))])).toEqual(['1', '2', '3']);
+    const asked = [residents.use(A, 'search', work('1')), residents.use(B, 'search', work('2'))];
+    expect(await Promise.all([...asked, residents.use(A, 'search', work('3'))])).toEqual([
+      '1',
+      '2',
+      '3',
+    ]);
     expect(steps).toEqual(['1', '2', '3'].flatMap((name) => [`${name} starts`, `${name} ends`]));
   });
 
-  it('R3 over the budget the longest unused goes first', async () => {
+  it('R3 over the budget the words of the longest unused go first', async () => {
     for (const id of [A, B, C]) await put(id, 'Phare');
-    const size = await sizeOf(A);
-    const { residents, opened } = residentsOf({ budgetBytes: 3 * size - 1 });
-    for (const id of [A, B, A, C]) await residents.use(id, names);
+    const [whole, titles] = await sizesOf(A);
+    const { residents, opened } = residentsOf({ budgetBytes: 3 * whole - 1 });
+    for (const id of [A, B, A, C]) await residents.use(id, 'search', names);
     expect(opened()).toBe('abc');
-    expect([residents.count(), residents.bytes()]).toEqual([2, 2 * size]);
-    // B went, and A, used since, stayed.
-    await residents.use(A, names);
+    expect([residents.count(), residents.bytes()]).toEqual([3, 2 * whole + titles]);
+    // Those of B went; A, used since, kept its own.
+    await residents.use(A, 'search', names);
     expect(opened()).toBe('');
-    await residents.use(B, names);
+    // A page needs none, and is a use as a search is.
+    expect(await residents.use(B, 'titles', page)).toEqual(['Phare']);
+    expect(opened()).toBe('');
+    await residents.use(B, 'search', names);
     expect(opened()).toBe('b');
-    await residents.use(C, names);
+    expect(residents.bytes()).toBe(2 * whole + titles);
+    // C was the longest unused.
+    await residents.use(A, 'search', names);
+    expect(opened()).toBe('');
+    await residents.use(C, 'search', names);
     expect(opened()).toBe('c');
+  });
+
+  it('R14 an index goes when no other has words left, the longest unused first', async () => {
+    for (const id of [A, B, C, D]) await put(id, 'Phare');
+    const [whole, titles] = await sizesOf(A);
+    const { residents, opened } = residentsOf({ budgetBytes: 3 * titles });
+    for (const id of [A, B, C, A, D]) await residents.use(id, 'titles', page);
+    expect(opened()).toBe('abcd');
+    expect([residents.count(), residents.bytes()]).toEqual([3, 3 * titles]);
+    for (const id of [C, A, D]) await residents.use(id, 'titles', page);
+    expect(opened()).toBe('');
+    await residents.use(B, 'titles', page);
+    expect(opened()).toBe('b');
+
+    // One with its words: no room is left for the titles of two others.
+    expect(whole).toBeGreaterThan(titles);
+    await residents.use(C, 'search', names);
+    expect(opened()).toBe('c');
+    expect(residents.bytes()).toBeLessThanOrEqual(3 * titles);
+    expect(residents.count()).toBeLessThan(3);
+  });
+
+  it('R15 twenty accounts asked together, again and again, are opened once each', async () => {
+    const household = Array.from({ length: 20 }, (_, at) => at.toString(16).padStart(32, 'f'));
+    for (const id of household) await put(id as IndexId, `Phare ${id.slice(-2)}`);
+    const [whole, titles] = await sizesOf(household[0] as IndexId);
+    // All of their titles, and the words of one.
+    const { residents, lines } = residentsOf({ budgetBytes: 19 * titles + whole });
+    const ask = <T>(one: (id: IndexId) => Promise<T>) =>
+      Promise.all(household.map((id) => one(id as IndexId)));
+    const answers = household.map((id) => [`Phare ${id.slice(-2)}`]);
+    const openedFor = () => lines.splice(0).map(([, fields]) => fields?.['for']);
+    const pages = () => ask((id) => residents.use(id, 'titles', page));
+    const searches = () => ask((id) => residents.use(id, 'search', names));
+
+    for (const opened of [household.map(() => 'titles'), [], []]) {
+      expect(await pages()).toEqual(answers);
+      expect(openedFor()).toEqual(opened);
+    }
+    // The words come and go; no index does.
+    expect(await searches()).toEqual(answers);
+    expect(openedFor()).toEqual(household.map(() => 'search'));
+    expect([residents.count(), residents.bytes()]).toEqual([20, 19 * titles + whole]);
+    expect(await pages()).toEqual(answers);
+    expect(openedFor()).toEqual([]);
   });
 
   it('R4 one that is over the budget alone is searched, and stays alone', async () => {
     for (const id of [A, B]) await put(id, 'Phare');
     const { residents, opened } = residentsOf({ budgetBytes: 1 });
-    for (const id of [A, B, B]) expect(await residents.use(id, names)).toEqual(['Phare']);
+    for (const id of [A, B, B]) expect(await residents.use(id, 'search', names)).toEqual(['Phare']);
     expect(opened()).toBe('ab');
     expect(residents.count()).toBe(1);
   });
@@ -124,9 +188,9 @@ describe('the indexes in memory', () => {
   it('R5 a new build takes the place of the index in memory at the next search', async () => {
     await put(A, 'Phare Un', 1);
     const { residents, opened } = residentsOf();
-    expect(await residents.use(A, names)).toEqual(['Phare Un']);
+    expect(await residents.use(A, 'search', names)).toEqual(['Phare Un']);
     await put(A, 'Phare Deux', 2);
-    expect(await residents.use(A, names)).toEqual(['Phare Deux']);
+    expect(await residents.use(A, 'search', names)).toEqual(['Phare Deux']);
     expect(opened()).toBe('aa');
     expect(residents.count()).toBe(1);
   });
@@ -134,14 +198,14 @@ describe('the indexes in memory', () => {
   it('R13 a file that got the rail’s two lists, and not one fact, is read again too', async () => {
     await put(A, 'Phare', 1);
     const { residents, opened } = residentsOf();
-    const isSorted = ({ rail }: OpenIndex) =>
+    const isSorted = ({ rail }: TitlesIndex) =>
       Promise.resolve({ ok: true as const, value: rail()?.isSorted });
-    expect(await residents.use(A, isSorted)).toBe(false);
+    expect(await residents.use(A, 'search', isSorted)).toBe(false);
     // Neither date of the file says it: `builtAt` is its build's, and no `filledAt` comes of nothing.
     await sortIndex(files, dir, A);
     expect(files.get(A)).toMatchObject({ builtAt: 1, filledAt: undefined });
     for (let times = 0; times < 2; times += 1) {
-      expect(await residents.use(A, isSorted)).toBe(true);
+      expect(await residents.use(A, 'search', isSorted)).toBe(true);
     }
     expect(opened()).toBe('aa');
     expect(residents.count()).toBe(1);
@@ -151,12 +215,12 @@ describe('the indexes in memory', () => {
     for (const id of [A, B, C]) await put(id, 'Phare');
     let isBuilding = false;
     const { residents, opened } = residentsOf({ isOnlyOneAllowed: () => isBuilding });
-    for (const id of [A, B, C]) await residents.use(id, names);
+    for (const id of [A, B, C]) await residents.use(id, 'search', names);
     residents.clear();
     expect([residents.count(), residents.bytes(), opened()]).toEqual([0, 0, 'abc']);
     isBuilding = true;
     for (const id of [A, B, B]) {
-      expect(await residents.use(id, names)).toEqual(['Phare']);
+      expect(await residents.use(id, 'search', names)).toEqual(['Phare']);
       expect(residents.count()).toBe(1);
     }
     expect(opened()).toBe('ab');
@@ -175,7 +239,8 @@ describe('the indexes in memory', () => {
     try {
       await once(other, 'message');
       for (let turn = 0; turn < 4; turn += 1) {
-        for (const id of [A, B]) expect(await residents.use(id, names)).toEqual(['Phare']);
+        for (const id of [A, B])
+          expect(await residents.use(id, 'search', names)).toEqual(['Phare']);
         residents.clear();
       }
     } finally {
@@ -188,13 +253,13 @@ describe('the indexes in memory', () => {
 describe('an index that is not there', () => {
   it('R7 gives nothing, and is let go when its file is gone', async () => {
     const { residents, lines } = residentsOf();
-    expect(await residents.use(A, names)).toBeUndefined();
+    expect(await residents.use(A, 'search', names)).toBeUndefined();
     expect(lines).toEqual([]);
     await put(A, 'Phare');
-    await residents.use(A, names);
+    await residents.use(A, 'search', names);
     // As the clean-up does after 30 days.
     await files.lost(A, 'broken');
-    expect(await residents.use(A, names)).toBeUndefined();
+    expect(await residents.use(A, 'search', names)).toBeUndefined();
     expect(residents.count()).toBe(0);
   });
 
@@ -205,7 +270,7 @@ describe('an index that is not there', () => {
     const path = indexFileOf(dir, A);
     const whole = readFileSync(path);
     writeFileSync(path, whole.subarray(0, -1));
-    expect(await residents.use(A, names)).toBeUndefined();
+    expect(await residents.use(A, 'search', names)).toBeUndefined();
     expect([lines.at(-1), readdirSync(dir), files.count()]).toEqual([lost, [], 0]);
 
     await put(A, 'Phare');
@@ -213,7 +278,7 @@ describe('an index that is not there', () => {
     const damaged = Buffer.from(readFileSync(path));
     damaged.fill(0, damaged.length - 12);
     writeFileSync(path, damaged);
-    expect(await residents.use(A, names)).toBeUndefined();
+    expect(await residents.use(A, 'search', names)).toBeUndefined();
     expect([lines.at(-1), readdirSync(dir), residents.count()]).toEqual([lost, [], 0]);
   });
 
@@ -224,7 +289,7 @@ describe('an index that is not there', () => {
       await put(A, 'Phare');
       chmodSync(indexFileOf(dir, A), 0);
       const { residents, lines } = residentsOf();
-      expect(await residents.use(A, names)).toBeUndefined();
+      expect(await residents.use(A, 'search', names)).toBeUndefined();
       expect(lines).toEqual([['index file lost', { index: 'aaaaaaaa', problem: 'unreadable' }]]);
       expect([files.count(), readdirSync(dir)]).toEqual([0, [`${A}.rows`]]);
     },
@@ -237,27 +302,81 @@ describe('an index that is not there', () => {
       await put(A, 'Phare Deux', 2);
       return { ok: false as const, error: 'broken' as const };
     };
-    expect(await residents.use(A, failing)).toBeUndefined();
-    expect(await residents.use(A, names)).toEqual(['Phare Deux']);
+    expect(await residents.use(A, 'search', failing)).toBeUndefined();
+    expect(await residents.use(A, 'search', names)).toEqual(['Phare Deux']);
+  });
+
+  it('R16 what was read of a file that is replaced meanwhile is read again, of the new one', async () => {
+    await put(A, 'Phare Un', 1);
+    const { residents, lines, opened } = residentsOf();
+    let times = 0;
+    const replacedOnce = (writing: () => Promise<void>) => async (index: TitlesIndex) => {
+      times += 1;
+      if (times === 1) await writing();
+      return page(index);
+    };
+    const build = replacedOnce(() => put(A, 'Phare Deux', 2));
+    expect(await residents.use(A, 'titles', build)).toEqual(['Phare Deux']);
+    expect([times, opened()]).toEqual([2, 'aa']);
+
+    times = 0;
+    const stretch = replacedOnce(() => sortIndex(files, dir, A));
+    expect(await residents.use(A, 'titles', stretch)).toEqual(['Phare Deux']);
+    expect([times, opened()]).toEqual([2, 'a']);
+    // A good file is not lost by it.
+    expect(lines).toEqual([]);
+    expect([files.count(), residents.count()]).toEqual([1, 1]);
+
+    // One that has gone meanwhile gives nothing.
+    const clean = async (index: TitlesIndex) => {
+      await files.lost(A, 'broken');
+      return page(index);
+    };
+    expect(await residents.use(A, 'titles', clean)).toBeUndefined();
+    expect(residents.count()).toBe(0);
+  });
+
+  it('R17 a search adds the words to what is open, and keeps what its rail has worked out', async () => {
+    await put(A, 'Phare Un', 1);
+    const { residents, lines } = residentsOf();
+    const rail = (index: TitlesIndex) =>
+      Promise.resolve({ ok: true as const, value: index.rail() });
+    const first = await residents.use(A, 'titles', rail);
+    expect(first?.isSorted).toBe(false);
+    expect(await residents.use(A, 'search', names)).toEqual(['Phare Un']);
+    expect(await residents.use(A, 'titles', rail)).toBe(first);
+    expect(lines.splice(0).map(([, fields]) => fields?.['for'])).toEqual(['titles', 'search']);
+
+    // A build puts another file there before the words are read: the search is of that one.
+    residents.clear();
+    await residents.use(A, 'titles', rail);
+    const late = files.get(A);
+    await put(A, 'Phare Deux', 2);
+    // The file is there a moment before this is known of it.
+    vi.spyOn(files, 'get').mockReturnValueOnce(late);
+    expect(await residents.use(A, 'search', names)).toEqual(['Phare Deux']);
+    expect(files.count()).toBe(1);
   });
 
   it('R12 a title asked for by mistake fails that request, and the good file stays', async () => {
     await put(A, 'Phare');
     const { residents, lines, opened } = residentsOf();
     for (const at of [1, undefined as unknown as number]) {
-      await expect(residents.use(A, ({ itemsAt }) => itemsAt([at]))).rejects.toThrow(RangeError);
+      await expect(residents.use(A, 'search', ({ itemsAt }) => itemsAt([at]))).rejects.toThrow(
+        RangeError,
+      );
     }
     expect(lines.map(([message]) => message)).toEqual(['index opened']);
     expect([readdirSync(dir), files.count()]).toEqual([[`${A}.rows`], 1]);
-    expect(await residents.use(A, names)).toEqual(['Phare']);
+    expect(await residents.use(A, 'search', names)).toEqual(['Phare']);
     expect(opened()).toBe('a');
   });
 
   it('R10 what fails unexpectedly fails alone: the next request has its turn', async () => {
     await put(A, 'Phare');
     const { residents } = residentsOf();
-    const bad = residents.use(A, () => Promise.reject(new Error('a test')));
-    const good = residents.use(A, names);
+    const bad = residents.use(A, 'search', () => Promise.reject(new Error('a test')));
+    const good = residents.use(A, 'search', names);
     await expect(bad).rejects.toThrow('a test');
     expect(await good).toEqual(['Phare']);
   });

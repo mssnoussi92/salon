@@ -440,7 +440,7 @@ describe('in its place, while the index is in use', () => {
         ...{ kind: 'movie', where: { genres: ['comedy'] }, excludeCategoryIds: [] },
         ...{ includeAdultItems: false, offset, limit: 10 },
       };
-      const answer = await residents.use(A, (index) => titlesIn(index, request));
+      const answer = await residents.use(A, 'titles', (index) => titlesIn(index, request));
       if (answer === undefined) throw new Error('no page');
       return { total: answer.total, ids: answer.items.map(({ id }) => id) };
     };

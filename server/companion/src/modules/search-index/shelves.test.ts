@@ -123,6 +123,8 @@ const FILMS = [
   film(7, 'Ferry (2025)', '5'),
   film(8, 'Thimble (2024)', '2', { adult: true }),
   item('series', '9', 'Moth (2024)', { categoryIds: ['1'] }),
+  // Its own name says that it has subtitles: no list makes it Arabic.
+  film(10, 'Pebble VOSTFR (2026)', '1'),
 ];
 const SAID: Readonly<Record<string, Filling>> = Object.fromEntries(
   (
@@ -150,11 +152,11 @@ describe('the rail of one index', () => {
         { origin: 'en', years: { 2026: 1 }, scored: 1 },
         { origin: 'turkish', years: {}, undated: 1 },
         { origin: 'asian', years: { 1994: 1 }, scored: 1 },
-        { origin: 'unsaid', years: { 2024: 1, 2025: 1 } },
+        { origin: 'unsaid', years: { 2024: 1, 2025: 1, 2026: 1 } },
         { origin: 'ar', region: 'egypt', years: { 2024: 1 } },
         { origin: 'ar', region: 'tunisia', years: { 2026: 1 }, scored: 1 },
       ],
-      languages: { fr: 1, ar: 5, sub: 1 },
+      languages: { fr: 1, ar: 6, sub: 2 },
       markedAdult: 1,
     });
     // Nothing is dropped on the way: the answer is the contract and no more.
@@ -171,7 +173,7 @@ describe('the rail of one index', () => {
       isSorted: false,
       shelves: [
         { origin: 'ar', years: { 2024: 1, 2026: 2 }, undated: 1 },
-        { origin: 'unsaid', years: { 1994: 1, 2024: 1, 2025: 1 } },
+        { origin: 'unsaid', years: { 1994: 1, 2024: 1, 2025: 1, 2026: 1 } },
         { origin: 'ar', region: 'egypt', years: { 2024: 1 } },
       ],
     });
@@ -356,6 +358,35 @@ it('S7 an answer stays under 50 KB, with its scores and in the largest rail ther
   expect(Buffer.byteLength(top.body)).toBeLessThanOrEqual(ANSWER_BYTES);
   expect(items.length).toBeLessThan(100);
   expect([scores?.length, total]).toEqual([items.length, 2_000]);
+});
+
+it('S12 the scores of a page have their part of the 50 KB, however full its titles make it', async () => {
+  const widths = Array.from({ length: 12 }, (_, at) => String(at + 1));
+  const films = widths.flatMap((list) =>
+    Array.from({ length: 100 }, (_, at) =>
+      film(Number(list) * 1_000 + at, 'Harbour '.repeat(35 + Number(list)).trim(), list),
+    ),
+  );
+  await put(
+    films,
+    widths.map((list) => named(list, `List ${list}`)),
+  );
+  await sort(() => ({
+    ...{ ratings: 0, years: 0, genres: 0, score: 1_000, origin: originOf('en', []) },
+  }));
+  await start();
+  const asked = { ...railOf(), where: null, order: 'top', offset: 0, limit: 100 } as const;
+  const sizes: number[] = [];
+  for (const list of widths) {
+    const answer = await post('titles', { ...asked, alsoIn: [list] });
+    const { items, scores } = answer.json<TitlesPage>();
+    expect(items.length, list).toBeLessThan(100);
+    expect(scores, list).toHaveLength(items.length);
+    sizes.push(Buffer.byteLength(answer.body));
+  }
+  expect(Math.max(...sizes)).toBeLessThanOrEqual(ANSWER_BYTES);
+  // Full ones: less room is left than their scores take.
+  expect(Math.max(...sizes)).toBeGreaterThan(ANSWER_BYTES - 200);
 });
 
 it('S8 `features.titleOrigins` is true, and a file of format 1 is no index here', async () => {

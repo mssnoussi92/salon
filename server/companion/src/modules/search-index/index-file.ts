@@ -7,6 +7,7 @@
 //            genres two (facts.ts). A file of format 1 has none, and is read all the same. Two more
 //            are for the film database alone, and no open index has them (fill-file.ts);
 //   items    the titles in the order they were added, ITEMS_PER_BLOCK to a member, a line of JSON each.
+//            They stay on the disk: what needs a title reads its block there.
 //
 // The file on the disk may be cut, damaged or another version's. Opening one never throws: it gives
 // the index, or a FileProblem. And it takes a bounded amount of memory, whatever the file says: its
@@ -49,7 +50,7 @@ import {
   type ItemRow,
 } from './rows.ts';
 import { railByNames, type RailFacts } from './title-origins.ts';
-import type { FileProblem, IndexFile } from './types.ts';
+import type { FileProblem, IndexFile, ReadProblem } from './types.ts';
 import { bytesToPack, tooHeavy } from './weigh.ts';
 import type { Unbroken } from './worker-end.ts';
 
@@ -82,7 +83,7 @@ export const partFileOf = (folder: string, indexId: IndexId): string =>
 
 /**
  * The part becomes the index's file in one move. Whoever opens the index gets the file before or
- * this one, and both are whole; one already open stays readable.
+ * this one, and both are whole; one already open says at its next title that it was replaced.
  */
 export const keepPart = (folder: string, indexId: IndexId): Promise<void> =>
   rename(partFileOf(folder, indexId), indexFileOf(folder, indexId));
@@ -128,6 +129,11 @@ function membersOf(packed: PackedRows, zip: typeof zipped): Buffer[] {
 const MATCHER_MEMBERS = 7;
 /** Which of them is `positions`: each row's title, by its place in the file. */
 export const POSITIONS_AT = 5;
+/**
+ * Where the places start in the first member, after the words. No word can hold this: a quote inside
+ * one is written `\"`.
+ */
+const PLACES = '"places":';
 
 export const sum = (sizes: readonly number[]): number => sizes.reduce((all, size) => all + size, 0);
 const lengthOf = ({ byteLength }: ArrayBufferView): number => byteLength;
@@ -279,7 +285,11 @@ export function fromFile<T>(
 }
 
 /** Exactly these bytes of the file. */
-export async function bytesAt(file: FileHandle, from: number, length: number): Promise<Buffer> {
+export async function bytesAt(
+  file: FileHandle,
+  from: number,
+  length: number,
+): Promise<Buffer<ArrayBuffer>> {
   const bytes = Buffer.allocUnsafeSlow(length);
   let read = 0;
   while (read < length) {
@@ -349,7 +359,7 @@ async function membersAt(
   file: FileHandle,
   from: number,
   sizes: readonly number[],
-): Promise<Buffer[]> {
+): Promise<Buffer<ArrayBuffer>[]> {
   const bytes = await bytesAt(file, from, sum(sizes));
   let end = 0;
   return sizes.map((size) => bytes.subarray(end, (end += size)));
@@ -372,6 +382,11 @@ function unzipped(
   return gunzipped(member, { maxOutputLength, chunkSize: CHUNK_BYTES });
 }
 
+/** Its own memory, never a part of what Node shares among small buffers. Nobody may read it after. */
+function giveBack({ buffer }: Buffer<ArrayBuffer>): void {
+  if (buffer.byteLength >= CHUNK_BYTES) buffer.transfer(0);
+}
+
 /**
  * Reads an unzipped member, then gives its memory back at once: a search opens up to 90 blocks of
  * 200 KB, and Node would let 60 MB of them gather before it collects any. What `read` gives must not
@@ -385,16 +400,18 @@ async function readFrom<T>(
   try {
     return read(bytes);
   } finally {
-    // At least a piece long: its own memory, never a part of what Node shares among small buffers.
-    if (bytes.buffer.byteLength >= CHUNK_BYTES) bytes.buffer.transfer(0);
+    giveBack(bytes);
   }
 }
 
 /** A list of one byte each, never a view on the member: its memory is given back. */
 const copyOf = (bytes: Buffer): Uint8Array => new Uint8Array(bytes);
-/** The same of two bytes each. */
-const pairsOf = (bytes: Buffer): Uint16Array =>
-  Uint16Array.from({ length: bytes.byteLength / 2 }, (_, at) => bytes.readUInt16LE(at * 2));
+/** The same of two bytes each. A plain loop: `Uint16Array.from` with a function takes ten times as long. */
+function pairsOf(bytes: Buffer): Uint16Array {
+  const pairs = new Uint16Array(bytes.byteLength / 2);
+  for (let at = 0; at < pairs.length; at += 1) pairs[at] = bytes.readUInt16LE(at * 2);
+  return pairs;
+}
 
 /** What `read` makes of a list that must have this length in bytes. */
 const listOf = <T>(
@@ -407,32 +424,57 @@ const listOf = <T>(
     return read(bytes);
   });
 
-/** The matcher's rows, and what they take in memory. */
-async function packedOf(
+/** What a page of titles and the rail read of the matcher's rows. */
+export type TitleRows = Pick<PackedRows, 'places' | 'placeOf' | 'positions' | 'ranges'>;
+/** What a search reads beside them. */
+type WordRows = Omit<PackedRows, keyof TitleRows>;
+
+/** A part of the matcher's rows, and what it takes in memory. */
+interface Weighed<T> {
+  readonly rows: T;
+  readonly bytes: number;
+}
+
+const listIn = (member: Buffer | undefined, length: number): Promise<Uint32Array> =>
+  listOf(member, length * 4, numbersOf);
+
+/** From the matcher's members. The words, most of the first one, don't become text. */
+async function titleRowsOf(
   members: readonly Buffer[],
   titles: number,
-): Promise<{ readonly packed: PackedRows; readonly bytes: number }> {
-  const listIn = (at: number, length: number): Promise<Uint32Array> =>
-    listOf(members[at], length * 4, numbersOf);
-
+): Promise<Weighed<TitleRows>> {
   let jsonBytes = 0;
-  const { words, places, ranges } = await readFrom(unzipped(members[0]), (json) => {
-    jsonBytes = json.byteLength;
-    return JSON.parse(json.toString('utf8')) as Pick<PackedRows, 'words' | 'places' | 'ranges'>;
+  const { places, ranges } = await readFrom(unzipped(members[0]), (json) => {
+    const from = json.indexOf(PLACES);
+    check(from >= 0, 'no places');
+    jsonBytes = json.byteLength - from;
+    return JSON.parse(`{${json.toString('utf8', from)}`) as Pick<TitleRows, 'places' | 'ranges'>;
   });
-  const bareAt = await listOf(members[1], words.length, copyOf);
-  const titleEnds = await listIn(2, titles);
-  const rowEnds = await listIn(3, titles);
-  const placeOf = await listIn(4, titles);
-  const positions = await listIn(POSITIONS_AT, titles);
+  const placeOf = await listIn(members[4], titles);
+  const positions = await listIn(members[POSITIONS_AT], titles);
   check(
     positions.every((at) => at < titles),
     'a row has no title',
   );
-  const cells = await listIn(6, rowEnds[titles - 1] ?? 0);
-  const lists = { bareAt, titleEnds, rowEnds, placeOf, positions, cells };
+  const bytes = jsonBytes * PARSED_SIZE + placeOf.byteLength + positions.byteLength;
+  return { rows: { places, placeOf, positions, ranges }, bytes };
+}
+
+/** The same of what stands before the places, and of the other lists. */
+async function wordRowsOf(members: readonly Buffer[], titles: number): Promise<Weighed<WordRows>> {
+  let jsonBytes = 0;
+  const { words } = await readFrom(unzipped(members[0]), (json) => {
+    // Without the comma between the two.
+    jsonBytes = json.indexOf(PLACES) - 1;
+    return JSON.parse(`${json.toString('utf8', 0, jsonBytes)}}`) as Pick<WordRows, 'words'>;
+  });
+  const bareAt = await listOf(members[1], words.length, copyOf);
+  const titleEnds = await listIn(members[2], titles);
+  const rowEnds = await listIn(members[3], titles);
+  const cells = await listIn(members[6], rowEnds[titles - 1] ?? 0);
+  const lists = { bareAt, titleEnds, rowEnds, cells };
   const bytes = jsonBytes * PARSED_SIZE + sum(Object.values(lists).map(lengthOf));
-  return { packed: { words, places, ranges, ...lists }, bytes };
+  return { rows: { words, ...lists }, bytes };
 }
 
 /** The facts, from the members under their names; undefined for a file of format 1. */
@@ -481,14 +523,38 @@ function linesIn(bytes: Buffer): (line: number) => string {
   };
 }
 
+const blockOf = (position: number): number => Math.floor(position / ITEMS_PER_BLOCK);
+
+/** Some of the titles' blocks, one after another, still compressed. */
+interface Blocks {
+  readonly first: number;
+  readonly blocks: readonly Buffer<ArrayBuffer>[];
+}
+
+/**
+ * Those that hold these positions, and the ones between: one read, which takes a millisecond for all the
+ * blocks of an account, where a read for each of 90 takes many.
+ */
+async function blocksWith(
+  positions: readonly number[],
+  file: FileHandle,
+  from: number,
+  sizes: readonly number[],
+): Promise<Blocks> {
+  const asked = positions.map(blockOf);
+  const [first, last] = [Math.min(...asked), Math.max(...asked)];
+  const before = sum(sizes.slice(0, first));
+  return { first, blocks: await membersAt(file, from + before, sizes.slice(first, last + 1)) };
+}
+
 /** The items at these positions, in this order. Opens each block they are in once, and no other. */
 async function itemsIn(
-  blocks: readonly Buffer[],
+  { first, blocks }: Blocks,
   positions: readonly number[],
 ): Promise<ItemSummary[]> {
   const askedOf = new Map<number, number[]>();
   positions.forEach((position, at) => {
-    const block = Math.floor(position / ITEMS_PER_BLOCK);
+    const block = blockOf(position);
     const asked = askedOf.get(block);
     if (asked === undefined) askedOf.set(block, [at]);
     else asked.push(at);
@@ -498,7 +564,7 @@ async function itemsIn(
   const left = askedOf.entries();
   const readBlocks = async (): Promise<void> => {
     for (const [block, asked] of left) {
-      await readFrom(unzipped(blocks[block]), (bytes) => {
+      await readFrom(unzipped(blocks[block - first]), (bytes) => {
         const lineOf = linesIn(bytes);
         for (const at of asked) {
           const line = lineOf((positions[at] as number) % ITEMS_PER_BLOCK);
@@ -508,6 +574,8 @@ async function itemsIn(
     }
   };
   await Promise.all(Array.from({ length: BLOCKS_AT_ONCE }, readBlocks));
+  // All of them have been read: after a failure another reader may still be unzipping one.
+  blocks.slice(0, 1).forEach(giveBack);
   return items;
 }
 
@@ -516,7 +584,7 @@ async function itemsIn(
  * the matcher's rows have the newest first.
  */
 function positionsIn(
-  { places, placeOf, positions, ranges }: PackedRows,
+  { places, placeOf, positions, ranges }: TitleRows,
   kind: CatalogueKind,
   categoryId: string,
 ): Uint32Array {
@@ -528,13 +596,14 @@ function positionsIn(
     .sort();
 }
 
-/** An index in memory: what a search reads, and the items still compressed. */
-export interface OpenIndex {
+/**
+ * An index in memory for its pages of titles and its rail (CMP-08): without a search's words, which are
+ * most of it, and most of the work of opening it.
+ */
+export interface TitlesIndex {
   readonly header: FileHeader;
-  /** The `at` of its matches are positions for `itemsAt`. */
-  readonly search: SearchEngine;
-  /** The matcher's rows, which a smart category reads with the facts (US-64). */
-  readonly rows: PackedRows;
+  /** Of the matcher's rows, what a smart category reads with the facts (US-64). */
+  readonly rows: TitleRows;
   /**
    * What a smart category asks, in the order of `rows` (US-64). undefined: a file of format 1, which
    * has none until its account's next build.
@@ -549,15 +618,28 @@ export interface OpenIndex {
   /** The positions of a category's titles, in the provider's order (CMP-05). */
   readonly positionsIn: (kind: CatalogueKind, categoryId: string) => Uint32Array;
   /**
+   * From the disk. `replaced`: another writing of the file stands there by now, and what is in memory
+   * isn't of that one.
+   *
    * Rejects for a position that no title has. Those of `search`, `rows` and `positionsIn` were
    * compared with the counts when the file was opened, so this one is the caller's own mistake: it
    * fails that request, and not a file that is good, which `broken` would remove.
    */
   readonly itemsAt: (
     positions: readonly number[],
-  ) => Promise<Result<readonly ItemSummary[], FileProblem>>;
-  /** What it takes in memory, more or less: an account's 80,000 titles take 6 to 8 MB. */
+  ) => Promise<Result<readonly ItemSummary[], ReadProblem>>;
+  /** The same index for its searches too: the rest of the file is read. */
+  readonly withWords: () => Promise<Result<OpenIndex, ReadProblem>>;
+  /** What it takes in memory, more or less. */
   readonly bytes: number;
+}
+
+/** An index in memory for its searches too. */
+export interface OpenIndex extends TitlesIndex {
+  /** The `at` of its matches are positions for `itemsAt`. */
+  readonly search: SearchEngine;
+  /** The same index without what only a search reads; the two share the rest. */
+  readonly titles: TitlesIndex;
 }
 
 /** Which writing of an index an answer is from: a build's, and the film database's over it (CMP-08). */
@@ -574,36 +656,80 @@ export function readIndexHeader(path: string): Promise<Result<FileHeader, FilePr
   return fromFile(path, async (file) => (await headerIn(file)).header);
 }
 
-export function openIndexFile(path: string): Promise<Result<OpenIndex, FileProblem>> {
-  return fromFile(path, async (file) => {
-    const { header, end } = await headerIn(file);
-    const { live, movie, series } = header.counts;
-    const titles = live + movie + series;
-    const sizes = [...header.matcher, ...factSizesOf(header)];
-    const lists = await membersAt(file, end, sizes);
-    const { packed, bytes } = await packedOf(lists, titles);
-    const factMembers = lists.slice(MATCHER_MEMBERS);
-    const facts = await factsOf(header, factMembers, titles);
-    let rail = facts && (await railOf(header, factMembers, titles));
-    // The rail's two lists as well, whether they are there or made later.
-    const factBytes = facts ? sum(Object.values(facts).map(lengthOf)) + titles * 4 : 0;
-    const blocks = await membersAt(file, end + sum(sizes), header.items);
-    return {
-      header,
-      search: searchEngineOf(packed),
-      rows: packed,
-      facts,
-      rail: () => (rail ??= facts && railByNames(header.categories, packed, facts)),
-      positionsIn: (kind, categoryId) => positionsIn(packed, kind, categoryId),
-      async itemsAt(positions) {
-        // Where it stands, not what it is: a wrong position can be `undefined`, as one read past the
-        // end of a list is.
-        const wrong = positions.findIndex((at) => !(isSize(at) && at < titles));
-        // Before `tried`, which takes any failure for the file's.
-        if (wrong >= 0) throw new RangeError(`itemsAt: no title at ${positions[wrong]}`);
-        return tried(() => itemsIn(blocks, positions));
-      },
-      bytes: end * PARSED_SIZE + bytes + factBytes + sum(header.items),
-    };
-  });
+/** Which file this is, whatever its name is now. Not by its times: each use of an index changes them. */
+async function identityOf(file: FileHandle): Promise<string> {
+  const { dev, ino, size, birthtimeMs } = await file.stat();
+  return [dev, ino, size, birthtimeMs].join();
+}
+
+/** For the pages of titles and the rail. */
+export function openTitles(path: string): Promise<Result<TitlesIndex, FileProblem>> {
+  return fromFile(path, async (file) => titlesIn(file, path));
+}
+
+/** For the searches too. `titles`: the same index, when it is open without its words. */
+export async function openIndexFile(
+  path: string,
+  titles?: TitlesIndex,
+): Promise<Result<OpenIndex, ReadProblem>> {
+  const opened =
+    titles === undefined ? await openTitles(path) : { ok: true as const, value: titles };
+  return opened.ok ? opened.value.withWords() : opened;
+}
+
+async function titlesIn(file: FileHandle, path: string): Promise<TitlesIndex> {
+  const { header, end } = await headerIn(file);
+  const identity = await identityOf(file);
+  const { live, movie, series } = header.counts;
+  const count = live + movie + series;
+  const factSizes = factSizesOf(header);
+  const members = await membersAt(file, end, [...header.matcher, ...factSizes]);
+  const { rows, bytes } = await titleRowsOf(members, count);
+  const factMembers = members.slice(MATCHER_MEMBERS);
+  const facts = await factsOf(header, factMembers, count);
+  let rail = facts && (await railOf(header, factMembers, count));
+  // The rail's two lists as well, whether they are there or made later.
+  const factBytes = facts ? sum(Object.values(facts).map(lengthOf)) + count * 4 : 0;
+
+  /** More of the file, if it is still this one. */
+  async function more<T>(read: (now: FileHandle) => Promise<T>): Promise<Result<T, ReadProblem>> {
+    const found = await fromFile(path, async (now) =>
+      (await identityOf(now)) === identity ? { value: await read(now) } : undefined,
+    );
+    if (!found.ok) return found;
+    if (found.value === undefined) return { ok: false, error: 'replaced' };
+    return { ok: true, value: found.value.value };
+  }
+
+  const titles: TitlesIndex = {
+    header,
+    rows,
+    facts,
+    rail: () => (rail ??= facts && railByNames(header.categories, rows, facts)),
+    positionsIn: (kind, categoryId) => positionsIn(rows, kind, categoryId),
+    async itemsAt(positions) {
+      // Where it stands, not what it is: a wrong position can be `undefined`, as one read past the
+      // end of a list is.
+      const wrong = positions.findIndex((at) => !(isSize(at) && at < count));
+      // Before the file, whose failure any other one is taken for.
+      if (wrong >= 0) throw new RangeError(`itemsAt: no title at ${positions[wrong]}`);
+      if (positions.length === 0) return { ok: true, value: [] };
+      const from = end + sum(header.matcher) + sum(factSizes);
+      const blocks = await more((now) => blocksWith(positions, now, from, header.items));
+      return blocks.ok ? tried(() => itemsIn(blocks.value, positions)) : blocks;
+    },
+    async withWords() {
+      const words = await more(async (now) =>
+        wordRowsOf(await membersAt(now, end, header.matcher), count),
+      );
+      if (!words.ok) return words;
+      const search = searchEngineOf({ ...words.value.rows, ...rows });
+      return {
+        ok: true,
+        value: { ...titles, search, titles, bytes: titles.bytes + words.value.bytes },
+      };
+    },
+    bytes: end * PARSED_SIZE + bytes + factBytes,
+  };
+  return titles;
 }

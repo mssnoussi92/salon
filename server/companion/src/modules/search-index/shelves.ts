@@ -12,7 +12,7 @@ import {
 } from '@salon/core/domain';
 import type { Shelf, Shelves, ShelvesRequest } from '@salon/core/ports';
 import { bitsOf, YEAR_BEFORE } from './facts.ts';
-import { writingOf, type OpenIndex } from './index-file.ts';
+import { writingOf, type TitlesIndex } from './index-file.ts';
 import { doorsOf, filterOf, knownOf } from './pick-titles.ts';
 import type { FileProblem } from './types.ts';
 
@@ -39,7 +39,7 @@ const withSome = <K extends string>(entries: readonly (readonly [K, number])[]) 
 
 /** undefined: a file of format 1, as for the titles. */
 export function shelvesIn(
-  index: Pick<OpenIndex, 'header' | 'rows' | 'facts' | 'rail'>,
+  index: Pick<TitlesIndex, 'header' | 'rows' | 'facts' | 'rail'>,
   request: ShelvesRequest,
 ): Promise<Result<Shelves | undefined, FileProblem>> {
   const known = knownOf(index);
@@ -48,7 +48,7 @@ export function shelvesIn(
 }
 
 function countedIn(
-  { header, rows }: Pick<OpenIndex, 'header' | 'rows'>,
+  { header, rows }: Pick<TitlesIndex, 'header' | 'rows'>,
   known: NonNullable<ReturnType<typeof knownOf>>,
   request: ShelvesRequest,
 ): Shelves {
@@ -115,7 +115,7 @@ function countedIn(
 
 /** As `alsoMarkedAdult` opens them, whatever the filters are. */
 function markedIn(
-  { places, placeOf, ranges }: Pick<OpenIndex['rows'], 'places' | 'placeOf' | 'ranges'>,
+  { places, placeOf, ranges }: Pick<TitlesIndex['rows'], 'places' | 'placeOf' | 'ranges'>,
   { kind, excludeCategoryIds }: ShelvesRequest,
 ): number {
   const isShown = doorsOf(places, { kind, excludeCategoryIds, includeAdultItems: true });

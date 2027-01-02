@@ -7,7 +7,7 @@
 //   originOfList('AR | DUBBED', 'movie')          // none, and never Arabic
 //
 // The language rules know the codes and the countries: what each says of a film's origin is here. The
-// peoples, the cinemas (`Bollywood`) and the words for "dubbed" are origin-words.ts's: no change there
+// peoples, the cinemas (`Bollywood`) and the words for "dubbed" and "subtitled" are origin-words.ts's: no change there
 // touches a list's language, which what devices have kept is made by. A list's country counts, which for
 // its language it doesn't (ADR-0019 §1, rule 4): `Films Korea` may be dubbed, and is made in Korea.
 import type { CatalogueKind, LangTag } from '../catalogue.ts';
@@ -23,7 +23,7 @@ import { withPlainLetters } from '../language/plain-letters.ts';
 import { CONTENT_LANGUAGE_RULES } from '../language/rules.ts';
 import type { CountryId } from './about.ts';
 import {
-  DUBBED_INTO,
+  INTO_ANOTHER_LANGUAGE,
   languagePhrases,
   LIST_MARKERS,
   peoplePhrases,
@@ -67,10 +67,12 @@ interface Tables {
 const tableOf = (phrases: readonly OriginPhrase<string>[]): PhraseTable =>
   phraseTable(phrases.map(({ words, says }) => ({ words, tag: 'other', text: '', place: says })));
 let compiled: Tables | undefined;
-/** `tableOf`'s, but for the tag: a marker like the others, that says whose language one hears. */
-const dubbedPhrases = () =>
-  Object.entries(DUBBED_INTO).flatMap(([place, words]) =>
-    phrasesOf({ 'dub-ar': words }).map((phrase) => ({ ...phrase, place })),
+/** `tableOf`'s, but for the tag: markers like the others, that say whose language one hears or reads. */
+const phrasesInTheirLanguage = () =>
+  Object.entries(INTO_ANOTHER_LANGUAGE).flatMap(([tag, wordsOf]) =>
+    Object.entries(wordsOf).flatMap(([place, words]) =>
+      phrasesOf({ [tag]: words }).map((phrase) => ({ ...phrase, place })),
+    ),
   );
 const tables = (): Tables =>
   (compiled ??= {
@@ -82,7 +84,7 @@ const tables = (): Tables =>
         'dub-ar': LIST_MARKERS['dub-ar'].flatMap(withAnd),
         other: LIST_MARKERS.other.flatMap(withAnd),
       }),
-      ...dubbedPhrases(),
+      ...phrasesInTheirLanguage(),
     ]),
     peoples: tableOf(peoplePhrases()),
     languages: tableOf(languagePhrases()),
@@ -112,7 +114,7 @@ function readWords(name: string) {
   const reading = startReading(withPlainLetters(name), CONTENT_LANGUAGE_RULES);
   scan('marker', markers, reading);
   const marks = new Set(reading.matched.map(({ tag }) => tag));
-  const dubbedInto = ORIGIN_GROUPS.filter((group) => reading.places.has(group));
+  const into = ORIGIN_GROUPS.filter((group) => reading.places.has(group));
   const saidBy = (table: PhraseTable): readonly string[] => {
     reading.places.clear();
     scan('word', table, reading);
@@ -122,7 +124,7 @@ function readWords(name: string) {
   return {
     isSubtitled: marks.has('sub'),
     isDubbed: marks.has('dub-ar'),
-    dubbedInto,
+    into,
     peoples: ORIGIN_GROUPS.filter((group) => said.includes(group)),
     places: said.filter(isPlace),
     languages: saidBy(languages) as readonly OriginGroup[],
@@ -158,8 +160,9 @@ function groupsSaid(
  *   `AR | English` is English.
  * - A list with subtitles is neither in Arabic nor in French: that is what one reads (`FR | VOSTFR`).
  *   A dubbed one isn't in Arabic, nor in the French or the English that it says: that is what one hears
- *   (`AR | DUBBED`, `FR | Doublé`). Nor is it of the language that its word for "dubbed" is in, whatever
- *   else it says (`TR | Türkçe Dublaj`). One that is foreign by its name isn't Arabic either (OD-34).
+ *   (`AR | DUBBED`, `FR | Doublé`). Nor is either of the language that its word for it is in, whatever
+ *   else it says (`TR | Türkçe Dublaj`, `TR | Altyazılı`). One that is foreign by its name isn't Arabic
+ *   either (OD-34).
  */
 export function originOfList(name: string, kind: CatalogueKind): ListOrigin {
   const { langTags: tags, reading } = readName(name, kind);
@@ -171,7 +174,7 @@ export function originOfList(name: string, kind: CatalogueKind): ListOrigin {
   if (isSubtitled) notIn.add('fr');
   const isIntoArabic = tags.includes('ar') || tags.includes('dub-ar');
   if (isDubbed && !isIntoArabic) for (const group of groupsOfTags(tags)) notIn.add(group);
-  for (const group of words.dubbedInto) notIn.add(group);
+  for (const group of words.into) notIn.add(group);
 
   const said = groupsSaid(name, kind, words.peoples);
   const places = new Set<ArabPlace>([
