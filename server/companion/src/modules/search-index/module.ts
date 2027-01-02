@@ -48,10 +48,11 @@ const RETRY_AFTER_S = 15;
  */
 export const SEARCH_BODY_LIMIT = 64 * 1024;
 /**
- * A device searches each of its accounts: this is two searches a second in 5 of them, or one every
- * 2 s in all 20 it can have. A person types more slowly; a loop is stopped.
+ * A device searches each of its accounts at each letter: this is 90 letters a minute in 20 of them,
+ * faster than a person types one by one. All of it takes 9 s of the minute (DESIGN.md §12); a loop is
+ * stopped.
  */
-export const SEARCHES_PER_MINUTE = 600;
+export const SEARCHES_PER_MINUTE = 1_800;
 /**
  * The pages of a filter's titles, and the shelves of a rail, each counted by itself. A row that the
  * focus rests on asks every account that has something in it: 40 rows in a minute are 880 pages with 22

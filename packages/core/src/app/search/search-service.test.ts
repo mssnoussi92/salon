@@ -243,7 +243,57 @@ describe('the indexes, opened before the first letter', () => {
     expect(t.time.pending()).toBe(0);
   });
 
-  it('S26 one that fails ends it, and says nothing: the next text asks and says', async () => {
+  it('S26 a companion known late, and an index built meanwhile, are asked then, once each', async () => {
+    const t = opened({ indexed: [1, 2], isAvailable: false });
+    await t.run(ANSWERED);
+    expect(aheadOf(t)).toEqual([]);
+    t.available.set(true);
+    await t.run(ANSWERED);
+    expect(aheadOf(t)).toEqual(['index 1', 'index 2']);
+    // A build says how it goes every 3 s, which changes the plan each time.
+    for (const step of ['live', 'movie', 'series', 'saving'] as const) {
+      const since = t.time.clock.now();
+      t.setPhase(3, { at: 'running', indexId: 'x', step, since, askAt: since } as never);
+      await t.run(3 * SECOND);
+    }
+    expect(aheadOf(t)).toHaveLength(2);
+    t.built(3);
+    await t.run(ANSWERED);
+    expect(aheadOf(t)).toEqual(['index 1', 'index 2', 'index 3']);
+    t.setPhase(3, { at: 'rest' });
+    await t.run(ANSWERED);
+    expect(aheadOf(t)).toHaveLength(3);
+  });
+
+  it('S26 once a text was asked, an index that comes is not opened for nothing', async () => {
+    const t = opened({ accounts: [{ n: 1 }, { n: 2 }], indexed: [1] });
+    await t.search('quill');
+    t.visit.type('');
+    t.built(2);
+    await t.run(ANSWERED);
+    expect(aheadOf(t)).toEqual(['index 1']);
+  });
+
+  it('S26 an index that is gone, or refused, leaves the others theirs, and says nothing', async () => {
+    const t = opened({ accounts: ACCOUNTS });
+    t.at(1).failures.index = refused(404);
+    t.at(2).failures.index = refused(500);
+    await t.run(ANSWERED);
+    expect(aheadOf(t)).toEqual(ACCOUNTS.map(({ n }) => `index ${String(n)}`));
+    expect(t.visit.line.get()).toBeNull();
+    expect([t.log.lines, t.told]).toEqual([[], ['follow 1 2 3 4 5 6']]);
+  });
+
+  it('S26 a text that comes while the later ones are opened asks the account in use first', async () => {
+    const t = opened({ accounts: ACCOUNTS });
+    for (const n of [3, 4, 5, 6]) t.at(n).ms.index = SECOND;
+    t.visit.type('q');
+    await t.run(PAUSE + 1);
+    expect(t.ahead).toHaveLength(6);
+    expect(t.asked()).toEqual([1, 2, 3, 4].map((n) => `index ${String(n)} q`));
+  });
+
+  it('S26 a companion that is away ends it, and says nothing: the next text asks and says', async () => {
     const t = opened({ accounts: ACCOUNTS });
     for (const { n } of ACCOUNTS) t.at(n).failures.index = refused();
     await t.run(ANSWERED);

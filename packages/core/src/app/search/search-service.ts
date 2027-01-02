@@ -235,7 +235,7 @@ function openVisit(
       const { id } = account;
       if (opening.signal.aborted || openedAhead.has(id) || !index.has(id)) continue;
       openedAhead.add(id);
-      // One that fails ends it, without a word: a search says what is wrong, and asks again.
+      // A companion that is away ends it, without a word: a search says so, and asks again.
       index.open(id, opening.signal).catch(() => {
         opening.abort();
       });
@@ -339,6 +339,7 @@ function openVisit(
   }
   function followIndexes(): void {
     updateLine();
+    openAhead();
     askTheIndexed();
   }
 
