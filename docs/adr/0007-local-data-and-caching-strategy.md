@@ -30,7 +30,7 @@
    - cached data is shown immediately; the worker revalidates and compares a content hash, and only notifies the UI if something changed
    - in-flight requests are deduplicated
 4. **Budget and eviction.** About 50 MB per `sourceKey`, least recently used category first. On `QuotaExceededError`, 25 % of the cache is evicted and the write retried once, then the app falls back to memory. Library writes evict the cache first. The library is never evicted.
-5. **Ready for sync, without sync code.** Every library record has `updatedAt` and a `deletedAt` tombstone (kept 90 days). That's all: **no `changesSince`/`applyRemote` code is written before sync itself is built** (Later, CTO M-4). The timestamps and tombstones are cheap and avoid a data migration when sync arrives.
+5. **Ready for sync, without sync code.** Every library record has `updatedAt` and a `deletedAt` tombstone (kept 90 days). That's all: **no `changesSince`/`applyRemote` code is written before sync itself is built** (Later, CTO M-4). The timestamps and tombstones are cheap and avoid a data migration when sync arrives. *(AM-88: it arrives with `SYNC-01`, part 1 of [ADR-0025](0025-salon-anywhere.md); its §5 has the rules.)*
 6. **Secrets go through the `SecretStore` port:**
    - web: an IndexedDB store with no in-page encryption, because without `crypto.subtle` the key would sit next to the data (PRD S2)
    - Android APK (Later): the Android Keystore
@@ -64,3 +64,4 @@
 |---|---|---|
 | 2026-12-07 | Status set to Accepted. Databases renamed `salon-library`, `salon-cache`, `salon-diag` and the boot marker `salon.boot` (three databases confirmed, C-9). Sync: keep `updatedAt` and tombstones only, no `changesSince`/`applyRemote` code before sync is built. Export/import is v0.2. New decision 9: content-language selection and overrides are library data keyed by `libraryKey`. | OD-03, OD-04, CTO C-9, M-4, OD-01, ADR-0019 |
 | 2026-12-25 | §1: `salon-cache` keeps what a category's name says (themes, years, countries) with its language tags. One version stands for both rules; when it changes the stored names are read again, with no request. No change of the database's version: an older record is still valid. | AM-54; `US-72` PR 2a |
+| 2027-01-02 | §5: sync is designed, and its first delivery is `SYNC-01` (ADR-0025 part 1, accepted). The dates and the removal marks are used as they are; a removal not sent yet isn't pruned at 90 days. Nothing changes on a device before it is built. | OD-37; ADR-0025; AM-88 |

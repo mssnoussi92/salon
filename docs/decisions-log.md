@@ -4,6 +4,26 @@ Newest first. Each entry outranks anything in docs 01–08 that disagrees with i
 
 ---
 
+## OD-37 · The library shared at home first, and what the server may keep (2027-01-02)
+Owner decisions, given in chat on 2027-01-02, with the page of [ADR-0025](adr/0025-salon-anywhere.md) in hand, after they had tried the app on the phone and on the TV. Recorded by the orchestrator.
+
+**Decisions:**
+1. **Yes: the first part of "Salon anywhere" first, at home, with nothing open to the internet.** The price, said to them: one library for everyone, each person sees what the others watch, and it can't be taken apart again.
+2. **Yes: the home server may open the accounts by itself when it starts.** The risk, said to them: whoever takes the machine has the accounts. **The condition:** both keys on the laptop, the one that installs Salon's versions and the one that opens the whole server, get a passphrase.
+3. **Yes: a copy of the server's library and accounts on the laptop once a week, and a printed sheet kept elsewhere.** A second person must know where the sheet is.
+
+**Not decided, and not to be built.** The owner is asked again once they have used the first part:
+- the door (a port of the router) and the name to buy;
+- watching away from home, through home, an account that answers only at home;
+- the three choices of each account (OD-33 point 3);
+- the router's case and the upload speed, two facts to look up then.
+
+Until then ADR-0001, ADR-0018 and PRD §7 L4 and L5 hold as they are: the server is reachable on the LAN and the tailnet only. No login is stored on the server before the passphrases, the copy and the sheet of points 2 and 3 are there. The actors' pages (OD-36) are delivered first.
+
+**Put into:** ADR-0025 (part 1 accepted, part 2 proposed; AM-88), 07 §6, `docs/briefs/SYNC-01.md`.
+
+---
+
 ## OD-36 · The actors' pages (2027-01-02)
 Owner decisions, given in chat on 2027-01-02, with the pictures of `UI-23` in hand. Recorded by the orchestrator.
 
@@ -60,8 +80,8 @@ Owner decisions, given in chat on 2026-12-26, after OD-32. Recorded by the orche
    3. **The actors' pages:** photos and roles on a film's or a series' page; OK on an actor opens the films and series that the household's accounts have.
    4. **"Salon anywhere":** point 2. The accounts, favourites and places shared by the household's devices (OD-32 point 3) are part of it.
    5. **The option "Ramadan evenings"** (OD-21, 07 §6.1.1), right after it. The date of 8 February 2027 no longer decides its place: it may miss Ramadan 2027.
-2. **"Salon anywhere", without Tailscale:** the home server gets a public `https` address behind a login. A new device is approved once. The accounts, favourites and places are kept on the server, encrypted.
-3. **The way a stream takes:** at home, straight from the provider. Away from home, through the home server. Each account has a choice: **automatic** (that rule), **direct everywhere** for an account that works from any connection, or **always through home**.
+2. **"Salon anywhere", without Tailscale:** the home server gets a public `https` address behind a login. A new device is approved once. The accounts, favourites and places are kept on the server, encrypted. (amended 2027-01-02, OD-37: in two parts. The library and the accounts first, at home; the public address is asked again after that, and isn't to be built before.)
+3. **The way a stream takes:** at home, straight from the provider. Away from home, through the home server. Each account has a choice: **automatic** (that rule), **direct everywhere** for an account that works from any connection, or **always through home**. (amended 2027-01-02, OD-37: not decided in its detail, and not to be built; asked again with the public address.)
 4. **With the server off, the Android app goes on alone,** straight to the provider with its own copy of the accounts. A browser can't: its page comes from the server.
 5. **The way out through home (OD-32 point 5) isn't used.** It was set up on the server and never approved in Tailscale's console, so no device can take it. It is removed in the next server window the owner opens.
 6. **"Salon anywhere" is kept in mind in everything built before it,** so that no work is done twice or thrown away.
@@ -74,7 +94,7 @@ Owner decisions, given in chat on 2026-12-26, after OD-32. Recorded by the orche
 - **The Android app keeps its own pages and its own copy of the accounts,** and works without the server.
 - **No work that only Tailscale would use.**
 
-**Before any code of it, an ADR** (the orchestrator's part too; proposed: [ADR-0025](adr/0025-salon-anywhere.md)), then the owner's yes. It settles at least: the login and the approval of a device; where the encryption key lives, and the backup outside the server (O-26); what is reachable from the internet and how it is limited; one stream per account, on every way; the home's upload; the domain name and the router's port, which are the owner's to open. It changes PRD §7 L5 ("never publicly"), 06 §4.5 and ADR-0001, and ADR-0018 is its starting point. It also says where the relay of an account that answers only from home stands with PRD §7 L4. **Until then those texts hold as they are:** the server is reachable only on the LAN and the tailnet, and it stores no account (OD-02 D-10, OD-32 point 3).
+**Before any code of it, an ADR** (the orchestrator's part too: [ADR-0025](adr/0025-salon-anywhere.md)), then the owner's yes. (amended 2027-01-02, OD-37: they said yes to its part 1, at home with nothing open; its part 2, the public address, is only proposed.) It settles at least: the login and the approval of a device; where the encryption key lives, and the backup outside the server (O-26); what is reachable from the internet and how it is limited; one stream per account, on every way; the home's upload; the domain name and the router's port, which are the owner's to open. It changes PRD §7 L5 ("never publicly"), 06 §4.5 and ADR-0001, and ADR-0018 is its starting point. It also says where the relay of an account that answers only from home stands with PRD §7 L4. **Until then those texts hold as they are:** the server is reachable only on the LAN and the tailnet, and it stores no account (OD-02 D-10, OD-32 point 3) before part 1's row 6.
 
 ---
 

@@ -1980,7 +1980,7 @@ CREATE TABLE vault (account_id TEXT PRIMARY KEY, nonce BLOB NOT NULL, ciphertext
 | LG packaged app (Later, or v0.1 per D-9) | IndexedDB under the app's `file://` origin | App sandbox. No keystore API known (UNVERIFIED). | The PIN (`PAR-03`) is recommended |
 | Data worker | Memory only, for the active session | Wiped by `closeSession` and when the page unloads | |
 | Companion (v0.2) | Process memory only: ≤ 10 min for a handoff, the build's duration for an index | Never on disk or in logs; core dumps off (`LimitCORE=0`); no swap of secrets (UNVERIFIED for Node; accepted) | US-05 AC6 is checked by QA. The staging instance only ever sees the QA account. |
-| Companion vault (Later, **only if Q5 = yes**) | SQLite `vault`, XChaCha20-Poly1305 (libsodium) with a key file (mode 0600) kept outside the backup set | Disk encryption is up to the owner | Needs its own ADR first (proposed: [ADR-0025](adr/0025-salon-anywhere.md)) |
+| Companion vault (Later; Q5 = yes, OD-37) | SQLite `vault`, XChaCha20-Poly1305 (libsodium) with a key file (mode 0600) kept outside the backup set | Disk encryption is up to the owner | Part 1 of [ADR-0025](adr/0025-salon-anywhere.md), accepted, replaces this design: its §4 (Node's own AES-256-GCM, a key file); its row 6 builds it |
 
 ### 5.7 Versioning and migrations
 - `salon-library` has an integer `schemaVersion`. `onupgradeneeded` runs ordered migration functions `migrations[n](tx)`. Each one is tested against a fixture database of the previous version. **No migration deletes library data.**
