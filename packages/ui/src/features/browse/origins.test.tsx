@@ -653,6 +653,18 @@ describe('what is missing (B9)', () => {
     );
   });
 
+  it('with one account whose index isn’t there: the home server hears that the section is on screen', async () => {
+    const { fake, b: starting } = startAlone(
+      { first: { s: 'today', isAway: false } },
+      { sections: [MOVIES, SERIES] },
+    );
+    const b = await starting;
+    expect(b.heading()).toBe('Category 1 · 4 films');
+    expect(fake.salon.sections.now).toBe(1);
+    await b.open('/home');
+    expect(fake.salon.sections.now).toBe(0);
+  });
+
   it('an account that is in it by the names of its lists: the foot names it', async () => {
     const b = await start(answered({ facts: { byNames: [BACKUP.id] } }));
     expect(main(b)).toContain('Not all here yet: Backup.');

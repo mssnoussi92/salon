@@ -130,8 +130,16 @@ export function createBrowseHost(
         ? grouped(ctx, shared, section, lists, from)
         : createBrowseModel(ctx, shared, section, ownParams(shared, from));
     // With one account and no rail of Salon's own, the provider's is the only one.
-    if (salon === null || household === null || (lists === null && isSalons())) {
-      return { ...model, ...(foot && { foot }), screen };
+    if (salon === null || household === null) return { ...model, screen };
+    if (lists === null && isSalons()) {
+      // The home server may prepare the index that the rail by language waits for: Salon's own models
+      // tell it that the section is on screen, and this one is the account's.
+      const leave = salon.lists.opened();
+      const dispose = (): void => {
+        leave();
+        model.dispose();
+      };
+      return { ...model, ...(foot && { foot }), screen, dispose };
     }
     const back = (): void => choose('salon');
     // It can't tell an empty provider from a hidden list; Salon's, left for it, has.
