@@ -9,7 +9,8 @@ import {
   type ItemSummary,
   type LangTag,
 } from '@salon/core/domain';
-import type { FileHeader } from './rows.ts';
+import { someOf, type TitleFacts } from './facts.ts';
+import { RULES, type FileHeader } from './rows.ts';
 
 type Categories = readonly Pick<FileHeader['categories'][number], 'kind' | 'id' | 'langTags'>[];
 
@@ -34,4 +35,29 @@ export function langTagsAmong(
     }
     return LANG_TAGS.filter((tag) => tags.has(tag));
   };
+}
+
+/** Each set of tags once, by its bits in the file. */
+const TAGS_OF = Array.from({ length: 1 << LANG_TAGS.length }, (_, bits) => someOf(LANG_TAGS, bits));
+
+/** Gives the tags of a title of an index, the one at this position. */
+export type LangTagsOf = (kind: CatalogueKind, item: ItemSummary, at: number) => readonly LangTag[];
+
+/**
+ * The same, without reading its name again: the file has the tags of each title, by this rule
+ * (`factOf`), and a search of about twenty accounts gives thousands of titles for each letter. Not of a
+ * file made before the rules last changed, nor of one of format 1: there the name says them.
+ */
+export function langTagsIn(
+  { categories, rules }: Pick<FileHeader, 'categories' | 'rules'>,
+  positions: Uint32Array,
+  facts: TitleFacts | undefined,
+): LangTagsOf {
+  const isByTheseRules = rules?.titles === RULES.titles && rules.languages === RULES.languages;
+  if (facts === undefined || !isByTheseRules) return langTagsAmong(categories);
+  const bitsAt = new Uint8Array(positions.length);
+  for (let row = 0; row < positions.length; row += 1) {
+    bitsAt[positions[row] as number] = facts.languages[row] as number;
+  }
+  return (_kind, _item, at) => TAGS_OF[bitsAt[at] as number] ?? [];
 }

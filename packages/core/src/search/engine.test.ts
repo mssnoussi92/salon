@@ -16,6 +16,7 @@ import {
   type SearchRow,
 } from './index.ts';
 import { SEARCH_CASES } from './search.names.ts';
+import { wordListOf } from './word-list.ts';
 
 /** What this test reads of the synthetic catalogue (packages/test-fixtures/generate-catalogue). */
 interface Generator {
@@ -629,7 +630,7 @@ describe('a prepared row', () => {
     >;
     const [fromRows, fromKept] = [
       createSearchEngine(rows),
-      searchEngineOf({ ...kept, ...numbers }),
+      searchEngineOf({ ...kept, ...numbers, words: wordListOf(kept.words) }),
     ];
     // Nothing beside the text but typed arrays: bytes, for the one who writes them.
     expect(Object.values(numbers).every((list) => ArrayBuffer.isView(list))).toBe(true);

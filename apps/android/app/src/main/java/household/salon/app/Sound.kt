@@ -16,15 +16,15 @@ internal enum class Answer { YES, WHEN_IT_IS_FREE, NO }
 
 /** Android's side of the sound. */
 internal interface Speaker {
-    /** After a no there is nothing to give back. */
+    /** A new ask takes the place of the one before it, but after a no, which changes nothing. */
     fun ask(): Answer
     fun giveBack()
 }
 
 /**
- * The phone's sound ("audio focus"), asked for once for the whole app and kept from one stream to the
- * next. Were it each player's own, one that hangs as it is closed would take it from the one after it,
- * which then pauses for good (docs/briefs/AND-04.md). It is held while an open stream wants to play, and
+ * The phone's sound ("audio focus"), asked for here only, and kept from one stream to the next. Were it
+ * each player's own, one that hangs as it is closed would take it from the one after it, which then
+ * pauses for good (docs/briefs/AND-04.md). It is held while an open stream wants to play, and
  * [KEPT_FOR_MS] longer; it tells that stream when it may. On the main thread.
  */
 internal class Sound(private val speaker: Speaker, private val isHidden: () -> Boolean) {
@@ -71,7 +71,7 @@ internal class Sound(private val speaker: Speaker, private val isHidden: () -> B
     /** The film is at its end, or goes on from an earlier place. */
     fun over(isOver: Boolean) {
         this.isOver = isOver
-        if (!isOver && !isPaused && has == Has.NOTHING) ask()
+        if (!isOver && !isPaused && has != Has.LENT) ask()
         settle()
     }
 
@@ -79,6 +79,11 @@ internal class Sound(private val speaker: Speaker, private val isHidden: () -> B
     fun closed() {
         mayPlay = null
         if (inPlayer && !isHidden()) settle() else leave()
+    }
+
+    /** The app is hidden. A stream that is open has its two seconds to end. */
+    fun hidden() {
+        if (mayPlay == null) leave()
     }
 
     /** The page is at [place]. On the player's screen another stream may be on its way. */
@@ -101,12 +106,12 @@ internal class Sound(private val speaker: Speaker, private val isHidden: () -> B
         settle()
     }
 
+    /** Also when we have it: another app may have taken it, and Android 12 and later say so 2 s late. */
     private fun ask() {
-        if (has == Has.IT) return
         when (speaker.ask()) {
             Answer.YES -> has = Has.IT
             Answer.WHEN_IT_IS_FREE -> has = Has.LENT
-            Answer.NO -> if (has != Has.LENT) lose()
+            Answer.NO -> if (has == Has.NOTHING) lose()
         }
     }
 
@@ -135,28 +140,40 @@ internal class Sound(private val speaker: Speaker, private val isHidden: () -> B
 }
 
 /** The phone itself. [heard], and [unplugged] when the headphones are pulled out, come on the main thread. */
-internal class PhoneSpeaker(private val context: Context, heard: (Int) -> Unit, unplugged: () -> Unit) : Speaker {
+internal class PhoneSpeaker(private val context: Context, private val heard: (Int) -> Unit, unplugged: () -> Unit) : Speaker {
     private val sounds = context.getSystemService(AudioManager::class.java)
     private val plug = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) = unplugged()
     }
     private var isListening = false
-    private val request = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN)
-        .setAudioAttributes(
-            AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_MOVIE).build(),
-        )
-        // During a call: not now, and by itself when it is over.
-        .setAcceptsDelayedFocusGain(true)
-        .setOnAudioFocusChangeListener(heard, Handler(Looper.getMainLooper()))
-        .build()
+
+    /** The ask that counts. Each has a listener of its own: a late word about an older one is nobody's. */
+    private var asked: AudioFocusRequest? = null
+
+    private fun request(): AudioFocusRequest {
+        lateinit var mine: AudioFocusRequest
+        mine = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN)
+            .setAudioAttributes(
+                AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_MOVIE).build(),
+            )
+            // During a call: not now, and by itself when it is over.
+            .setAcceptsDelayedFocusGain(true)
+            .setOnAudioFocusChangeListener({ if (asked === mine) heard(it) }, Handler(Looper.getMainLooper()))
+            .build()
+        return mine
+    }
 
     override fun ask(): Answer {
-        val answer = when (sounds.requestAudioFocus(request)) {
+        val next = request()
+        val answer = when (sounds.requestAudioFocus(next)) {
             AudioManager.AUDIOFOCUS_REQUEST_GRANTED -> Answer.YES
             AudioManager.AUDIOFOCUS_REQUEST_DELAYED -> Answer.WHEN_IT_IS_FREE
-            else -> Answer.NO
+            else -> return Answer.NO
         }
-        if (answer != Answer.NO && !isListening) {
+        // Only now: no other app gets the sound in between.
+        asked?.let(sounds::abandonAudioFocusRequest)
+        asked = next
+        if (!isListening) {
             val pulled = IntentFilter(AudioManager.ACTION_AUDIO_BECOMING_NOISY)
             ContextCompat.registerReceiver(context, plug, pulled, ContextCompat.RECEIVER_NOT_EXPORTED)
             isListening = true
@@ -167,6 +184,7 @@ internal class PhoneSpeaker(private val context: Context, heard: (Int) -> Unit, 
     override fun giveBack() {
         if (isListening) context.unregisterReceiver(plug)
         isListening = false
-        sounds.abandonAudioFocusRequest(request)
+        asked?.let(sounds::abandonAudioFocusRequest)
+        asked = null
     }
 }
