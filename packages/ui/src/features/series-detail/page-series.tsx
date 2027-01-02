@@ -22,7 +22,7 @@ import { useTableSlot, useTitleLine, useWall } from '../../shell/stage/use-stage
 import type { TouchLayout } from '../../shell/touch-layout.ts';
 import { Window } from '../../shell/touch/window.tsx';
 import { useStore } from '../../shell/use-store.ts';
-import { FOCUS_RING_CLASSES, INTERACTION_CLASSES } from '../../styles/index.ts';
+import { FOCUS_RING_CLASSES, INTERACTION_CLASSES, UTILITY_CLASSES } from '../../styles/index.ts';
 import { LIST_ANCHOR, type ListLayout } from '../../virtual/geometry.ts';
 import type { TileProps } from '../../virtual/types.ts';
 import { VirtualList } from '../../virtual/virtual-list.tsx';
@@ -216,7 +216,11 @@ function Seasons({ model }: { readonly model: SeriesDetailModel }) {
       defaultChild={seasonIdOf(season)}
       reveal={tabReveal}
     >
-      <div class={styles.seasons} role="tablist" aria-label={t('show.seasons')}>
+      <div
+        class={cx(styles.seasons, UTILITY_CLASSES.strip)}
+        role="tablist"
+        aria-label={t('show.seasons')}
+      >
         {seasons.map(({ number }, index) => (
           <SeasonChip
             key={number}
@@ -319,7 +323,7 @@ function Episodes({
       class={cx(styles.box, whole && styles.whole)}
       style={{ blockSize: whole ? `${String(listRem(count, layout))}rem` : 'calc(100vh - 12rem)' }}
     >
-      <div class={styles.fill}>
+      <div class={cx(styles.fill, UTILITY_CLASSES.cover)}>
         <VirtualList<Episode>
           key={id}
           id={id}

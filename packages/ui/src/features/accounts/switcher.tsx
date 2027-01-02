@@ -248,7 +248,7 @@ function TouchRow(props: {
         </span>
         <span class={styles.allWords}>
           <span class={cx(styles.allName, truncate)}>{t('accounts.chooser.all')}</span>
-          <span class={styles.allLine}>{t('accounts.chooser.all.line')}</span>
+          <span class={UTILITY_CLASSES.secondary}>{t('accounts.chooser.all.line')}</span>
         </span>
         {shown && (
           <span class={styles.allMark}>

@@ -210,13 +210,6 @@
   color: var(--color-text-secondary);
 }
 
-.second,
-.expiry {
-  color: var(--color-text-secondary);
-  font-size: var(--type-secondary-size);
-  line-height: var(--type-secondary-line);
-}
-
 .second {
   display: block;
   max-inline-size: 100%;

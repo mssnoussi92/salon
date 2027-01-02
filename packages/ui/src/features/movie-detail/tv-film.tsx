@@ -49,7 +49,7 @@ import { metaOf } from './meta.ts';
 import { MoreKey } from './more-sheet.tsx';
 import type { DetailState, MovieDetailModel } from './movie-detail-model.ts';
 import type { ResumePoint } from './resume.ts';
-import styles from './tv-film.module.css';
+import styles from './tv-page.module.css';
 import { knownFacts, lineOf } from './wall-words.tsx';
 
 /** What the wall says of a film of the row under the keys: its name and what the list knows. */

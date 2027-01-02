@@ -286,7 +286,7 @@ export function CategoryRail<E extends LiveEntry>(
       onTouchEnd={(event) => hold(event.touches.length > 0)}
       onTouchCancel={() => hold(false)}
     >
-      <div class={cx(styles.fill, languages !== null && styles.behind)}>
+      <div class={cx(UTILITY_CLASSES.cover, languages !== null && styles.behind)}>
         <VirtualList
           id="rail"
           order={0}
@@ -302,7 +302,7 @@ export function CategoryRail<E extends LiveEntry>(
           onAction={onAction}
         />
       </div>
-      {languages !== null && <div class={styles.fill}>{languages}</div>}
+      {languages !== null && <div class={UTILITY_CLASSES.cover}>{languages}</div>}
     </nav>
   );
 }
@@ -441,7 +441,7 @@ function CategorySheet<E extends LiveEntry>(
         {shown.length === 0 ? (
           <p class={styles.noMatch}>{t('live.filter.none', typed.trim())}</p>
         ) : (
-          <div class={cx(styles.fill, languages !== null && styles.behind)}>
+          <div class={cx(UTILITY_CLASSES.cover, languages !== null && styles.behind)}>
             <VirtualList
               key={listId}
               id={listId}
@@ -459,7 +459,7 @@ function CategorySheet<E extends LiveEntry>(
             />
           </div>
         )}
-        {languages !== null && <div class={styles.fill}>{languages}</div>}
+        {languages !== null && <div class={UTILITY_CLASSES.cover}>{languages}</div>}
       </div>
     </Sheet>
   );

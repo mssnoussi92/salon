@@ -14,7 +14,7 @@ import { useStore } from '../../shell/use-store.ts';
 import { POSTER_GRID, VirtualGrid, type GridLayout, type TileProps } from '../../virtual/index.ts';
 import type { FilmList } from '../browse/types.ts';
 import { EpisodeList } from './episode-list.tsx';
-import styles from './film-page.module.css';
+import styles from './episode-list.module.css';
 import type { PlayerModel } from './player-model.ts';
 
 /** No list to step through. */
@@ -46,10 +46,8 @@ function Films({ model }: { readonly model: PlayerModel }) {
   if (list === null) return <OwnWords model={model} />;
   return (
     <>
-      <h2 id={HEADING} class={styles.heading}>
-        {t('player.table.category')}
-      </h2>
-      <div class={styles.list}>
+      <h2 id={HEADING}>{t('player.table.category')}</h2>
+      <div class={cx(styles.list, styles.films)}>
         <VirtualGrid
           id="page-films"
           items={list.entries}
@@ -74,7 +72,7 @@ function Episodes({ model }: { readonly model: PlayerModel }) {
   return (
     <>
       {season.seasons.length === 1 && (
-        <h2 class={cx(styles.heading, styles.season)}>
+        <h2 class={styles.season}>
           {season.number === 0
             ? t('player.table.specials')
             : t('player.table.season', format.number(season.number))}
@@ -99,7 +97,7 @@ function OwnWords({ model }: { readonly model: PlayerModel }) {
         height={360}
         class={styles.poster}
       />
-      <ProviderText as="p" text={title} class={styles.heading} />
+      <ProviderText as="p" text={title} class={styles.title} />
       {year !== undefined && <p class={styles.soft}>{year}</p>}
     </div>
   );

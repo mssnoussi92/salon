@@ -18,7 +18,7 @@ import styles from './rows.module.css';
 import { Skeleton } from './spinner.tsx';
 
 const CONTROL = [FOCUS_RING_CLASSES.ring, FOCUS_RING_CLASSES.fill, INTERACTION_CLASSES.control];
-const { truncate, visuallyHidden, tabularNums } = UTILITY_CLASSES;
+const { truncate, visuallyHidden, tabularNums, secondary } = UTILITY_CLASSES;
 
 export interface ChannelRowProps {
   /** The VirtualList's `control`. */
@@ -48,7 +48,11 @@ export function ChannelRow(props: ChannelRowProps) {
   const { t } = useTranslator();
   const { favourite, star, sources } = props;
   const programme = props.programme !== undefined && (
-    <ProviderText text={props.programme} as="span" class={cx(styles.secondary, truncate)} />
+    <ProviderText
+      text={props.programme}
+      as="span"
+      class={cx(styles.secondary, secondary, truncate)}
+    />
   );
   return (
     <span class={styles.pair}>
@@ -191,7 +195,7 @@ export interface AccountRowProps {
 /** The expiry column: words, or the countdown's chip. */
 function AccountExpiry({ expiry }: { readonly expiry: string | StatusBadgeProps }) {
   if (typeof expiry !== 'string') return <StatusBadge {...expiry} />;
-  return <span class={cx(styles.secondary, tabularNums)}>{expiry}</span>;
+  return <span class={cx(styles.secondary, secondary, tabularNums)}>{expiry}</span>;
 }
 
 /**
@@ -216,7 +220,7 @@ export function AccountRow(props: AccountRowProps) {
       <span class={styles.accountGrid}>
         <ProviderText text={props.nickname} as="span" class={cx(styles.nickname, truncate)} />
         <span class={styles.hostLine}>
-          <span class={cx(styles.secondary, styles.host, truncate)} dir="ltr">
+          <span class={cx(styles.secondary, secondary, styles.host, truncate)} dir="ltr">
             {props.host}
           </span>
           {note !== undefined && <span class={cx(styles.tertiary, styles.note)}>{note}</span>}
@@ -357,10 +361,14 @@ function ValueRow(props: SettingsRowProps) {
           <span class={styles.line} lang={props.lang}>
             {props.label}
           </span>
-          {props.detail !== undefined && <span class={styles.secondary}>{props.detail}</span>}
+          {props.detail !== undefined && (
+            <span class={cx(styles.secondary, secondary)}>{props.detail}</span>
+          )}
         </span>
         <span class={styles.end}>
-          {props.value !== undefined && <bdi class={styles.secondary}>{props.value}</bdi>}
+          {props.value !== undefined && (
+            <bdi class={cx(styles.secondary, secondary)}>{props.value}</bdi>
+          )}
           {props.acts !== true && <Icon name="chevron-end" />}
         </span>
       </button>
