@@ -743,15 +743,27 @@ describe('Favourites across the accounts (US-67b)', () => {
       expect(playing(l)).toMatchObject({ accountId: SPARE.id, item: { id: '3002' } });
     });
 
-    it('a category’s rows have them all: nothing is looked for', async () => {
+    it('a category’s row has the accounts with a list of that name: the others are looked in too (CORE-21c)', async () => {
       const { finder, l } = await favoured();
       sync(() => l.row('News').click());
       await settle();
       const menu = new MouseEvent('contextmenu', { bubbles: true, cancelable: true, button: 2 });
       sync(() => l.row('Channel 1').dispatchEvent(menu));
       await settle();
-      expect(line('Backup')).toBeDefined();
-      expect(finder.load).not.toHaveBeenCalled();
+      expect(finder.asked.map(({ item, exclude }) => [item, exclude])).toEqual([
+        ['1001', [MONDAY.id, BACKUP.id]],
+      ]);
+      finder.answer(copy(1, SPARE));
+      await settle();
+      // What was there stays where it was: the one that comes stands last.
+      const names = [...(dialog()?.querySelectorAll('button') ?? [])].map((b) =>
+        plain(b.textContent),
+      );
+      const [backup, spare] = ['Backup', 'Spare'].map((name) =>
+        names.findIndex((text) => text.startsWith(name)),
+      );
+      expect(backup).toBeGreaterThan(-1);
+      expect(spare).toBe((backup ?? 0) + 1);
     });
   });
 

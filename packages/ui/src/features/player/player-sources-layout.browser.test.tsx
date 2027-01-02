@@ -30,6 +30,7 @@ import statesCss from '../../styles/states.css?raw';
 import tokensCss from '../../styles/tokens.css?raw';
 import halt from './halt.module.css';
 import { labelFor } from '../errors/test-support.ts';
+import { playerEn } from './messages.en.ts';
 import { playerFr } from './messages.fr.ts';
 import sheetStyles from './sources.module.css';
 import { contextOf, FILM, startPlayer, stopPlayers, type Player } from './test-support.tsx';
@@ -96,21 +97,26 @@ async function offered(
   width: number,
   height: number,
   first: Shown = { s: 'offers', offers: OFFERS },
+  {
+    locale = 'fr-FR',
+    more = [],
+  }: { locale?: 'fr-FR' | 'en-GB'; more?: readonly SourceAccountRow[] } = {},
 ): Promise<Player & { readonly say: Say }> {
   await browser.viewport(width, height);
   // The root keeps the attribute the stylesheets read in step with the mode (03 §3.4.10).
   document.documentElement.setAttribute('data-ui', mode);
   const state = writable<OtherSourcesState>({ s: 'idle' });
-  const rows: SourceAccountRow[] = OFFERS.map((copy) => ({
+  const found = OFFERS.map((copy): SourceAccountRow => ({
     accountId: copy.accountId,
     copies: [copy],
     word: null,
     busy: false,
   }));
+  const rows = [...found, ...more];
   let failedCtx: PlayContext | null = null;
   const p = await startPlayer({
     uiMode: mode,
-    locale: 'fr-FR',
+    locale,
     sources: () => ({
       state,
       notice: writable(null),
@@ -267,5 +273,73 @@ describe('the sheet’s title in line with its rows', () => {
       expect(Math.abs(wordsStart(row) - start)).toBeLessThanOrEqual(0.5);
       expect(Math.abs(wordsStart(foot) - start)).toBeLessThanOrEqual(0.5);
     });
+  }
+});
+
+describe('"Nothing found so far", where an account wasn’t searched whole (CORE-21c)', () => {
+  /** The smallest element that says these words, and nothing else (but the marks around a nickname). */
+  const saying = (words: string): HTMLElement => {
+    const all = [...document.querySelectorAll<HTMLElement>('body *')];
+    const on = all.filter(
+      (element) => element.textContent?.replace(/[\u2066-\u2069]/g, '') === words,
+    );
+    const last = on[on.length - 1];
+    if (last === undefined) throw new Error(`nobody says ${words}`);
+    return last;
+  };
+  /** The boxes of its lines. */
+  const linesOf = (element: HTMLElement): readonly DOMRect[] => {
+    const range = document.createRange();
+    range.selectNodeContents(element);
+    return [...range.getClientRects()];
+  };
+  /**
+   * Nothing of it is cut, by itself or by what holds it. Two pixels are left under the letters: the TV's
+   * table is that much shorter than a last line's box, whatever it says.
+   */
+  const isWhole = (element: HTMLElement): boolean => {
+    for (let at: HTMLElement | null = element; at !== null; at = at.parentElement) {
+      const { overflowX, overflowY } = getComputedStyle(at);
+      if (overflowX === 'visible' && overflowY === 'visible') continue;
+      const edge = box(at);
+      const isIn = (line: DOMRect): boolean =>
+        line.left >= edge.left - 0.5 &&
+        line.right <= edge.right + 0.5 &&
+        line.top >= edge.top - 0.5 &&
+        line.bottom <= edge.bottom + 2;
+      if (!linesOf(element).every(isIn)) return false;
+    }
+    return linesOf(element).every(({ left, right }) => left >= 0 && right <= window.innerWidth);
+  };
+
+  for (const [mode, width, height] of [
+    ['touch', 344, 882],
+    ['touch', 882, 344],
+    ['desktop', 1366, 768],
+    ['tv', 1920, 1080],
+  ] as const) {
+    it.each([
+      ['fr-FR', playerFr],
+      ['en-GB', playerEn],
+    ] as const)(
+      `${mode} ${String(width)}×${String(height)}, %s: whole, and the list’s in one line`,
+      async (locale, messages) => {
+        const none: Shown = { s: 'none', tried: [], doubt: 'partly' };
+        const more = [{ accountId: D, copies: [], word: 'partly' as const, busy: false }];
+        const p = await offered(mode, width, height, none, { locale, more });
+        expect(isWhole(saying(messages['player.sources.partly']))).toBe(true);
+        p.act(() => p.button(messages['player.sources.choose']).click());
+        await atRest();
+        const word = saying(messages['player.sources.word.partly']);
+        word.scrollIntoView({ block: 'nearest' });
+        await atRest();
+        expect(isWhole(word)).toBe(true);
+        expect(linesOf(word)).toHaveLength(1);
+        // Beside the account's name, whole too.
+        const name = saying('Third');
+        expect(isWhole(name)).toBe(true);
+        expect(box(name).right).toBeLessThanOrEqual(box(word).left + 0.5);
+      },
+    );
   }
 });

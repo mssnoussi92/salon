@@ -1216,7 +1216,7 @@ describe('Switch automatically (ADR-0020 §3.3; PLY-28)', () => {
     await copyPlays(t);
   });
 
-  it("A12: a grouped Live TV row: its other sources (sourcesOf) are tried at once, in the row's order, with no lookup", async () => {
+  it("A12: a grouped Live TV row: its other sources (sourcesOf) are tried at once, in the row's order, and nobody is asked while one is left", async () => {
     const own: SourceCandidate = {
       ...copyOf(channel(1), A),
       item: channel(1),
@@ -1231,6 +1231,36 @@ describe('Switch automatically (ADR-0020 §3.3; PLY-28)', () => {
     await copyPlays(t);
     expect(t.finder.calls).toEqual([]);
     expect(resolvedAccounts(t)).toEqual([A, C, B]);
+  });
+
+  it('A12b: then the accounts that the row is without are looked in (CORE-21c)', async () => {
+    const inRow = copyOf(channel(1), B);
+    const t = await setup({
+      mode: 'auto',
+      accounts: ABCD(),
+      deps: { sourcesOf: () => [inRow] },
+    });
+    t.finder.give(channel(1), copyOf(channel(1), C, { level: 'likely' }), copyOf(channel(1), D));
+    await failsToStart(t, ch(0));
+    expect(stateOf(t)).toMatchObject({ s: 'trying', accountId: B });
+    expect(t.finder.calls).toEqual([]);
+    await copyFails(t);
+    expect(t.finder.calls.map(({ opts }) => [opts.mode, opts.exclude])).toEqual([['first', [B]]]);
+    // C's may be another country's channel: the list has it, and it doesn't play by itself.
+    expect(stateOf(t)).toMatchObject({ s: 'trying', accountId: D, attempt: 2 });
+    await copyPlays(t);
+    expect(resolvedAccounts(t)).toEqual([A, B, D]);
+  });
+
+  it('A12c: a row with no other source is looked for like any channel (CORE-21c)', async () => {
+    const own = copyOf(channel(1), A);
+    for (const sources of [[], [own]]) {
+      const t = await setup({ mode: 'auto', deps: { sourcesOf: () => sources } });
+      t.finder.give(channel(1), copyOf(channel(1), B));
+      await failsToStart(t, ch(0));
+      expect(stateOf(t)).toMatchObject({ s: 'trying', accountId: B });
+      await copyPlays(t);
+    }
   });
 
   it('A13: one account saved: the policy does nothing, whatever the mode', async () => {
@@ -1320,10 +1350,8 @@ describe('Ask me and Do nothing (ADR-0020 §3.4, §3.5)', () => {
       s: 'none',
       failure: { ctx: ch(0), error: appError('STREAM_FAILED', 'play'), external: ['copy-link'] },
       tried: [],
-      // A channel is never said to be nowhere (CORE-21).
-      doubt: 'partly',
     });
-    expect(lineOf(stateOf(t))).toEqual({ line: 'partly', accounts: [] });
+    expect(lineOf(stateOf(t))).toEqual({ line: 'not-found', accounts: [] });
   });
 
   it('B3: ask: choose(offer) plays it like an automatic try (lease, origin, position)', async () => {
@@ -1488,7 +1516,7 @@ describe('the manual list (ADR-0020 §3.7)', () => {
       { accountId: C, copies: [], word: 'too-large', busy: false },
     ]);
     expect(t.finder.calls[0]?.origin).toEqual({ accountId: A, item: channel(1) });
-    expect(t.finder.calls[0]?.opts).toEqual({ mode: 'all', signal: sheet.signal });
+    expect(t.finder.calls[0]?.opts).toEqual({ mode: 'all', exclude: [], signal: sheet.signal });
     sheet.abort();
     expect(t.finder.calls[0]?.opts.signal?.aborted).toBe(true);
 
@@ -1576,21 +1604,32 @@ describe('the manual list (ADR-0020 §3.7)', () => {
     expect(list?.rows.get()[0]).toMatchObject({ accountId: B, busy: false });
   });
 
-  it("C5: list() on a grouped Live TV row gives the row's sources (sourcesOf) as found rows, with no find", async () => {
+  it("C5: list() on a grouped Live TV row: the row's sources stand first, at once, and the others are looked for under them (CORE-21c)", async () => {
     const fromC = copyOf(channel(1), C);
+    const fromD = copyOf(channel(1), D, { level: 'likely' });
     const t = await setup({
       accounts: [...ABCD(), view(E, 5, { status: { state: 'expired', checkedAt: 0 } })],
       deps: { sourcesOf: () => [fromC] },
     });
+    t.finder.give(channel(1), fromD);
+    t.finder.answer({ state: 'skipped', accountId: E, why: 'expired' });
     await playing(t, ch(0));
     const list = t.policy.list(new AbortController().signal);
+    const first = { accountId: C, copies: [fromC], word: null, busy: false };
+    const seen: unknown[] = [];
+    list?.rows.subscribe((rows) => seen.push(rows[0]));
+    expect(list?.rows.get().map(({ accountId }) => accountId)).toEqual([C, B, D, E]);
+    expect(list?.rows.get()[0]).toEqual(first);
     await expect(list?.done).resolves.toEqual([
-      { accountId: B, copies: [], word: 'partly', busy: false },
-      { accountId: C, copies: [fromC], word: null, busy: false },
-      { accountId: D, copies: [], word: 'partly', busy: false },
+      first,
+      { accountId: B, copies: [], word: 'not-found', busy: false },
+      { accountId: D, copies: [fromD], word: null, busy: false },
       { accountId: E, copies: [], word: 'expired', busy: false },
     ]);
-    expect(t.finder.calls).toEqual([]);
+    expect(list?.rows.get()).toHaveLength(4);
+    // Whatever came, the row that was there first hasn't moved.
+    for (const row of seen) expect(row).toEqual(first);
+    expect(t.finder.calls.map(({ opts }) => [opts.mode, opts.exclude])).toEqual([['all', [C]]]);
   });
 
   it("the sheet's words: Didn't answer, Disabled, Login missing; an episode with no known place is looked for nowhere, with no find", async () => {
@@ -1659,11 +1698,17 @@ describe('what "Not in your other accounts" may not hide (CORE-21)', () => {
       const left = [view(A, 1), view(B, 2, { status }), view(C, 3)];
       const t = await setup({ mode, accounts: left });
       // As the finder answers: `auto` leaves it out itself.
-      t.finder.answer({ state: 'skipped', accountId: B, why: why as 'expired' | 'disabled' });
+      const out: AccountSearch = {
+        state: 'skipped',
+        accountId: B,
+        why: why as 'expired' | 'disabled',
+      };
+      t.finder.answer(out);
       await failsToStart(t, vodContext(film()));
       expect(stateOf(t)).toMatchObject({ s: 'none', tried: [], doubt: 'partly' });
 
       const grouped = await setup({ mode, accounts: left, deps: { sourcesOf: () => [] } });
+      grouped.finder.answer(out);
       await failsToStart(grouped, ch(0));
       expect(stateOf(grouped)).toMatchObject({ s: 'none', tried: [], doubt: 'partly' });
     });
@@ -1677,10 +1722,13 @@ describe('what "Not in your other accounts" may not hide (CORE-21)', () => {
 
     it.each([
       ['by the finder', {}],
-      ['by the row of Live TV', { deps: { sourcesOf: () => [] } }],
-    ])('a channel is never said to be nowhere, looked for %s', async (_, more) => {
+      ['from a row of Live TV', { deps: { sourcesOf: () => [] } }],
+    ])('a channel, looked for %s: in none of them, or in part (CORE-21c)', async (_, more) => {
       const t = await setup({ mode, ...more });
       await failsToStart(t, ch(0));
+      expect(lineOf(stateOf(t))).toEqual({ line: 'not-found', accounts: [] });
+      t.finder.answer(partly);
+      await failsToStart(t, ch(1));
       expect(lineOf(stateOf(t))).toEqual({ line: 'partly', accounts: [] });
     });
   });
@@ -1843,19 +1891,39 @@ describe('another server first (CORE-21)', () => {
     });
 
     it('only Ask me’s look brings offers one by one', async () => {
-      const auto = await setup({ mode: 'auto' });
-      const row = await setup({ deps: { sourcesOf: () => [at(B)] } });
-      for (const [t, ctx] of [
-        [auto, mine],
-        [row, ch(0)],
-      ] as const) {
-        const offering: unknown[] = [];
-        t.policy.state.subscribe((st) => {
-          if (st.s === 'looking') offering.push(st.offering);
-        });
-        await failsToStart(t, ctx);
-        expect(offering).toEqual([undefined]);
-      }
+      const t = await setup({ mode: 'auto' });
+      const offering: unknown[] = [];
+      t.policy.state.subscribe((st) => {
+        if (st.s === 'looking') offering.push(st.offering);
+      });
+      await failsToStart(t, mine);
+      expect(offering).toEqual([undefined]);
+    });
+
+    it('a grouped channel’s row gives the first ones at once, and the look goes on for the others (CORE-21c)', async () => {
+      const [inB, inC] = [copyOf(channel(1), B), copyOf(channel(1), C, { level: 'likely' })];
+      const t = await setup({ accounts: ABCD(), deps: { sourcesOf: () => [inB] } });
+      t.finder.give(channel(1), inC);
+      t.finder.hold = true;
+      await failsToStart(t, ch(0));
+      expect(t.seen).toEqual(['idle', 'looking', 'offers']);
+      expect(stateOf(t)).toMatchObject({ s: 'offers', offers: [inB], looking: true });
+      expect(t.finder.calls.map(({ opts }) => [opts.mode, opts.exclude])).toEqual([['all', [B]]]);
+      t.finder.releaseHeld();
+      await settle();
+      expect(stateOf(t)).toMatchObject({ s: 'offers', offers: [inB, inC] });
+      expect(stateOf(t)).not.toHaveProperty('looking');
+    });
+
+    it('a row that fills the three places ends the look: nobody is asked (CORE-21c)', async () => {
+      const sources = [B, C, D].map((id) => copyOf(channel(1), id));
+      const t = await setup({
+        accounts: [...ABCD(), view(E, 5)],
+        deps: { sourcesOf: () => sources },
+      });
+      await failsToStart(t, ch(0));
+      expect(stateOf(t)).toMatchObject({ s: 'offers', offers: sources });
+      expect(t.finder.calls).toEqual([]);
     });
 
     it('three of them: the look ends; it goes on when the one chosen doesn’t play', async () => {

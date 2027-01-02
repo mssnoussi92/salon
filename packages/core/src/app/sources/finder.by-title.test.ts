@@ -50,14 +50,19 @@ interface Panel {
 }
 
 let lastId = 1000;
-const film = (name: string, year?: number): Film => ({
-  ...{ id: ++lastId, name, ext: 'mp4' },
-  ...(year === undefined ? {} : { year }),
-});
+/** Every title made here, by its ID. */
+const NAMES = new Map<string, string>();
+const titled = (name: string, year?: number): Titled => {
+  const id = ++lastId;
+  NAMES.set(String(id), name);
+  return { id, name, ...(year === undefined ? {} : { year }) };
+};
+const film = (name: string, year?: number): Film => ({ ...titled(name, year), ext: 'mp4' });
 const show = (name: string, seasons: readonly number[], year?: number): Show => ({
-  ...{ id: ++lastId, name, seasons, episodeTitle: 'Episode {e}' },
-  ...(year === undefined ? {} : { year }),
+  ...{ ...titled(name, year), seasons },
+  episodeTitle: 'Episode {e}',
 });
+const channel = (name: string): Titled => titled(name);
 const shelf = <T>(name: string, ...items: readonly T[]): Shelf<T> => ({
   id: ++lastId,
   name,
@@ -83,7 +88,7 @@ const HARBOUR = film('Low Harbour (2020)');
 const ORCHARD = film('Last Orchard');
 const PALMS = show('FR: Example Palms (2022)', [3]);
 const MINE = panel({
-  live: [shelf('FR • SPORT', { id: 71, name: 'FR: Channel A HD' })],
+  live: [shelf('FR • SPORT', channel('FR: Channel A HD'))],
   vod: [
     shelf('FR • CINEMA', LARKHOLLOW, SUBTITLED, UNSTATED, OX),
     shelf('FR | CLASSICS', CLASSIC, VOSTFR),
@@ -108,7 +113,7 @@ const FRENCH_2 = shelf('VOD | FR - ACTION', film('Brumeval (2019)'), REMAKE, NEX
 const PANELS: Readonly<Record<number, Panel>> = {
   1: MINE,
   2: panel({
-    live: [shelf('|FR| SPORTS', { id: 72, name: '|FR| CHANNEL A FHD' })],
+    live: [shelf('|FR| SPORTS', channel('|FR| CHANNEL A FHD'))],
     vod: [FRENCH_2, shelf('VOD | AR - ACTION', film('Brumeval (2019)'))],
     series: [shelf('VOD | FR - TV SHOWS', PALMS_2)],
   }),
@@ -226,7 +231,9 @@ async function setup(o: Options = {}) {
     languagesOf: (n: number) => library.of(t.record(n).libraryKey),
     /** Account 1's title of this name, as its screen read it. */
     originOf: async (kind: 'live' | 'movie', name: string): Promise<FindOrigin> => {
-      const shelves: readonly Shelf<Titled>[] = MINE[kind === 'live' ? 'live' : 'vod'];
+      const shelves: readonly Shelf<Titled>[] = (panels[1] ?? MINE)[
+        kind === 'live' ? 'live' : 'vod'
+      ];
       const on = shelves.find(({ items }) => items.some((one) => one.name === name));
       const id = on?.items.find((one) => one.name === name)?.id;
       return { accountId: t.id(1), item: await t.item(kind, String(on?.id), String(id)) };
@@ -235,13 +242,6 @@ async function setup(o: Options = {}) {
       rowsOf(await t.finder.find(origin, opts).done),
   };
 }
-
-const NAMES = new Map(
-  Object.values(PANELS)
-    .flatMap(({ vod, series }) => [...vod, ...series])
-    .flatMap(({ items }) => items as readonly (Film | Show)[])
-    .map(({ id, name }) => [String(id), name]),
-);
 
 /** The last element (ES2020: no `Array.prototype.at`). */
 const lastOf = <T>(items: readonly T[]): T | undefined => items[items.length - 1];
@@ -431,16 +431,6 @@ describe('the finder asks the home server’s index by title (CORE-21)', () => {
     expect(t.sent(2)).toHaveLength(2);
   });
 
-  it('a channel is looked for in the categories of the same name alone, so always "in part"', async () => {
-    const { home, find, originOf } = await setup();
-    expect(await find(await originOf('live', 'FR: Channel A HD'))).toEqual([
-      '2: not-found, partly',
-      '3: not-found, partly',
-      '4: not-found, partly',
-    ]);
-    expect(home.asked).toEqual([]);
-  });
-
   it('the accounts of a server that has just refused the film come last; the rows keep their order', async () => {
     const { t, home, find, originOf } = await setup({
       servers: { 2: 1, 3: 1 },
@@ -499,10 +489,10 @@ describe('what the library hides stays out (US-63, US-49)', () => {
     });
     const origin = await originOf('movie', LARKHOLLOW.name);
     expect(await find(origin)).toEqual([
-      expect.stringMatching(/^3: FR - Larkhollow 2021 \(exact\) \+ \d+ \(likely\)$/),
+      '3: FR - Larkhollow 2021 (exact) + Larkhollow (2021) (likely)',
     ]);
     await languagesOf(3).setSelection({ fr: false, ar: true, en: true, sub: true });
-    expect(await find(origin)).toEqual([expect.stringMatching(/^3: \d+ \(likely\)$/)]);
+    expect(await find(origin)).toEqual(['3: Larkhollow (2021) (likely)']);
   });
 
   it('the choices are read before the question', async () => {
@@ -618,9 +608,7 @@ describe('an index that is missing, old or silent', () => {
         built: options.panels,
         panels: { ...PANELS, 2: panel({ vod: [shelf('FR • CINEMA', copy)] }) },
       });
-      expect(await find(await originOf('movie', OX.name))).toEqual([
-        `2: ${String(copy.id)} (exact)`,
-      ]);
+      expect(await find(await originOf('movie', OX.name))).toEqual([`2: ${copy.name} (exact)`]);
     });
   });
 
@@ -799,5 +787,153 @@ describe('the end of a lookup', () => {
     for (const secret of ['arkhollow', 'provider', ...[2, 3, 4].map((n) => t.id(n)), indexOf(2)]) {
       expect(lines).not.toContain(secret);
     }
+  });
+});
+
+describe('a channel is asked of the indexes too (CORE-21c)', () => {
+  const [HD, FHD, RAISED, PLAIN] = [
+    channel('FR: Channel A HD'),
+    channel('|FR| CHANNEL A FHD'),
+    channel('Channel A ᴴᴰ'),
+    channel('CHANNEL A 1080'),
+  ];
+  const NEWS = channel('FR: Channel News');
+  /** Nobody's list has the name of another's. */
+  const CHANNELS: Readonly<Record<number, Panel>> = {
+    1: panel({ live: [shelf('FR • SPORT', HD)] }),
+    2: panel({
+      live: [shelf('|FR| SPORTS', channel('#### CHANNEL A ####'), FHD, channel('FR: Channel A 2'))],
+    }),
+    3: panel({ live: [shelf('FRANCE HD', RAISED)] }),
+    4: panel({ live: [shelf('SPORT', PLAIN)] }),
+  };
+  const ACCOUNTS = { panels: CHANNELS };
+
+  /** What account 2 has of a channel of account 1, by its index. */
+  const inAccount2 = async (
+    mine: Shelf<Titled>,
+    ...theirs: readonly Shelf<Titled>[]
+  ): Promise<readonly string[]> => {
+    const panels = { 1: panel({ live: [mine] }), 2: panel({ live: theirs }) };
+    const { find, originOf } = await setup({ accounts: [1, 2], panels });
+    return find(await originOf('live', mine.items[0]?.name ?? ''));
+  };
+
+  it('finds it whatever the name of its list and its quality; one whose language nobody says isn’t sure', async () => {
+    const { t, home, find, originOf } = await setup(ACCOUNTS);
+    expect(await find(await originOf('live', HD.name))).toEqual([
+      `2: ${FHD.name} (exact)`,
+      `3: ${RAISED.name} (exact)`,
+      `4: ${PLAIN.name} (likely)`,
+    ]);
+    // One question for an account, without the quality; its list of categories, and no other list.
+    expect(home.asked.sort()).toEqual(['2: channel a', '3: channel a', '4: channel a']);
+    expect(home.requests.map(({ kinds }) => kinds)).toEqual([['live'], ['live'], ['live']]);
+    for (const n of [2, 3, 4]) expect(t.sent(n)).toEqual(['get_live_categories']);
+  });
+
+  it('without an index it is looked for in the lists of the same name alone, so "in part"', async () => {
+    const { home, find, originOf } = await setup({ ...ACCOUNTS, indexed: [] });
+    const origin = await originOf('live', HD.name);
+    const partly = ['2: not-found, partly', '3: not-found, partly', '4: not-found, partly'];
+    expect(await find(origin)).toEqual(partly);
+    expect(home.asked).toEqual([]);
+  });
+
+  it('an index that is up to date and has it not says so for the whole account, whose provider isn’t asked', async () => {
+    const none = panel({ live: [shelf('FR | NEWS', NEWS)] });
+    const { t, find, originOf } = await setup({ panels: { ...CHANNELS, 3: none } });
+    const rows = await find(await originOf('live', HD.name));
+    expect(rows[1]).toBe('3: not-found');
+    expect(t.sent(3)).toEqual([]);
+  });
+
+  it('an old index, or an answer that was cut, leaves it "in part"', async () => {
+    const other = Array.from({ length: 60 }, (_, i) => channel(`FR: Channel A Extra ${String(i)}`));
+    const none = panel({ live: [shelf('FR | NEWS', NEWS)] });
+    const { find, build, originOf } = await setup({
+      panels: { ...CHANNELS, 3: none, 4: panel({ live: [shelf('FR | EXTRA', ...other)] }) },
+    });
+    build(3, NOW - 25 * HOUR);
+    const rows = await find(await originOf('live', HD.name));
+    expect(rows.slice(1)).toEqual(['3: not-found, partly', '4: not-found, partly']);
+  });
+
+  it('a sure copy that a cut answer leaves out is found in the list of the same name, before the others', async () => {
+    const more = Array.from({ length: 60 }, (_, i) => channel(`Channel A ${String(i + 2)}`));
+    const same = shelf('FR • SPORT', FHD);
+    const sports = shelf('SPORTS', PLAIN, ...more);
+    const { t, find, originOf } = await setup({
+      accounts: [1, 2],
+      panels: { 1: CHANNELS[1] as Panel, 2: panel({ live: [same, sports] }) },
+      built: { 2: panel({ live: [sports] }) },
+    });
+    expect(await find(await originOf('live', HD.name))).toEqual([
+      `2: ${FHD.name} (exact) + ${PLAIN.name} (likely)`,
+    ]);
+    expect(t.sent(2)).toEqual(['get_live_categories', `get_live_streams:${String(same.id)}`]);
+  });
+
+  describe('a channel’s name exists in many countries (ADR-0020 §2.3)', () => {
+    it.each([
+      // The same language, and no country said, or the same one.
+      ['FR • SPORT', 'FR: Channel A', '|FR| SPORTS', 'CHANNEL A FHD', 'exact'],
+      ['AR | MAROC', 'Channel A', 'MAROC HD', 'AR: Channel A', 'exact'],
+      ['AR | SPORT', 'MA: Channel A', 'MAROC', 'Channel A', 'exact'],
+      // One of them says no language, or no country.
+      ['FR • SPORT', 'FR: Channel A', 'SPORTS', 'Channel A', 'likely'],
+      ['SPORT', 'Channel A', 'SPORTS', 'Channel A', 'likely'],
+      ['AR | MAROC', 'Channel A', 'AR | NEWS', 'Channel A', 'likely'],
+      // Another language, as for a film.
+      ['FR • SPORT', 'FR: Channel A', 'AR | SPORT', 'AR: Channel A', 'differs'],
+    ])('%s / %s, and %s / %s: %s', async (on, name, theirs, copy, level) => {
+      const found = await inAccount2(shelf(on, channel(name)), shelf(theirs, channel(copy)));
+      expect(found).toEqual([`2: ${copy} (${level})`]);
+    });
+
+    it.each([
+      ['AR | MAROC', 'Channel A', 'AR | TUNISIE', 'Channel A'],
+      ['AR | SPORT', 'MA: Channel A', 'AR | NEWS', 'TN: Channel A'],
+      ['UK | SPORT', 'Channel A', 'USA SPORTS', 'Channel A'],
+    ])('%s / %s is another channel than %s / %s', async (on, name, theirs, copy) => {
+      const found = await inAccount2(shelf(on, channel(name)), shelf(theirs, channel(copy)));
+      // Its index has answered for the whole account.
+      expect(found).toEqual(['2: not-found']);
+    });
+
+    it('a list of the same name is enough, as it was before', async () => {
+      const found = await inAccount2(shelf('SPORT', channel('Channel A')), shelf('SPORT', PLAIN));
+      expect(found).toEqual([`2: ${PLAIN.name} (exact)`]);
+    });
+  });
+
+  it('an account’s copies are six at most, the surest first', async () => {
+    const unsure = Array.from({ length: 8 }, () => channel('Channel A'));
+    const found = await inAccount2(
+      shelf('FR • SPORT', channel('FR: Channel A')),
+      shelf('SPORTS', ...unsure),
+      shelf('|FR| SPORTS', FHD),
+    );
+    const five = Array<string>(5).fill('Channel A (likely)');
+    expect(found).toEqual([`2: ${[`${FHD.name} (exact)`, ...five].join(' + ')}`]);
+  });
+
+  it('over twenty-two accounts: one question each, and nobody’s catalogue', async () => {
+    const others = Array.from({ length: 21 }, (_, i) => i + 2);
+    const panels = Object.fromEntries(
+      others.map((n) => [n, panel({ live: [shelf(`|FR| LIST ${String(n)}`, FHD)] })]),
+    );
+    const { t, home, originOf } = await setup({
+      accounts: [1, ...others],
+      panels: { ...panels, 1: CHANNELS[1] as Panel },
+    });
+    const origin = await originOf('live', HD.name);
+    const rows = await t.finder.find(origin, { mode: 'all' }).done;
+    expect(rows.map(({ state }) => state)).toEqual(Array<string>(21).fill('found'));
+    expect(home.asked).toHaveLength(21);
+    for (const n of others) expect(t.sent(n)).toEqual(['get_live_categories']);
+    // Asked again, by the list this time: it is known.
+    await t.finder.find(origin, { mode: 'all' }).done;
+    expect(home.asked).toHaveLength(21);
   });
 });

@@ -150,11 +150,12 @@ export interface PlayerSourcesModel {
 }
 
 /** A source's word under a copy that isn't a sure match (05 §4.11.7 "The labels"). */
-export type CopyLabel = 'year' | 'language' | 'version';
+export type CopyLabel = 'year' | 'language' | 'country' | 'version';
 
 export const COPY_LABEL_KEYS = {
   year: 'player.sources.label.year',
   language: 'player.sources.label.language',
+  country: 'player.sources.label.country',
   version: 'player.sources.label.version',
 } as const satisfies Readonly<Record<CopyLabel, MessageKey>>;
 
@@ -174,7 +175,8 @@ export const SOURCE_WORD_KEYS = {
  * Why a copy isn't a sure match (CORE-19b's levels, matching/compare.ts): `differs` is another
  * language version; `likely` is a year unknown on one side, or on both when they name the same language
  * ("Year unknown"), else no language that both name ("Language not stated"; two that say only
- * "subtitled" too), worked out again from both names, years and category tags. An
+ * "subtitled" too), worked out again from both names, years and category tags. A channel has no year:
+ * when both name the same language, it is its country that one of them doesn't say (CORE-21c). An
  * episode's facts are its series' (not on the candidate): "Language not stated", the likelier
  * reason (UNVERIFIED with real catalogues). Null for a sure match.
  */
@@ -191,7 +193,8 @@ export function copyLabel(
   const theirs = itemFactsOf(candidate.item, candidate.langHint);
   if (mine === null || theirs === null) return 'language';
   const isOneYear = (mine.year === undefined) !== (theirs.year === undefined);
-  return isOneYear || sayTheSame(mine, theirs) ? 'year' : 'language';
+  if (!isOneYear && !sayTheSame(mine, theirs)) return 'language';
+  return mine.kind === 'live' ? 'country' : 'year';
 }
 
 /** An account's nickname as screens show it (US-10); '' while the account is unknown here. */

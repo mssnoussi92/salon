@@ -222,16 +222,15 @@ export type OtherSourcesState =
 /**
  * Why "Not in your other accounts" would be saying too much (CORE-21): `unsure`, copies were found
  * that `auto` doesn't play by itself, because their year or language isn't known (the list has them);
- * `partly`, an account couldn't be searched whole, didn't answer, or was left out. Always for a
- * channel: only the categories of the same name are read for it.
+ * `partly`, an account couldn't be searched whole, didn't answer, or was left out.
  */
 type OtherSourcesDoubt = 'unsure' | 'partly';
 
 /**
  * The panel's line under its actions (05 §4.11.7), as a key for US-65's words: `looking` "Looking
  * in your other accounts…", `trying` "Trying “‹nickname›”…" (`accounts`: the one tried), `offers`
- * the Play-from buttons, `not-found` "Not in your other accounts", `partly` "Not found. Some accounts
- * couldn't be searched entirely.", `unsure` "Perhaps in another account: see Other sources",
+ * the Play-from buttons, `not-found` "Not in your other accounts", `partly` "Nothing found so far. Some
+ * accounts aren't fully searched yet.", `unsure` "Perhaps in another account: see Other sources",
  * `also-tried` "Also tried: ‹nickname›, ‹nickname›" (`accounts`: those tried, in order).
  */
 export type OtherSourcesLine =
@@ -279,7 +278,7 @@ export function listWith(
 
 /**
  * One account's word in the manual list when it lists no copy (05 §4.11.7's sheet): `looking`
- * "Looking…", `not-found` "Not found", `partly` "Not looked at entirely" (nothing found so far,
+ * "Looking…", `not-found` "Not found", `partly` "Nothing found so far" (not looked at whole,
  * CORE-21), `too-large` "Too big for this device", `no-answer` "Didn't answer", `expired` "Expired",
  * `disabled` "Disabled", `login-missing` "Login missing".
  */
@@ -324,7 +323,7 @@ export interface OtherSourcesList {
   readonly playing: { readonly accountId: AccountId; readonly itemKey: ItemKey } | null;
   /**
    * Every other saved account in saved order, as the find goes; before them the origin's own account,
-   * when its card has other copies there (CORE-20).
+   * when its card has other copies there (CORE-20), or those that a grouped row knows (CORE-21c).
    */
   readonly rows: ReadableStore<readonly SourceAccountRow[]>;
   /** The final rows. Never rejects: an account's failure is its `no-answer` row. */
@@ -347,7 +346,8 @@ export interface OtherSources {
   /**
    * The manual list (ADR-0020 §3.7), for the item starting, playing or failed (while a run lasts,
    * its failure's): a find over every other account (`all` mode), aborted by `signal` (the sheet
-   * closed). On a grouped Live TV row, the row's sources (`sourcesOf`) as found rows, with no find.
+   * closed). On a grouped Live TV row, the accounts of the row's sources (`sourcesOf`) stand first, at
+   * once, and the find is over the others.
    * Null when nothing plays or failed, and with one saved account.
    */
   list(signal: AbortSignal): OtherSourcesList | null;
@@ -408,7 +408,8 @@ export interface OtherSourcesDeps {
   readonly accounts: ReadableStore<readonly AccountView[]>;
   /**
    * Grouped Live TV's sources of the row playing (ADR-0020 §4.9): its other sources are the
-   * candidates at once, with no lookup. Null: ask the finder.
+   * candidates at once. The finder is asked for the accounts it is without (CORE-21c), and for all of
+   * them when it is null.
    */
   readonly sourcesOf?: (ctx: PlayContext) => readonly SourceCandidate[] | null;
   /**
@@ -1003,11 +1004,9 @@ export function createOtherSources(deps: OtherSourcesDeps): OtherSourcesHandle {
     return { results, done };
   }
 
-  /** A grouped Live TV row's sources, without the failed account's (ADR-0020 §4.9). */
-  function rowSources(base: PlayContext, origin: PlayOrigin): readonly SourceCandidate[] | null {
-    const sources = deps.sourcesOf?.(base) ?? null;
-    if (sources === null) return null;
-    return sources.filter(
+  /** A grouped Live TV row's sources, without the failed account's (ADR-0020 §4.9); else none. */
+  function rowSources({ failure: { ctx: base }, origin }: Run): readonly SourceCandidate[] {
+    return (deps.sourcesOf?.(base) ?? []).filter(
       (source) => source.accountId !== origin.accountId && source.accountId !== base.accountId,
     );
   }
@@ -1063,24 +1062,24 @@ export function createOtherSources(deps: OtherSourcesDeps): OtherSourcesHandle {
     set({ s: 'none', failure, tried: [...tried], ...(doubt === undefined ? {} : { doubt }) });
   }
 
-  /** `ask`: what every other account has, told to `found` account by account. */
+  /** `ask`: what every other account has, told to `found` account by account; a row's sources at once. */
   async function lookEverywhere(
     r: Run,
     found: (copies: readonly SourceCandidate[], isLast: boolean) => void,
   ): Promise<void> {
-    const sources = rowSources(r.failure.ctx, r.origin);
-    if (sources !== null) {
-      leftOut(r, (view) => !takesPart(view));
+    const { signal } = r.ac;
+    const inRow = rowSources(r).filter(({ accountId }) => takingPart(accountId));
+    if (inRow.length > 0) {
       // After the controller's own turn: the failure is told first.
       await Promise.resolve();
-      found(sources, true);
-      return;
+      if (!signal.aborted) found(inRow, false);
+      // Cancelled, or every place is taken.
+      if (signal.aborted) return;
     }
-    const { signal } = r.ac;
     const find = startFind(r.origin, {
       mode: 'all',
       signal,
-      exclude: baseExclude(r),
+      exclude: [...baseExclude(r), ...new Set(inRow.map(({ accountId }) => accountId))],
       refused: r.refused.map(({ accountId }) => accountId),
       skipSilent: true,
       failure: r,
@@ -1183,9 +1182,10 @@ export function createOtherSources(deps: OtherSourcesDeps): OtherSourcesHandle {
   }
 
   /**
-   * The next account's exact candidates in `auto` mode, or null when no account is left: among those
-   * found, another server than the one that failed, then the one named 4K (OD-26), unless one failed
-   * already, then the saved order (CORE-21b).
+   * The next account's exact candidates in `auto` mode, or null when no account is left: a grouped row's
+   * sources first, as they are known, then the finder's (CORE-21c). Among those found, another server
+   * than the one that failed, then the one named 4K (OD-26), unless one failed already, then the saved
+   * order (CORE-21b).
    */
   async function nextAccount(
     r: Run,
@@ -1195,11 +1195,11 @@ export function createOtherSources(deps: OtherSourcesDeps): OtherSourcesHandle {
       !takesPart(view) || outMark(view.id) !== null || busy.get().includes(view.id);
     const skip = new Set<AccountId>([...baseExclude(r), ...done, ...leftOut(r, isOut, done)]);
     const usable = (c: SourceCandidate): boolean => c.level === 'exact' && !skip.has(c.accountId);
-    const sources = rowSources(r.failure.ctx, r.origin);
-    if (sources !== null) {
+    const sources = rowSources(r);
+    const first = otherServersFirst(r, sources).find(usable);
+    if (first !== undefined) {
+      // After the controller's own turn: the failure is told first.
       await Promise.resolve();
-      const first = otherServersFirst(r, sources).find(usable);
-      if (first === undefined) return null;
       return {
         accountId: first.accountId,
         exact: sources.filter((c) => usable(c) && c.accountId === first.accountId),
@@ -1342,13 +1342,10 @@ export function createOtherSources(deps: OtherSourcesDeps): OtherSourcesHandle {
       attempts: 0,
       refused: [],
       has4KFailed: false,
-      ...(origin.item.kind === 'live' ? { doubt: 'partly' } : {}),
     };
     noteRefusal(r, st);
     run = r;
-    // A grouped row's sources are known: they come all at once.
-    const isOffering = how === 'ask' && rowSources(ctx, origin) === null;
-    set({ s: 'looking', failure: r.failure, ...(isOffering ? { offering: true } : {}) });
+    set({ s: 'looking', failure: r.failure, ...(how === 'ask' ? { offering: true } : {}) });
     log.info('other sources: looking', { mode: how, kind: origin.item.kind, code });
     void (how === 'ask' ? offer(r) : switchOver(r));
   }
@@ -1558,8 +1555,6 @@ export function createOtherSources(deps: OtherSourcesDeps): OtherSourcesHandle {
         st.s === 'starting' || st.s === 'playing' || st.s === 'recovering'
           ? { accountId: st.ctx.accountId, itemKey: st.ctx.itemKey }
           : null;
-      const others = saved().filter((view) => view.id !== origin.accountId);
-      const sources = deps.sourcesOf?.(base) ?? null;
       // An episode's copies aren't its card's: they are looked for in each account.
       const card = origin.item.kind === 'movie' ? cardOf(origin) : undefined;
       let found: FindRun;
@@ -1567,17 +1562,20 @@ export function createOtherSources(deps: OtherSourcesDeps): OtherSourcesHandle {
         const { choice } = deps.cards;
         const copies = createCardCopies({ accounts, finder }, card, origin, choice(card));
         found = copies.list(signal);
-      } else if (sources === null) {
-        found = startFind(origin, { mode: 'all', signal });
       } else {
-        const searches = others.map((view): AccountSearch => {
-          const copies = byLevel(sources.filter((source) => source.accountId === view.id));
-          if (copies.length > 0) return { state: 'found', accountId: view.id, candidates: copies };
-          if (takesPart(view)) return { state: 'not-found', accountId: view.id, partly: true };
-          const expired = view.status.state === 'expired' || view.countdown.band === 'expired';
-          return { state: 'skipped', accountId: view.id, why: expired ? 'expired' : 'disabled' };
+        // A grouped row's accounts first: what is found in the others moves none of them.
+        const sources = deps.sourcesOf?.(base) ?? [];
+        const inRow = saved().flatMap(({ id: accountId }): readonly AccountSearch[] => {
+          const candidates = byLevel(sources.filter((source) => source.accountId === accountId));
+          const isOther = candidates.length > 0 && accountId !== origin.accountId;
+          return isOther ? [{ state: 'found', accountId, candidates }] : [];
         });
-        found = { results: writable(searches), done: Promise.resolve(searches) };
+        const exclude = inRow.map(({ accountId }) => accountId);
+        const others = startFind(origin, { mode: 'all', signal, exclude });
+        found = {
+          results: derived([others.results], ([rows]) => [...inRow, ...rows]),
+          done: others.done.then((rows) => [...inRow, ...rows]),
+        };
       }
       const rows = derived([found.results, busy], ([searches, ids]) =>
         searches.map((search) => rowOf(search, ids)),

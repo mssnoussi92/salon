@@ -1152,9 +1152,7 @@ export function createChannelGuide(deps: GuideDeps): ChannelGuide {
               playFrom: choose,
               more: (entry, signal) => {
                 const known = rowOf(entry.itemKey)?.sources;
-                return known === undefined ||
-                  grouped.copies === undefined ||
-                  categoryIdOf(channels.get()) !== FAVOURITES_ID
+                return known === undefined || grouped.copies === undefined
                   ? null
                   : lookElsewhere(grouped.copies, known, signal);
               },

@@ -103,7 +103,7 @@ export interface AcrossAccounts<R> {
   playFrom(row: R, source: ChannelSource): void;
   /**
    * The accounts that have the channel and that the row doesn't say, looked for from now until `signal`
-   * aborts; null where a row has them all: every list but the favourites (./elsewhere.ts).
+   * aborts; null: nobody can look (./elsewhere.ts).
    */
   more?(row: R, signal: AbortSignal): ReadableStore<Elsewhere> | null;
   /** Salon's own categories alone (US-72): an entry can gather over a hundred lists. */

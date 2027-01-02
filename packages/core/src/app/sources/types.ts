@@ -219,11 +219,10 @@ export type AccountSearch =
       readonly state: 'not-found';
       readonly accountId: AccountId;
       /**
-       * Only a part of the account was looked at, so it may have a copy all the same (CORE-21): always for
-       * a channel, which is looked for in the categories of the same name alone. Else it has no index; its
-       * index is old, didn't answer, gave as many titles as an answer holds, or has the title in a
-       * category that isn't on the account's list; or it has several series of this title, and only the
-       * best was looked in for the episode.
+       * Only a part of the account was looked at, so it may have a copy all the same (CORE-21; a channel
+       * too since CORE-21c): it has no index; its index is old, didn't answer, gave as many titles as an
+       * answer holds, or has the title in a category that isn't on the account's list; or it has several
+       * series of this title, and only the best was looked in for the episode.
        */
       readonly partly?: true;
     }
@@ -275,8 +274,8 @@ export interface FindRun {
 }
 
 /**
- * The bounded lookup (ADR-0020 §2.4): for a film, a series or an episode, one question to each account's
- * index on the home server (CORE-21); then per account that may have it, server by server (CORE-21b),
+ * The bounded lookup (ADR-0020 §2.4): one question to each account's index on the home server (CORE-21;
+ * for a channel too since CORE-21c); then per account that may have it, server by server (CORE-21b),
  * its category list of the kind; without an answer from an index, at most `maxCategoriesPerAccount`
  * categories whose key equals one of the origin's categories' keys; and for an episode the series'
  * detail. Never `listAllItems`, never another category.
@@ -290,6 +289,8 @@ export interface SourceFinder {
 /** ADR-0020 §2.4, §2.5. */
 export interface FinderLimits {
   readonly maxCategoriesPerAccount: number;
+  /** A channel's copies in one account, the surest first: a whole account may have dozens of its name. */
+  readonly maxChannelCopies: number;
   /** Servers asked side by side by all its lookups, one account at a time on each; fewer beside a picture. */
   readonly servers: number;
   readonly serversBesidePicture: number;

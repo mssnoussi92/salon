@@ -1,7 +1,8 @@
-// The other accounts that have a favourite channel (US-72; 05 §4.6): a favourite's row knows only the
-// accounts where it is one. Its sheet asks the household's others once it opens, through the finder of a
-// film's Sources and of a failed channel (ADR-0020 §2.4): the lists of the same name alone, two an account
-// at most, never a whole catalogue; what the device or this session has already is asked of nobody.
+// The other accounts that have a channel (US-72, CORE-21c; 05 §4.6): a favourite's row knows only the
+// accounts where it is one, a category's row those that have a list of that name. Its sheet asks the
+// household's others once it opens, through the finder of a film's Sources and of a failed channel
+// (ADR-0020 §2.4): their indexes on the home server, then the lists of the same name, two an account at
+// most, never a whole catalogue; what the device or this session has already is asked of nobody.
 // Closing the sheet stops it. In the first download by its type alone.
 import type { AccountItem, ChannelSource, FindRun } from '@salon/core/app';
 import { splitItemKey, type AccountId } from '@salon/core/domain';

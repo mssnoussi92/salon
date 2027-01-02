@@ -1,19 +1,20 @@
-// The SourceFinder (CORE-19c, CORE-21; ADR-0020 §1.3, §1.5, §2.4, §2.5): for the item the person chose (a
-// channel, a film or an episode), its copies in the household's other saved accounts, each with
-// how sure it is. Main thread, over the compact items the data runtime returns anyway.
+// The SourceFinder (CORE-19c, CORE-21, CORE-21c; ADR-0020 §1.3, §1.5, §2.4, §2.5): for the item the
+// person chose (a channel, a film or an episode), its copies in the household's other saved accounts,
+// each with how sure it is. Main thread, over the compact items the data runtime returns anyway.
 //
 // - Who is looked at (§1.5, OD-15 item 3): every saved account in saved order but the origin's and
 //   `exclude`. One whose last status is expired, banned or disabled, or whose countdown ran out, is
 //   `skipped`; `unknown` is looked at (OD-10). No secrets (STORAGE_LOST from the pool): `skipped`,
 //   logged once per page.
-// - The bound (§2.4, non-negotiable 5): for a film, a series or an episode, one question to the index
-//   that the home server has of each account (by-title.ts, CORE-21), all of them before any provider.
-//   One that is up to date and knows no copy has answered for its whole account. The others are looked
-//   in under a `lookup` hold: their category list of the kind and, without an index's answer or when an
-//   old one knows no copy, at most `maxCategoriesPerAccount` categories whose key equals one of the
-//   origin's categories' keys, one at a time, through the byte guard. For an episode, then the best
-//   matched series' detail and the episode at the same season and number, never by its title. Never
-//   another category, never `listAllItems`, never a build (OD-23, OD-27).
+// - The bound (§2.4, non-negotiable 5): one question to the index that the home server has of each account
+//   (by-title.ts, CORE-21, CORE-21c for a channel), all of them before any provider. One that is up to
+//   date and knows no copy has answered for its whole account. The others are looked in under a `lookup`
+//   hold: their category list of the kind and, without an index's answer or when one that is old or was
+//   cut knows no copy (of a channel, no sure one: its name is short, and many begin with it), at most
+//   `maxCategoriesPerAccount` categories whose key equals one of the origin's categories' keys, one at a
+//   time, through the byte guard. For an episode, then the best matched series' detail and the episode
+//   at the same season and number, never by its title. Never another category, never `listAllItems`,
+//   never a build (OD-23, OD-27).
 // - One look for an origin, whoever asks for it (CORE-21b): the list that a person opens while a
 //   failure's look goes on shows what that one has found and what comes, and the other way round. An
 //   account is asked for all who wait for it, and given up when nobody does any more.
@@ -33,7 +34,7 @@
 // - An index and saved lists know the films of an account that is dead too. So in a lookup that nobody
 //   asked for (`skipSilent`), a copy counts once its account has answered within `freshMs`.
 // - Nothing found, and no index that is up to date has said so with a whole answer: `partly`, because
-//   the account may have a copy all the same. So always for a channel, which asks no index.
+//   the account may have a copy all the same.
 // - What the account's library hides (US-63; its adult switch, US-49) is no source: a category it
 //   hides isn't read, whatever the view (CORE-20).
 // - A film or a series that its raw name doesn't match is read as the cards read it, by the title
@@ -41,7 +42,7 @@
 //   matches keeps its level.
 // - The origin's side: its account's category list of the kind (and for an episode its series'
 //   detail), cached by the screen it came from, under a `lookup` hold too; read once per run, and
-//   only when an account needs a lookup. When it doesn't come, the film's own name says what to look for.
+//   only when an account needs a lookup. When it doesn't come, the title's own name says what to look for.
 // - `first` (automatic) ends `betterMs` after the first exact candidate, so that a better one may come,
 //   or at once when that one was known already; the accounts it never reached stay `waiting`. `all` (Ask
 //   me, the list): every account gets its row.
@@ -59,6 +60,7 @@
 // - Logs carry kinds, modes, counts and codes: never an AccountId, a nickname, a host or a name.
 import {
   categoryKeyOf,
+  countriesOf,
   fail,
   itemFactsOf,
   itemKeyOf,
@@ -263,20 +265,20 @@ export function createSourceFinder(deps: SourceFinderDeps): SourceFinder {
     return libraryKey === undefined ? null : (deps.choices?.(libraryKey) ?? null);
   };
 
-  /** The index the account would be asked in, as one word; '': it has none, or a channel is wanted. */
-  function indexOf(id: AccountId, kind: CatalogueKind): string {
-    const ref = kind === 'live' ? null : (deps.index?.refOf(id) ?? null);
+  /** The index the account would be asked in, as one word; '': it has none. */
+  function indexOf(id: AccountId): string {
+    const ref = deps.index?.refOf(id) ?? null;
     return ref === null ? '' : `${ref.indexId}|${String(ref.builtAt)}`;
   }
 
   function recall(key: string): Remembered | undefined {
     const entry = memory.get(key);
     if (entry === undefined) return undefined;
-    const { target, kind, answer, choices, index, at } = entry;
+    const { target, answer, choices, index, at } = entry;
     if (
       clock.monotonic() - at < limits.resultTtlMs &&
       choices === (choicesOf(target)?.state.get() ?? null) &&
-      (isSure(answer) || index === indexOf(target, kind))
+      (isSure(answer) || index === indexOf(target))
     ) {
       return entry;
     }
@@ -392,6 +394,16 @@ export function createSourceFinder(deps: SourceFinderDeps): SourceFinder {
     return keys;
   }
 
+  /** A channel's countries, by its name or its lists; none for a film, which needs none. */
+  const countriesOfChannel = (item: ItemSummary, lists: readonly Category[]): readonly string[] =>
+    item.kind === 'live'
+      ? countriesOf(
+          item.name,
+          lists.map(({ name }) => name),
+          rules,
+        )
+      : [];
+
   /** The origin's keys and facts, from its account's cached lists (and its series' detail). */
   async function readOrigin(
     origin: FindOrigin,
@@ -405,7 +417,9 @@ export function createSourceFinder(deps: SourceFinderDeps): SourceFinder {
       let item: ItemSummary | undefined = origin.item;
       if (origin.episode !== undefined) {
         item = (await catalogue.seriesDetail(origin.episode.seriesId, load)).data.summary;
-        if (item === undefined) return { keys: new Set(), facts: null, title: null, adult: false };
+        if (item === undefined) {
+          return { keys: new Set(), facts: null, title: null, countries: [], adult: false };
+        }
         if (item.categoryIds.length === 0) item = { ...item, categoryIds: origin.item.categoryIds };
       }
       const list = await catalogue.categories(kind, load);
@@ -425,6 +439,7 @@ export function createSourceFinder(deps: SourceFinderDeps): SourceFinder {
         keys: originKeys,
         facts: itemFactsOf(item, tags, rules),
         title: kind === 'live' ? null : titleFactsOf(item, tags, rules),
+        countries: countriesOfChannel(item, own),
         adult: item.adult === true || own.some(isAdult),
       };
     } finally {
@@ -596,7 +611,8 @@ export function createSourceFinder(deps: SourceFinderDeps): SourceFinder {
         }
         const shown = choices === null ? items.data : itemsShown(choices, category, items.data);
         const tagsOf = (): Category['langTags'] => category.langTags;
-        for (const match of ranked(wanted, shown, tagsOf, rules, () => true)) {
+        const lists = { isAlike: () => true, namesOf: () => [category.name] };
+        for (const match of ranked(wanted, shown, tagsOf, rules, lists)) {
           if (!found.some(({ item }) => item.id === match.item.id)) found.push(match);
         }
       }
@@ -627,15 +643,22 @@ export function createSourceFinder(deps: SourceFinderDeps): SourceFinder {
         found = answer.matches;
         isWhole = answer.isAll && known.isNew;
       }
-      if (found === null || (found.length === 0 && !isWhole)) {
+      const isEnough = (matches: readonly Match[]): boolean =>
+        kind === 'live' ? matches.some(({ level }) => level === 'exact') : matches.length > 0;
+      if (found === null || !(isWhole || isEnough(found))) {
+        const known = found ?? [];
         const read = await byCategories(job, wanted, list, choices, within);
-        if (read === 'too-large') return { state: 'too-large', accountId: id };
-        found = read;
+        if (read === 'too-large' && known.length === 0)
+          return { state: 'too-large', accountId: id };
+        const more = read === 'too-large' ? [] : read;
+        const ids = new Set(more.map(({ item }) => item.id));
+        found = [...more, ...known.filter(({ item }) => !ids.has(item.id))];
       }
 
       const { libraryKey } = account;
       // Best level first, then the order they came in, across both categories (a stable sort).
-      const best = [...found].sort((a, b) => levelOf(a) - levelOf(b));
+      const sorted = [...found].sort((a, b) => levelOf(a) - levelOf(b));
+      const best = kind === 'live' ? sorted.slice(0, limits.maxChannelCopies) : sorted;
       const candidates =
         origin.episode === undefined
           ? best.map((match): SourceCandidate => ({
@@ -804,7 +827,7 @@ export function createSourceFinder(deps: SourceFinderDeps): SourceFinder {
     /** What to look for. Without its account's lists, what the film's own name says. */
     async function wantedOf(isIndexed: boolean): Promise<OriginFacts> {
       const ms = isIndexed ? limits.lateMs : limits.answerMs;
-      const isNamed = kind !== 'live' && origin.episode === undefined;
+      const isNamed = origin.episode === undefined && (isIndexed || kind !== 'live');
       try {
         const read = (signal: AbortSignal): Promise<OriginFacts> =>
           readOrigin(origin, kind, { priority, signal, answerWithinMs: ms });
@@ -822,6 +845,7 @@ export function createSourceFinder(deps: SourceFinderDeps): SourceFinder {
           keys: new Set(),
           facts: itemFactsOf(item, [], rules),
           title: kind === 'live' ? null : titleFactsOf(item, [], rules),
+          countries: countriesOfChannel(item, []),
           adult: item.adult === true,
         };
       }
@@ -851,7 +875,7 @@ export function createSourceFinder(deps: SourceFinderDeps): SourceFinder {
     /** The accounts' indexes, together; the providers don't wait for a home server that hangs. */
     async function askIndexes(ids: readonly AccountId[], wanted: OriginFacts): Promise<void> {
       const { index } = deps;
-      if (index === undefined || kind === 'live') return;
+      if (index === undefined) return;
       const asked = ids.map((id) => {
         const its = indexAsked.get(id) ?? askIndex(id, index, wanted);
         indexAsked.set(id, its);
@@ -937,7 +961,7 @@ export function createSourceFinder(deps: SourceFinderDeps): SourceFinder {
             if (terms.has(id)) return;
             const library = choicesOf(id);
             if (library !== null) await library.ready();
-            terms.set(id, { choices: library?.state.get() ?? null, index: indexOf(id, kind) });
+            terms.set(id, { choices: library?.state.get() ?? null, index: indexOf(id) });
           }),
         );
         if (caller.open.size === 0) return;
