@@ -66,8 +66,8 @@ Each is a check that passes or fails:
 ## 8. Budgets
 | | Before | After |
 |---|---|---|
-| First download, JS | 148.9 KB of 150 | 149.0 KB: 5 bytes more, which pass the engine’s word on |
-| CSS, all files | 63.7 KB of 64 | 63.7 KB |
+| First download, JS | 148.9 KB of 150 | 148.9 KB: 5 bytes more, which pass the engine’s word on |
+| CSS, all files | 59.9 KB of 64 | 59.9 KB |
 | The player's screen, loaded when it opens | 31.2 KB of 60 | 31.2 KB |
 
 ## 9. Privacy and safety notes
