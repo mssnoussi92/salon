@@ -2197,7 +2197,7 @@ One player is reused for every play (US-42 AC6). Overlays live inside the safe a
 | Starting | Banner (live) or title (VOD) at once; "Starting…" spinner after 500 ms; **Cancel** with Back | Stays where it was |
 | Playing | Video; controls on demand | Seek bar (VOD) or none (live) |
 | Paused (VOD) | Controls stay visible, no auto-hide | Seek bar |
-| Reconnecting | Small "Reconnecting… (2 of 3)" chip at the top end; video frame frozen | Unchanged; zap or Back cancels (US-24 AC3) |
+| Reconnecting | Small "Reconnecting… (2 of 3)" chip at the top end; video frame frozen. Play or Pause stays, alone, and says how the stream will open (§5.8) | Unchanged; zap or Back cancels (US-24 AC3) |
 | A panel pressed before its part of the app is there (`CHORE-SIZE-18`: the first seconds, on a slow network) | Small "Loading…" chip at the top end; the picture plays on. The panel opens by itself, once; the last press wins. A part that doesn't come: "Part of Salon didn't load. Check this device's connection to the home server, then try again." for 8 s, and the next press asks again | Unchanged; Back takes the press back |
 | Failed | What happened, where the picture was; the player's keys stay (§4.14; OD-14 item 3, US-51c) | **Choose the source** when other accounts are asked (§4.14); else **Try again**, or the condition's own first action (§4.14.2) |
 | Ended | An episode: the next episode's card, then it starts. A film: the wall says it has ended and names the next one, which waits; the keys are on the table (§4.11.2) | **Play now** · **Play next film** |
@@ -3591,6 +3591,11 @@ Desktop mode uses the mouse-first layout. To test TV flows on the laptop, open t
 | Pinch on the video | Zoom to fill | Later (`PLY-09`) |
 
 The sides are physical, as the seek bar's: time runs left to right in both writing directions (§7.7). A second finger ends any gesture. Page zoom is never disabled, for accessibility. Only the video surface ignores pinch in v0.1. (amended 2026-12-20, DOC-0020: OD-14 item 2 brought the player gestures forward; the swipe on live is sideways, not up and down, because a vertical swipe on the right half sets the volume.) (amended 2027-01-02, the owner's first test of the app on the Fold: a drag on a film's time changed the film. The seek bar took no finger, so the picture under it took each drag as a swipe of 48 px. The bar takes its own fingers again, and a film's swipe now has to be meant. Live keeps its 48 px: nothing there is dragged. On the unfolded Fold the table never leaves, so "the controls" are the keys on the picture. UNVERIFIED on the device.)
+
+**Play and Pause while a stream reconnects** (2027-01-02, `AND-04`): the press is kept, and the stream opens as asked last. So that the person sees it was heard, the key shows the state asked for while "Reconnecting…" stays:
+- **A film or an episode on the phone, the tablet and the laptop:** play or pause stays at its place, without −10 and +10, for a seek does nothing until the stream is back.
+- **A channel that the platform paused** (a call, headphones pulled out): its big Play stays, and goes once pressed. A second press, by a headset or a keyboard, gives that pause back; a channel that played can't be paused.
+- **A film on the TV** has no such key (J7), and nothing there says "paused". The press is kept all the same; what was heard isn't said. Known, and left.
 
 ### 5.9 Press budgets (TV, from the first row of a top-level screen)
 **The paths of the look,** counted with Salon open on Home and the focus on the first card. A press is one key; `n` is the number of moves inside a list, `c` the number of categories crossed. "v2" is what this document described before; neither column was measured on a TV.
