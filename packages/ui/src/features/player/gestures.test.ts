@@ -7,10 +7,10 @@
 // first one ran single still seeks, and the sink hears how long it may take.
 import type { Clock } from '@salon/core/ports';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { EDGE_PX } from './edge.ts';
 import {
   createGestureRecognizer,
   DOUBLE_TAP_MS,
-  EDGE_PX,
   HOLD_MS,
   SEEK_RUN_MS,
   SWIPE_MIN_PX,
@@ -510,12 +510,19 @@ describe('a film (US-70 AC3)', () => {
     expect(gestures.takeClick('touch')).toBe(false);
   });
 
-  it('a second finger, or the browser, ends the drag where it was', () => {
-    const finger = press(MIDDLE, 700, LOW);
-    finger.move(20, 0);
-    finger.move(55, 0);
+  it('a second finger, or the system that takes this one, undoes the drag', () => {
+    const drag = (): ReturnType<typeof press> => {
+      said = [];
+      const finger = press(MIDDLE, 700, LOW);
+      finger.move(20, 0);
+      finger.move(55, 0);
+      return finger;
+    };
+    drag();
     press(LEFT);
-    expect(said).toEqual(['time 0.00 start', 'time 0.10 move', 'time 0.10 end']);
+    expect(said).toEqual(['time 0.00 start', 'time 0.10 move', 'time 0.10 cancel']);
+    drag().cancel();
+    expect(said).toEqual(['time 0.00 start', 'time 0.10 move', 'time 0.10 cancel']);
   });
 });
 

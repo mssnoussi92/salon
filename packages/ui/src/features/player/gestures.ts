@@ -28,6 +28,7 @@
 // (05 §7.7). A swipe that starts within EDGE_PX of the left or right edge is the system's (Android's
 // back gesture) and does nothing here; a second finger ends the gesture (no pinch on the video).
 import type { Clock, Unsubscribe } from '@salon/core/ports';
+import { EDGE_PX } from './edge.ts';
 
 /** A finger that moves further is swiping, not tapping. */
 const TAP_SLOP_PX = 10;
@@ -37,8 +38,6 @@ export const DOUBLE_TAP_MS = 300;
 export const SEEK_RUN_MS = 700;
 /** A press held longer is no tap (the browser's own long press). */
 export const HOLD_MS = 500;
-/** Swipes starting this close to the left or right edge are the system's back gesture. */
-export const EDGE_PX = 24;
 /** A sideways swipe zaps once it went this far. */
 export const SWIPE_MIN_PX = 48;
 /** A film changes once the swipe went this share of the picture's width… */
@@ -84,8 +83,11 @@ export interface GestureSink {
   volume(level: number, phase: 'start' | 'move' | 'end'): void;
   /** A sideways swipe: 1 the next channel or film (to the left), −1 the previous one. */
   zap(step: 1 | -1): void;
-  /** A drag in the low part: how far from its start, in lengths of the bar; positive to the right. */
-  scrub(share: number, phase: 'start' | 'move' | 'end'): void;
+  /**
+   * A drag in the low part: how far from its start, in lengths of the bar; positive to the right. `cancel`
+   * is no lift: the time stays where it was.
+   */
+  scrub(share: number, phase: 'start' | 'move' | 'end' | 'cancel'): void;
 }
 
 /** A finger's pointer, in the page's pixels. */
@@ -295,12 +297,15 @@ export function createGestureRecognizer(clock: Clock, sink: GestureSink): Gestur
     }
   };
 
-  /** A second finger, or the browser took the pointer: the gesture ends where it is. */
+  /**
+   * A second finger, or the browser took the pointer (Android's Back): the volume stays where it is, and the
+   * time goes back to where it was.
+   */
   const end = (now: Press): void => {
     press = null;
     slow = null;
     if (now.mode === 'volume') sink.volume(now.level, 'end');
-    else if (now.mode === 'scrub') sink.scrub(now.share, 'end');
+    else if (now.mode === 'scrub') sink.scrub(now.share, 'cancel');
     else flushTaps();
   };
 

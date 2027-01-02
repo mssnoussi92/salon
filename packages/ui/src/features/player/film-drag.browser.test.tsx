@@ -11,17 +11,21 @@ import { page as browser } from 'vitest/browser';
 import {
   addGlobalStyles,
   dragTo,
+  fingers,
   letGo,
   mouse,
   placeOn,
   pressDown,
   swipe,
+  takeFinger,
   type At,
 } from '../../components/press.test-support.ts';
 import { atRest } from '../../shell/test-support.tsx';
 import { pageOver, type PageOverApp } from '../../shell/underlay/test-support.ts';
 import { fakeCatalogue } from '../live/test-support.tsx';
+import { EDGE_PX } from './edge.ts';
 import styles from './player.module.css';
+import { CONTROLS_HIDE_MS } from './seek.ts';
 import { DIM_AFTER_MS } from './table-layout.ts';
 import {
   FILM,
@@ -38,7 +42,9 @@ let app: FakeSalonNative | null = null;
 let page: PageOverApp | null = null;
 
 beforeAll(() => addGlobalStyles());
-afterEach(() => {
+afterEach(async () => {
+  // A case that failed in the middle of a drag leaves no finger down for the next one.
+  await takeFinger().catch(() => undefined);
   stopPlayers();
   page?.dispose();
   app?.dispose();
@@ -164,6 +170,16 @@ describe('a film, its keys on the screen', () => {
       expect(at.bottom).toBeLessThan(placeOn(bar(p)).y - placeOn(p.picture(), 0).y - 20);
       expect(at.left).toBeGreaterThanOrEqual(0);
       expect(at.right).toBeLessThanOrEqual(window.innerWidth);
+      // And at both ends of the bar, where half of it would leave the window.
+      for (const end of off === 0 ? [-0.5, 0.5] : []) {
+        const there = by(placeOn(bar(p)), end * length(p));
+        await dragTo(to, there);
+        await atRest();
+        const box = time?.getBoundingClientRect() ?? new DOMRect();
+        expect(box.left).toBeGreaterThanOrEqual(0);
+        expect(box.right).toBeLessThanOrEqual(window.innerWidth);
+        await dragTo(there, to);
+      }
       await letGo('finger', to);
       await atRest();
       expect(title(p)).toContain('Film 2');
@@ -221,13 +237,13 @@ describe('a film, its keys gone', () => {
     '$where, $name: a drag where the bar stands brings them back and moves the time',
     async ({ where, name }) => {
       const p = await film(where, name, false);
-      const from = by(placeOn(bar(p)), 50);
-      await swipe(from, by(from, -110));
+      const from = by(placeOn(bar(p)), -50);
+      await swipe(from, by(from, 110));
       expect(keysUp(p)).toBe(true);
       expect(title(p)).toContain('Film 2');
       // On the upright Fold the bar is always there, and the finger on it: the time goes where it is.
-      const start = name === 'the Fold opened' ? LENGTH / 2 + (50 / length(p)) * LENGTH : REACHED;
-      expectMoved(p, -110, start);
+      const start = name === 'the Fold opened' ? LENGTH / 2 - (50 / length(p)) * LENGTH : REACHED;
+      expectMoved(p, 110, start);
     },
   );
 
@@ -244,6 +260,185 @@ describe('a film, its keys gone', () => {
       await swipe(from, by(from, -(quarter + 6)));
       expect(title(p)).toContain('Film 3');
       expect(sent(p)).toBeNull();
+    },
+  );
+});
+
+/** `px` from the window's left side, or from its right one when negative, at the height of `y`. */
+function fromSide(px: number, y: number): At {
+  const left = window.frameElement?.getBoundingClientRect().left ?? 0;
+  return { x: left + (px < 0 ? window.innerWidth : 0) + px, y };
+}
+
+describe('a finger from the side, as in Android’s Back', () => {
+  const FOLDED = SCREENS.filter(({ name }) => name === 'the Fold closed' || name === 'a phone');
+  /** The height of the bar, and one over it, among the table's words. */
+  const heights = (p: Player) => [placeOn(bar(p)).y, placeOn(table(p), 0).y + 6];
+  const shown = (p: Player) => bar(p).getAttribute('aria-valuenow');
+  /** The stand-in goes where it is sent, as a player does; where it was when the film was left. */
+  function keepsPlace(p: Player): () => number | null {
+    let place: number | null = null;
+    const { position, seekTo, stop } = p.playback;
+    seekTo.mockImplementation((current) => position.set({ current, duration: LENGTH }));
+    const leave = stop.getMockImplementation();
+    stop.mockImplementation((reason) => {
+      place = position.get().current;
+      return leave?.(reason) ?? Promise.resolve();
+    });
+    return () => place;
+  }
+
+  it.each(FOLDED)(
+    '$where, $name: one the system takes moves no time, and Back keeps the film’s own place',
+    async ({ where, name }) => {
+      const p = await film(where, name, true);
+      const place = keepsPlace(p);
+      for (const y of heights(p)) {
+        for (const px of [EDGE_PX + 4, -EDGE_PX - 4]) {
+          const from = fromSide(px, y);
+          await pressDown('finger', from);
+          await dragTo(from, by(from, px < 0 ? -40 : 40));
+          await atRest();
+          expect(shown(p)).not.toBe(String(REACHED));
+          await takeFinger();
+          await atRest();
+          expect(shown(p)).toBe(String(REACHED));
+        }
+      }
+      expect(title(p)).toContain('Film 2');
+      // The first Back hides the controls.
+      p.press('back');
+      p.press('back');
+      await atRest();
+      expect(place()).toBe(REACHED);
+      expect(sent(p)).toBeNull();
+    },
+  );
+
+  it.each(FOLDED)(
+    '$where, $name: with the keys gone they go again, so that one Back leaves the film',
+    async ({ where, name }) => {
+      const p = await film(where, name, false);
+      const place = keepsPlace(p);
+      const from = fromSide(EDGE_PX + 4, placeOn(bar(p)).y);
+      await pressDown('finger', from);
+      await dragTo(from, by(from, 40));
+      await atRest();
+      expect(keysUp(p)).toBe(true);
+      await takeFinger();
+      await atRest();
+      expect(keysUp(p)).toBe(false);
+      p.press('back');
+      await atRest();
+      expect(place()).toBe(REACHED);
+    },
+  );
+
+  it.each(FOLDED)(
+    '$where, $name: a drag that starts under 24 px from a side does nothing, on the bar or beside it',
+    async ({ where, name }) => {
+      const p = await film(where, name, true);
+      for (const y of heights(p)) {
+        for (const px of [EDGE_PX - 2, 2 - EDGE_PX]) {
+          const from = fromSide(px, y);
+          const to = by(from, px < 0 ? -120 : 120);
+          await pressDown('finger', from);
+          await dragTo(from, to);
+          await atRest();
+          expect(shown(p)).toBe(String(REACHED));
+          await letGo('finger', to);
+          await atRest();
+          expect(sent(p)).toBeNull();
+          expect(title(p)).toContain('Film 2');
+        }
+      }
+    },
+  );
+});
+
+describe('the line breaks while a finger holds the time', () => {
+  const PLACES = (['the Fold closed', 'the Fold opened, turned'] as const).flatMap((name) =>
+    (['on the bar', 'beside it'] as const).map((place) => ({ name, place })),
+  );
+  const shown = (p: Player) => bar(p).getAttribute('aria-valuenow');
+  /** A finger that moved the time 60 px on and still holds it, as the line breaks. */
+  async function held(name: Name, place: string): Promise<{ p: Player; at: At }> {
+    const p = await film('the app', name, true);
+    const middle = placeOn(bar(p));
+    const from = place === 'on the bar' ? middle : { x: middle.x, y: placeOn(table(p), 0).y + 6 };
+    const at = by(from, 60);
+    await pressDown('finger', from);
+    await dragTo(from, at);
+    const ctx = p.playback.play.mock.lastCall?.[0];
+    if (ctx === undefined) throw new Error('nothing plays');
+    p.act(() => p.playback.state.set({ s: 'recovering', ctx, attempt: 1 }));
+    await atRest();
+    expect(p.slider()).toBeNull();
+    return { p, at };
+  }
+  /** The film plays again, a little further on. */
+  async function back(p: Player): Promise<void> {
+    p.act(() => {
+      p.playback.position.set({ current: REACHED + 100, duration: LENGTH });
+      p.playback.playing();
+    });
+    await atRest();
+  }
+
+  it.each(PLACES)('$name: a finger $place that lifts meanwhile', async ({ name, place }) => {
+    const { p, at } = await held(name, place);
+    await letGo('finger', at);
+    await back(p);
+    expect(shown(p)).toBe(String(REACHED + 100));
+    expect(sent(p)).toBeNull();
+    p.act(() => p.clock.advance(CONTROLS_HIDE_MS));
+    expect(keysUp(p)).toBe(false);
+  });
+
+  it.each(PLACES)('$name: a finger $place that lifts after it', async ({ name, place }) => {
+    const { p, at } = await held(name, place);
+    await back(p);
+    const there = by(at, 20);
+    await dragTo(at, there);
+    await atRest();
+    const before = shown(p);
+    await letGo('finger', there);
+    await atRest();
+    // The bar that was held is gone with its finger. Beside it the finger still holds the time on the screen.
+    const asked = sent(p) === null ? null : String(Math.round(sent(p) ?? 0));
+    const own = String(REACHED + 100);
+    expect([before, asked]).toEqual(place === 'on the bar' ? [own, null] : [before, before]);
+    expect(before === own).toBe(place === 'on the bar');
+    p.act(() => p.clock.advance(CONTROLS_HIDE_MS));
+    expect(keysUp(p)).toBe(false);
+  });
+});
+
+describe('two fingers', () => {
+  it.each(['the Fold closed', 'the Fold opened, turned'] as const)(
+    '%s: the first one that holds the time keeps it, and it is asked for once',
+    async (name) => {
+      for (const first of ['on the bar', 'beside it']) {
+        const p = await film('the app', name, true);
+        const onBar = placeOn(bar(p));
+        const beside = { x: onBar.x, y: placeOn(table(p), 0).y + 6 };
+        const [one, two] = first === 'on the bar' ? [onBar, beside] : [beside, onBar];
+        await pressDown('finger', one);
+        await dragTo(one, by(one, 40));
+        await atRest();
+        const before = bar(p).getAttribute('aria-valuenow');
+        expect(before).not.toBe(String(REACHED));
+        await fingers('touchStart', by(one, 40), by(two, -60));
+        for (const dx of [-70, -80, -90, -100])
+          await fingers('touchMove', by(one, 40), by(two, dx));
+        await atRest();
+        expect(bar(p).getAttribute('aria-valuenow')).toBe(before);
+        await letGo('finger', one);
+        await atRest();
+        expect(p.playback.seekTo).toHaveBeenCalledOnce();
+        expect(String(Math.round(sent(p) ?? 0))).toBe(before);
+        expect(title(p)).toContain('Film 2');
+      }
     },
   );
 });
