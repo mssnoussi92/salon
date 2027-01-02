@@ -21,10 +21,10 @@ const castOf = (film: number) =>
   Array.from({ length: 20 }, (_, order) => ({
     ...{ ...actorOf(film * 20 + order), order, character: `Somebody Number${String(order)}` },
   }));
-/** By the numbers that film-pass.ts gives its titles, so that each account has some of them. */
+/** By the numbers that film-pass.ts gives its films, so that each account has some of them. */
 const PLAYED_IN = Array.from({ length: 300 }, (_, at) => ({
-  ...{ id: 1 + (((1 + at * 443) * 7_919) % 1_400_000), genre_ids: [18] },
-  media_type: at % 4 === 0 ? 'tv' : 'movie',
+  ...{ id: 1 + (((70_001 + at * 211) * 7_919) % 1_400_000), genre_ids: [18] },
+  media_type: at % 7 === 0 ? 'tv' : 'movie',
 }));
 
 const tls = certificateFor('api.themoviedb.org');

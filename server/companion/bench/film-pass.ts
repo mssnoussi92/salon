@@ -88,8 +88,8 @@ const GIVE_UP_MS = isHousehold ? 800_000 : 400_000;
 const ALONE_MS = 15_000;
 const SETTLE_MS = 3_000;
 
-/** Of the titles: some of them are in each account. */
-const FIRST_IDS = Array.from({ length: 2_000 }, (_, at) => String(at + 1));
+/** Of films, which come after the series: some of them are in each account. */
+const FILM_IDS = Array.from({ length: 2_000 }, (_, at) => String(TITLES - at));
 
 /** Of each kind in an account: as the names of lists say where their titles were made, or don't. */
 const LISTS = 200;
@@ -316,7 +316,7 @@ async function useIt(
         rails.push(railMs);
         if (rail.isSorted) {
           sorted += 1;
-          theirs ??= await someoneIn(running, id, FIRST_IDS);
+          theirs ??= await someoneIn(running, id, FILM_IDS);
           actors.push((await askTitles(running, id, theirs, 0, {})).ms);
         }
         const entries = openedOn((await askShelves(running, id, FILM_RAIL, {})).rail);
