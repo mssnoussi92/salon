@@ -8,7 +8,6 @@
     ".": "./src/index.ts",
     "./engine-parts": "./src/engines/engine-parts.ts",
     "./exchange": "./src/http/exchange.ts",
-    "./fetch-transport": "./src/http/fetch-transport.ts",
     "./formats": "./src/formats/index.ts"
   },
   "dependencies": {

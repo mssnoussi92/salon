@@ -1099,6 +1099,8 @@ export async function startApp(browser: Browser, parts: AppParts): Promise<App |
       clock,
       frame,
       diagnostics,
+      // Then what a press on an account needs (docs/04 B7), so that no press waits for it.
+      shown: () => void accounts?.services.loadChanges(),
     }),
     // "Leave Salon?" → Leave: back past the history trap (ADR-0006 §4; `Platform.exit` on the web).
     exit: () => input.exit(),
@@ -1140,8 +1142,6 @@ export async function startApp(browser: Browser, parts: AppParts): Promise<App |
   // stops saying it is asking (US-05b; ADR-0012 §11).
   const stopAsking = afterFirstPaint(frame, clock, () => {
     void companion.start().then(() => handoff.answered());
-    // And what a press on an account needs (docs/04 B7), so that no press waits for it.
-    void accounts?.services.loadChanges();
   });
 
   return {

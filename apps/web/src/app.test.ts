@@ -2165,7 +2165,7 @@ describe('the CompanionClient (CORE-12)', () => {
 });
 
 describe('what a press on an account needs (CHORE-BUDGET-3)', () => {
-  it('loads once the first screen has painted, and the start doesn’t wait for it', async () => {
+  it('loads once the first screen is there, and the start doesn’t wait for it', async () => {
     const loadChanges = vi.fn(() => new Promise<void>(() => undefined));
     await start(browser(''), {
       createAccountServices: (deps) => ({ ...createAccountServices(deps), loadChanges }),

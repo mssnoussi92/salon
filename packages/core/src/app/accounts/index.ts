@@ -38,7 +38,7 @@ export interface AccountServices {
   readonly accounts: AccountService;
   /**
    * Loads what the changes of an account need, ahead of a press (docs/04 B7): the root calls it
-   * once the first screen has painted. Never rejects; a change loads it itself when it must.
+   * once the first screen has the focus. Never rejects; a change loads it itself when it must.
    */
   readonly loadChanges: () => Promise<void>;
   /**

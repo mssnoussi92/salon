@@ -51,8 +51,6 @@ export interface LazyPart {
   readonly text: string;
   /** The screen it is a part of, by its chunk's name: it is kept out of that chunk too. */
   readonly partOf?: string;
-  /** The data worker has a copy of its own, which it needs at the start: only the page's files count. */
-  readonly inWorkerToo?: true;
   /** A file that the data worker loads: no chunk of the manifest, so it is found and measured by its name. */
   readonly file?: { readonly name: RegExp; readonly label: string; readonly budget: number };
 }
@@ -86,12 +84,6 @@ export const LAZY_PARTS: readonly LazyPart[] = [
   },
   { source: 'apps/web/src/login-check.ts', text: 'session: the account was not saved' },
   { source: 'apps/web/src/page-session.ts', text: 'session: the session did not open' },
-  // The page asks its server nothing before the first screen (CORE-12): a header it reads.
-  {
-    source: 'packages/platform-web/src/http/fetch-transport.ts',
-    text: 'content-length',
-    inWorkerToo: true,
-  },
   // The categories' language rules, which the data worker loads with the first list (CORE-18c): a
   // country as it writes itself.
   {
@@ -201,7 +193,6 @@ export function measureBudgets(
     keys.filter((key) => manifest[key]?.isEntry === true),
   );
   const firstChunks = [...first].map((key) => manifest[key]);
-  const pageJs = firstChunks.flatMap((chunk) => (chunk === undefined ? [] : [chunk.file]));
   // The data worker is emitted as an asset of the chunk that starts it (04 §1.5 B3).
   const firstJs = firstChunks.flatMap((chunk) => [
     ...(chunk === undefined ? [] : [chunk.file]),
@@ -234,7 +225,7 @@ export function measureBudgets(
   const holds = (files: readonly string[], text: string) =>
     files.some((file) => texts.get(file)?.includes(text) === true);
   const workerParts: Measure[] = [];
-  for (const { source, text, partOf, inWorkerToo, file } of parts) {
+  for (const { source, text, partOf, file } of parts) {
     if (file !== undefined) {
       const files = [...texts.keys()].filter((name) => file.name.test(name));
       if (files.length === 0) problems.push(`${source}: no file of the build is ${file.name}`);
@@ -243,7 +234,7 @@ export function measureBudgets(
     if (!holds([...texts.keys()], text)) {
       problems.push(`${source}: its text “${text}” is in no file of the build; name another one`);
     }
-    if (holds(inWorkerToo === true ? pageJs : firstJs, text)) {
+    if (holds(firstJs, text)) {
       problems.push(`${source} is in the first download: it loads with the screens that use it`);
     }
     if (partOf === undefined) continue;

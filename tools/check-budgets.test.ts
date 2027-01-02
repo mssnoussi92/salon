@@ -275,20 +275,6 @@ describe('the parts that load with their screens (CHORE-SIZE-17)', () => {
     }
   });
 
-  it('a part that the data worker has too is refused in the page’s own files only (CHORE-BUDGET-3)', () => {
-    const part = { source: 'src/part.ts', text: 'known by this', inWorkerToo: true } as const;
-    writeBuild();
-    write({ 'assets/data-worker.js': `const part = "${part.text}";` });
-    expect(problemsOf(part)).toEqual([]);
-    for (const file of ['assets/index.js', 'assets/vendor.js']) {
-      writeBuild();
-      write({ [file]: `const part = "${part.text}";` });
-      expect(problemsOf(part)).toEqual([
-        'src/part.ts is in the first download: it loads with the screens that use it',
-      ]);
-    }
-  });
-
   it('a part of a screen is refused in what the screen’s chunk adds too (CHORE-SIZE-18)', () => {
     const part = { source: 'src/part.ts', text: 'known by this', partOf: 'settings' };
     writeBuild();

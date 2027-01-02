@@ -1,6 +1,6 @@
 // The AccountService (CORE-11a; 03 §3.4.4, §4.2): what a form asks of a draft at once, and the queue
 // of account changes. The changes themselves are in account-changes.ts, a lazy part (docs/04 B7): a
-// start only reads the accounts. The root loads it once the first screen has painted (`loadChanges`),
+// start only reads the accounts. The root loads it once the first screen has the focus (`loadChanges`),
 // so a press finds it there, with the home server gone too.
 //
 // - Every change runs in the session's queue, one at a time, in the order of the calls: a change that
