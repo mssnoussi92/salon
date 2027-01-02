@@ -294,15 +294,6 @@
   grid-area: line;
 }
 
-.host,
-.expiry,
-.checking,
-.line {
-  color: var(--color-text-secondary);
-  font-size: var(--type-secondary-size);
-  line-height: var(--type-secondary-line);
-}
-
 /* A phone or a narrow window: the nickname and the result, the host and the expiry, then the
    line, as Accounts' stacked rows (05 §4.4 phone wireframe). */
 /* stylelint-disable-next-line plugin/no-unsupported-browser-features -- lowered to max-width at build time (04 §1.6) */

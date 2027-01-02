@@ -277,7 +277,9 @@ function SourcesRow(props: {
       <Icon name="sources" />
       <span class={styles.sourcesWords}>
         <span>{props.heading}</span>
-        <span class={cx(styles.sourcesNames, UTILITY_CLASSES.truncate)}>{names.join(' • ')}</span>
+        <span class={cx(UTILITY_CLASSES.secondary, UTILITY_CLASSES.truncate)}>
+          {names.join(' • ')}
+        </span>
       </span>
       <Icon name="chevron-end" />
     </button>

@@ -74,3 +74,62 @@
 :root[data-ui='touch'] .item {
   padding-inline-start: var(--space-4);
 }
+
+/* ---- About this film, this series (UI-16; UX §4.8): the sheet's one block of text ---- */
+.text {
+  --focus-ring-radius: var(--radius-md);
+
+  padding-block-start: var(--space-2);
+  padding-block-end: var(--space-2);
+  padding-inline-start: var(--space-3);
+  padding-inline-end: var(--space-3);
+  border-radius: var(--radius-md);
+  font-size: var(--type-body-size);
+  line-height: var(--type-body-line);
+  outline: none;
+}
+
+/* Under the sheet's title, whose line starts further in on the TV. */
+:root[data-ui='tv'] .text {
+  padding-inline-start: 1.75rem;
+}
+
+.plot {
+  overflow-wrap: break-word;
+}
+
+.plot + .parts:not(:empty) {
+  margin-block-start: var(--space-5);
+}
+
+.part + .part {
+  margin-block-start: var(--space-4);
+}
+
+.value {
+  margin-inline-start: 0;
+  overflow-wrap: break-word;
+}
+
+.tag {
+  display: inline-block;
+  padding-inline-start: var(--space-2);
+  padding-inline-end: var(--space-2);
+  border-radius: var(--radius-sm);
+  background-color: var(--color-bg-surface-3);
+  margin-inline-end: var(--space-2);
+}
+
+/* ☆ Favourite (US-39 AC1; UX §2.2, §8.1 ToggleButton): on, the filled star in the accent (an icon
+   in accent: 7.1:1 on the page, 6.5:1 on surface-2, UX §2.2), so the state reads from across the
+   room as well as from the word. On TV's white focus fill the star takes the button's inverse text
+   colour, the accent being too light on white. The sprite draws with currentColor. */
+
+.favourite[aria-pressed='true'] svg {
+  color: var(--color-accent);
+}
+
+/* stylelint-disable-next-line selector-pseudo-class-no-unknown, selector-class-pattern -- `is-focused` is the focus engine's global class (FOCUS_CLASS in packages/focus), not a CSS Module class */
+:root[data-ui='tv'] .favourite:global(.is-focused) svg {
+  color: inherit;
+}

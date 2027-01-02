@@ -8,7 +8,7 @@
 | Reviewer | A different agent (PLT knows the player) |
 | Design PR first? | No: the sheet is 05 §2.16's, the list is J17's |
 | Brief written by, date | FE-2 for the TL, 2027-01-01 |
-| Status | In review (PR #279). UNVERIFIED on the owner's TV, phone and Fold |
+| Status | Merged (PR #279), then its follow-ups (§10). UNVERIFIED on the owner's TV, phone and Fold |
 
 ## 1. Goal
 The owner, in short: "I leave an episode, I find it again on Home and go on with it, but then I can't show the seasons and the episodes and change easily; I only see the sources." Home's card goes straight to the player, and the player had no way to the list but on the upright open Fold. Now the list is one key away, and the card leads to the series' page too.
@@ -52,3 +52,10 @@ No new request but the series' details, from the cache first; no address of a st
 ## 9. Out of scope, and open
 - On the row Continue a short OK now acts as the key comes up, as `onHold` works everywhere (J13). That a WebView delivers the held key is UNVERIFIED.
 - After a key of the player's row was used, Down comes back to it, not to the first one: the row's memory, as before.
+
+## 10. Follow-ups of the review (2027-01-02)
+- **An episode chosen while Next episode still reads** (details older than 6 h are read again first): it was dropped without a word, and the next one played. The later choice now wins, and the next one never plays. `player-next.test.tsx`.
+- **The line of seasons on the TV** ends where the safe area does (1824), as on the series' page: with 16 seasons the open one went to 1888. `episodes-sheet.browser.test.tsx`.
+- **All the CSS, 63.7 to 59.9 KB**, and nothing looks different but that line:
+  - `base.css` has three more shared classes (`UTILITY_CLASSES`): `strip` (a line that goes on past its edge: the seasons of the two pages and of the player), `cover` (a list's box) and `secondary` (second words). About 0.6 KB.
+  - Small stylesheets of kin screens are one: each file restarts gzip, and one under 1 KB isn't compressed at all. `live/live.module.css` has the lines and panels of the lists, `movie-detail/tv-page.module.css` the TV's two pages, `movie-detail/page-parts.module.css` the laptop's table, `movie-detail/more-menu.module.css` About and the star, `player/episode-list.module.css` the Fold's second page, `player/sources.module.css` the options sheet. About 3.2 KB.

@@ -134,3 +134,46 @@ pre[dir='auto'] {
 .tabularNums {
   font-variant-numeric: tabular-nums;
 }
+
+/* A layer as large as its container, which is positioned: a list's box. Left and right are equal, the same
+   in both directions. */
+.cover {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  /* stylelint-disable-next-line logical-css/require-logical-properties -- full box, see above */
+  left: 0;
+  /* stylelint-disable-next-line logical-css/require-logical-properties -- full box, see above */
+  right: 0;
+}
+
+/* Second words (UX §2.4 secondary): a row's second line, a label, a note. */
+.secondaryText {
+  color: var(--color-text-secondary);
+  font-size: var(--type-secondary-size);
+  line-height: var(--type-secondary-line);
+}
+
+/* One line that goes on past its edge, as the seasons' (UX §4.9, §4.11): a finger flings it, and no bar shows
+   on touch. On TV it follows the focus. */
+.strip {
+  display: flex;
+  overflow: auto hidden;
+}
+
+.strip > * {
+  flex: none;
+}
+
+:root[data-ui='touch'] .strip {
+  /* stylelint-disable-next-line plugin/no-unsupported-browser-features -- Safari takes the rule below */
+  scrollbar-width: none;
+}
+
+:root[data-ui='touch'] .strip::-webkit-scrollbar {
+  display: none;
+}
+
+:root[data-ui='tv'] .strip {
+  overflow: hidden;
+}

@@ -45,6 +45,7 @@ import { defineScreen } from '../../shell/screen.ts';
 import { useMediaQuery } from '../../shell/touch-layout.ts';
 import type { ScreenModule, ScreenProps } from '../../shell/types.ts';
 import { useStore } from '../../shell/use-store.ts';
+import { UTILITY_CLASSES } from '../../styles/index.ts';
 import { LIST_ANCHOR, type ListLayout } from '../../virtual/geometry.ts';
 import type { TileProps } from '../../virtual/types.ts';
 import { VirtualList } from '../../virtual/virtual-list.tsx';
@@ -393,7 +394,7 @@ function AccountList(props: {
   usePointerScroll({ list: box });
   return (
     <div ref={box} class={styles.listBox}>
-      <div class={styles.fill}>
+      <div class={UTILITY_CLASSES.cover}>
         <Rows.Provider value={context}>
           <VirtualList
             id={LIST_ID}

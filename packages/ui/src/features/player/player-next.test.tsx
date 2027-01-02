@@ -434,6 +434,25 @@ describe('Next episode: just in time, then through the controller (AC2)', () => 
     expect(has(p, NEXT)).toBe(false);
   });
 
+  it('an episode chosen in the sheet meanwhile: that one plays, and the next one never does', async () => {
+    const { p, catalogue } = await watching(ep(1, 1));
+    catalogue.hold();
+    p.act(() => p.button(NEXT).click());
+    await settle();
+    p.act(() => p.button(playerEn['player.table.episodes']).click());
+    const rows = [...document.querySelectorAll<HTMLElement>('[role="dialog"] button')];
+    p.act(() => rows.find((row) => row.textContent?.includes('Third'))?.click());
+    expect(document.querySelector('[role="dialog"]')).toBeNull();
+    await settle();
+    expect(heading(p)).toBe('Example Series, Season 1, episode 3');
+    expect(p.playback.play).toHaveBeenCalledTimes(2);
+    expect(p.playback.play).toHaveBeenLastCalledWith(episodeContext(ep(1, 3)));
+    catalogue.answer();
+    await settle();
+    expect(p.playback.play).toHaveBeenCalledTimes(2);
+    expect(heading(p)).toBe('Example Series, Season 1, episode 3');
+  });
+
   it('nothing plays once the viewer left while the details loaded', async () => {
     const { p, catalogue } = await watching(ep(1, 2));
     catalogue.hold();

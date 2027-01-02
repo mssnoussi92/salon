@@ -221,7 +221,7 @@ function StatusLine({ guide }: { readonly guide: ChannelGuide }) {
   if (channels.slow) {
     return (
       <FocusZone id={GUIDE_IDS.slow} layout="row" order={1} class={cx(styles.status, styles.slow)}>
-        <p class={styles.slowText} role="status">
+        <p class={cx(styles.slowText, UTILITY_CLASSES.secondary)} role="status">
           {t('live.slow')}
         </p>
         <Button
@@ -458,7 +458,7 @@ function ChannelsPanel({ guide, rows: painter, mode, dir, focusRow }: PanelProps
             ? {}
             : { style: { maxBlockSize: listExtent(layout, entries.length) } })}
         >
-          <div class={styles.fill}>
+          <div class={UTILITY_CLASSES.cover}>
             <VirtualList
               key={listId}
               id={GUIDE_IDS.list}
@@ -575,7 +575,7 @@ function CategoriesPanel({ guide, mode, compact, dir, focusRow }: PanelProps) {
       </div>
       {shown.length > 0 ? (
         <div class={styles.listArea}>
-          <div class={styles.fill}>
+          <div class={UTILITY_CLASSES.cover}>
             <VirtualList
               id={GUIDE_IDS.rail}
               order={1}

@@ -114,10 +114,6 @@
 /* Under Reset to automatic: "12 categories changed by you", like the disabled button's hint. */
 .changed {
   margin-block-start: var(--space-2);
-  margin-block-end: 0;
-  color: var(--color-text-secondary);
-  font-size: var(--type-secondary-size);
-  line-height: var(--type-secondary-line);
 }
 
 /* The phone held upright: Reset to automatic after the list (05 §4.17 phone), clear of it. */
@@ -199,10 +195,6 @@
 
 .serversShared {
   margin-block-start: var(--space-2);
-  margin-block-end: 0;
-  color: var(--color-text-secondary);
-  font-size: var(--type-secondary-size);
-  line-height: var(--type-secondary-line);
 }
 
 /* Its list on TV and the desktop: a reading width, and it scrolls when the household has more
@@ -394,16 +386,6 @@
 /* The phone: as tall as its rows, in the column's flow (the screen writes the block size). */
 .column .listBox {
   flex: none;
-}
-
-.fill {
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  /* stylelint-disable-next-line logical-css/require-logical-properties -- see the header */
-  left: 0;
-  /* stylelint-disable-next-line logical-css/require-logical-properties -- see the header */
-  right: 0;
 }
 
 /* The phone held upright: the column is the one scroller. UI-04's viewport (`.native`: a scroller

@@ -42,12 +42,6 @@
   margin-inline-end: var(--space-3);
 }
 
-.sourcesNames {
-  color: var(--color-text-secondary);
-  font-size: var(--type-secondary-size);
-  line-height: var(--type-secondary-line);
-}
-
 .evening {
   margin-block-start: 0;
   margin-block-end: 0;

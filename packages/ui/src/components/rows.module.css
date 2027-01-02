@@ -51,12 +51,6 @@
   max-inline-size: 100%;
 }
 
-.secondary {
-  color: var(--color-text-secondary);
-  font-size: var(--type-secondary-size);
-  line-height: var(--type-secondary-line);
-}
-
 .tertiary {
   color: var(--color-text-tertiary);
   font-size: var(--type-secondary-size);

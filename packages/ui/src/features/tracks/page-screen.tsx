@@ -115,7 +115,9 @@ function TrackSettingsView({ model }: ScreenProps<TrackSettingsModel>) {
               on={prefs.autoSubtitles}
               onSelect={() => model.setAuto(!prefs.autoSubtitles)}
             />
-            <p class={styles.hint}>{t('tracks.settings.auto.hint')}</p>
+            <p class={cx(styles.hint, UTILITY_CLASSES.secondary)}>
+              {t('tracks.settings.auto.hint')}
+            </p>
           </div>
           <OrderList
             model={model}
@@ -123,7 +125,11 @@ function TrackSettingsView({ model }: ScreenProps<TrackSettingsModel>) {
             order={prefs.subtitles}
             class={cx(styles.heading, styles.after)}
           />
-          {!prefs.autoSubtitles && <p class={styles.hint}>{t('tracks.settings.manual.hint')}</p>}
+          {!prefs.autoSubtitles && (
+            <p class={cx(styles.hint, UTILITY_CLASSES.secondary)}>
+              {t('tracks.settings.manual.hint')}
+            </p>
+          )}
           <p class={styles.footer}>{t('tracks.settings.footer')}</p>
           <p class={UTILITY_CLASSES.visuallyHidden} role="status" aria-live="polite">
             {announced}

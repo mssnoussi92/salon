@@ -33,7 +33,6 @@ import table from '../live/live.module.css';
 import { useSwitched, useSwitchedFocus } from '../live/switched.ts';
 import type { BrowseHost } from './browse-host.ts';
 import type { BrowseEntry, BrowseModel } from './browse-view.ts';
-import styles from './browse.module.css';
 import {
   arrowDrops,
   GridFoot,
@@ -129,7 +128,7 @@ function GridArea(props: {
   if (!loading && !shown) return <Panel model={model} list={list} toRail={props.toRail} />;
   return (
     <div class={table.listArea}>
-      <div class={table.fill}>
+      <div class={UTILITY_CLASSES.cover}>
         <VirtualGrid
           key={gridId}
           id={gridId}
@@ -212,7 +211,7 @@ function Rail({ model }: { readonly model: BrowseModel }) {
   };
   return (
     <nav class={cx(TV_PLACES.rail, TV_PLACES.inGrid)} aria-label={label} {...press}>
-      <div class={cx(table.fill, languages.list !== null && table.behind)}>
+      <div class={cx(UTILITY_CLASSES.cover, languages.list !== null && table.behind)}>
         <VirtualList
           id="rail"
           order={0}
@@ -230,7 +229,7 @@ function Rail({ model }: { readonly model: BrowseModel }) {
           pillText={pillText}
         />
       </div>
-      {languages.list !== null && <div class={table.fill}>{languages.list}</div>}
+      {languages.list !== null && <div class={UTILITY_CLASSES.cover}>{languages.list}</div>}
     </nav>
   );
 }
@@ -306,7 +305,7 @@ function Paned(props: {
                 toRail={() => engine.focus(scoped('rail'))}
                 restore={restore}
               />
-              <div class={styles.under}>
+              <div class={table.under}>
                 <GridFoot model={model} />
               </div>
             </FocusZone>

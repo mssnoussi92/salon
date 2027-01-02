@@ -15,8 +15,8 @@ import { useUiMode } from '../../shell/context.ts';
 import { useFocusEngine } from '../../shell/focus/index.ts';
 import type { Overlays } from '../../shell/types.ts';
 import { useStore } from '../../shell/use-store.ts';
-import { FOCUS_RING_CLASSES } from '../../styles/index.ts';
-import styles from './about.module.css';
+import { FOCUS_RING_CLASSES, UTILITY_CLASSES } from '../../styles/index.ts';
+import styles from './more-menu.module.css';
 
 export interface AboutFacts {
   readonly title: string;
@@ -54,7 +54,7 @@ function scroll(text: HTMLElement, event: InputEvent): ActionResult {
 function Part(props: { readonly label: string; readonly children: ComponentChildren }) {
   return (
     <div class={styles.part}>
-      <dt class={styles.label}>{props.label}</dt>
+      <dt class={UTILITY_CLASSES.secondary}>{props.label}</dt>
       <dd class={styles.value}>{props.children}</dd>
     </div>
   );
