@@ -40,7 +40,8 @@ function setup({ isOn = true, hasNotice = true } = {}) {
   /** What its worker's messages go to. */
   let told: Parameters<typeof createStartStretch>[0]['files'] = files;
   const warn = vi.fn();
-  const makeRoom = vi.fn();
+  const noted: string[] = [];
+  const note = (what: string) => (): void => void noted.push(what);
   const films = createFilmDatabase({
     config: { index: { dir } as CompanionConfig['index'] },
     key: isOn ? createTmdbKey(keyFile) : undefined,
@@ -50,9 +51,13 @@ function setup({ isOn = true, hasNotice = true } = {}) {
       return startStretch;
     },
     log: { info: () => undefined, warn },
-    makeRoom,
+    people: {
+      makeRoom: note('room'),
+      stretchStarts: note('starts'),
+      stretchEnds: note('ends'),
+    },
   });
-  return { films, tokens, warn, makeRoom, told };
+  return { films, tokens, warn, noted, told };
 }
 const tmdb = (...path: string[]) => join(base, 'tmdb', ...path);
 
@@ -68,12 +73,12 @@ describe('the film database', () => {
 
   it('a stretch has the room of the actors’ pages as it starts, and at each file that it writes again', async () => {
     await putIndex(files, A, [item('movie', '1', 'Fog')]);
-    const { films, makeRoom, told } = setup();
+    const { films, noted, told } = setup();
     await films.open();
-    expect(makeRoom).toHaveBeenCalledTimes(1);
+    await vi.waitFor(() => expect(noted).toEqual(['starts', 'ends']));
     const fill = vi.spyOn(files, 'fill').mockResolvedValue();
     await told.fill(A, { builtAt: 1, filledAt: 2 });
-    expect(makeRoom).toHaveBeenCalledTimes(2);
+    expect(noted).toEqual(['starts', 'ends', 'room']);
     expect(fill).toHaveBeenCalledWith(A, { builtAt: 1, filledAt: 2 });
     await films.close();
   });

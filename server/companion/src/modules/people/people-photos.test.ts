@@ -234,7 +234,7 @@ it('two who ask for the same one share one request, and four leave at a time', a
   expect(images.connections().all).toBeLessThanOrEqual(4);
 });
 
-it('12 MB at most, the one unused for longest first out', async () => {
+it('4 MB at most, the one unused for longest first out', async () => {
   const { images, people, castOf } = await start({
     photo: (_req, res) => void res.end(photoOf(MAX_PHOTO_BYTES)),
   });
@@ -249,21 +249,42 @@ it('12 MB at most, the one unused for longest first out', async () => {
   expect(images.asked).toHaveLength(31);
 });
 
-it('the start of a build empties them, and while one runs none is kept', async () => {
-  const { images, people, castOf } = await start();
+it.each([
+  ['a build', 'buildStarts', 'buildEnds'],
+  ['a stretch of the passes', 'stretchStarts', 'stretchEnds'],
+] as const)(
+  'the start of %s empties them, and while it runs none is kept',
+  async (_, starts, ends) => {
+    const { images, people, castOf } = await start();
+    const [person] = (await castOf(1)) as [PersonId];
+    await people.photoOf(person, 'row');
+    people[starts]();
+    expect(people.bytes()).toBe(0);
+    await castOf(1);
+    const facts = people.bytes();
+    await people.photoOf(person, 'row');
+    await people.photoOf(person, 'row');
+    // What the process has at its highest: the cast that was asked for a moment ago, and no photo.
+    expect([images.asked.length, people.bytes()]).toEqual([3, facts]);
+    people[ends]();
+    await people.photoOf(person, 'row');
+    await people.photoOf(person, 'row');
+    expect(images.asked).toHaveLength(4);
+  },
+);
+
+it('a photo that was asked for before a build starts isn’t kept either, when it comes in it', async () => {
+  let answer = (): void => undefined;
+  const { images, people, castOf } = await start({
+    photo: (_req, res) => void (answer = () => void res.end(PHOTO)),
+  });
   const [person] = (await castOf(1)) as [PersonId];
-  await people.photoOf(person, 'row');
+  const asked = people.photoOf(person, 'row');
+  await vi.waitFor(() => expect(images.asked).toHaveLength(1), SOON);
   people.buildStarts();
+  answer();
+  expect(await asked).toMatchObject({ ok: true });
   expect(people.bytes()).toBe(0);
-  await castOf(1);
-  const facts = people.bytes();
-  await people.photoOf(person, 'row');
-  await people.photoOf(person, 'row');
-  expect([images.asked.length, people.bytes()]).toEqual([3, facts]);
-  people.buildEnds();
-  await people.photoOf(person, 'row');
-  await people.photoOf(person, 'row');
-  expect(images.asked).toHaveLength(4);
 });
 
 it('the image server’s no is no word on the owner’s key, and its 429 is about the photos alone', async () => {

@@ -6,11 +6,11 @@
 //   another host (photo-client.ts), which has its own word to wait.
 // - Two who ask the same thing share one request. Whoever asks has an answer after 10 s, whatever it
 //   took: its wait, and two requests where one isn't enough.
-// - Answers stay in this process's memory alone: 7 days, 4 MB, and 12 MB of photos. The start of a build
+// - Answers stay in this process's memory alone: 7 days, 4 MB, and 4 MB of photos. The start of a build
 //   empties it, and while one runs an answer stays for a minute, for the questions of the page that
-//   asked, and a photo not at all: the process has little room then (search-index/DESIGN.md §12). So does
-//   each stretch of the passes, when it starts and at each index file that it writes again. A failure is
-//   never kept, nor taken for "none".
+//   asked: the process has little room then (search-index/DESIGN.md §12). Each stretch of the passes
+//   empties it too, when it starts and at each index file that it writes again. No photo is kept while
+//   either runs. A failure is never kept, nor taken for "none".
 // - Without the owner's key, or without the notice in About, nothing is asked and nothing stays. A key
 //   that TMDB refuses gives a quick "silent" for an hour. Then one question tries it again for the whole
 //   house, and only another no costs another hour: one odd answer doesn't take the actors away until the
@@ -36,7 +36,7 @@ export const KEEPS_MS = 7 * DAY_MS;
 export const KEEPS_IN_BUILD_MS = 60_000;
 export const KEEPS_BYTES = 4 * 1024 * 1024;
 /** Some 1,200 photos of a row. */
-export const KEEPS_PHOTO_BYTES = 12 * 1024 * 1024;
+export const KEEPS_PHOTO_BYTES = 4 * 1024 * 1024;
 /** The device waits for 12 (`FILM_DATABASE_TIMEOUT_MS`, core/app/companion). */
 export const QUESTION_MS = 10_000;
 /** A series of a thousand episodes, or an actor with a thousand titles, is more than the pass reads. */
@@ -77,6 +77,9 @@ export interface People {
   /** An index is built from now on: what is kept goes too. */
   buildStarts(): void;
   buildEnds(): void;
+  /** The same for a stretch of the passes, where the answers stay but for the photos. */
+  stretchStarts(): void;
+  stretchEnds(): void;
   /** What is asked stops, and nothing is asked any more. */
   close(): void;
   /** For `health`. */
@@ -129,6 +132,7 @@ export function createPeople(deps: PeopleDeps): People {
   const closing = new AbortController();
   let client: { readonly token: string; readonly of: TmdbClient } | undefined;
   let isBuilding = false;
+  let isStretching = false;
   /**
    * On the clock that never goes back: from when a page tries a refused key again. One that a pass found
    * refused is tried by the next page, and this is for what that one hears.
@@ -144,7 +148,7 @@ export function createPeople(deps: PeopleDeps): People {
   const photos: Source<Buffer> = {
     ...{ kept: createKept<Buffer | null>(KEEPS_PHOTO_BYTES, clock), asked: new Map() },
     weightOf: (photo) => 200 + (photo?.byteLength ?? 0),
-    ...{ keepsFor: () => (isBuilding ? 0 : KEEPS_MS), notBefore: -Infinity },
+    ...{ keepsFor: () => (isBuilding || isStretching ? 0 : KEEPS_MS), notBefore: -Infinity },
   };
   const photoClient = createPhotoClient({
     ...{ clock, idleMs: IDLE_MS },
@@ -388,6 +392,13 @@ export function createPeople(deps: PeopleDeps): People {
     },
     buildEnds() {
       isBuilding = false;
+    },
+    stretchStarts() {
+      isStretching = true;
+      makeRoom();
+    },
+    stretchEnds() {
+      isStretching = false;
     },
     close() {
       closing.abort();

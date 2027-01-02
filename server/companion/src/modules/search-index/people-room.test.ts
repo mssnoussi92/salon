@@ -9,16 +9,17 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { loadConfig } from '../../config.ts';
 import { ask, STAGING_ENV, testApp } from '../../test-support.ts';
 import type { People } from '../people/people.ts';
+import type { FilmDatabaseDeps } from '../tmdb/index.ts';
 import { FILMS, startLists, type Lists } from './build.test-support.ts';
 
 /** What the module gave the film database. */
-const given: { makeRoom?: () => void } = {};
+const given: { people?: FilmDatabaseDeps['people'] } = {};
 vi.mock(import('../tmdb/index.ts'), async (original) => {
   const real = await original();
   return {
     ...real,
     createFilmDatabase: (deps) => {
-      given.makeRoom = deps.makeRoom;
+      given.people = deps.people;
       return real.createFilmDatabase(deps);
     },
   };
@@ -60,6 +61,7 @@ async function start(lists: Lists) {
     personOf: () => Promise.reject(new Error('nobody asks')),
     photoOf: () => Promise.reject(new Error('nobody asks')),
     ...{ makeRoom: note('room'), buildStarts: note('starts'), buildEnds: note('ends') },
+    ...{ stretchStarts: note('a stretch starts'), stretchEnds: note('it ends') },
     ...{ close: () => undefined, bytes: () => 0 },
   };
   const config = loadConfig({ ...STAGING_ENV, SALON_INSTANCE: 'dev', SALON_INDEX_DIR: folder });
@@ -101,9 +103,14 @@ it('a build that somebody stops', async () => {
   await expect.poll(() => noted.at(-1), SOON).toBe('ends');
 });
 
-it('the film database has the room where it asks for it', async () => {
+it('the film database tells the same one of its stretches, and of each file', async () => {
   await start(FILMS);
-  const before = noted.filter((what) => what === 'room').length;
-  given.makeRoom?.();
-  expect(noted.filter((what) => what === 'room')).toHaveLength(before + 1);
+  given.people?.stretchStarts();
+  given.people?.makeRoom();
+  given.people?.stretchEnds();
+  expect(noted.filter((what) => /stretch|room|it ends/.test(what))).toEqual([
+    'a stretch starts',
+    'room',
+    'it ends',
+  ]);
 });
