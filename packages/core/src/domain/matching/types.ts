@@ -50,7 +50,9 @@ export interface MatchRules {
   readonly live: {
     readonly qualityWords: readonly string[];
     readonly qualityPairs: readonly string[];
-    /** At the end of the name, or beside another quality word, when another title word is left. */
+    /** Beside another quality word alone, when another title word is left. */
+    readonly besideWords: readonly string[];
+    /** The same, and at the end of the name. */
     readonly lastWords: readonly string[];
   };
   /** A 4-digit word from `yearMin` to `yearMax` may be a film's or a series' year. */
