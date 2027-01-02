@@ -497,14 +497,27 @@ The other rows are as before, and so is the file's format. On CI's machine (`QA-
 
 - **Never while an index is held.** Two requests at most are answered at a time (R2), and the film database may take its 10 s. So `cast` reads the title's number, lets the index go, and asks then; a question with `where.person` asks first, and opens the index with the list in its hands. So while the film database is silent, an account without an index has a 503 and not its 404. A test has a film database that never answers, and a search beside it.
 - **A title whose older match waits to be asked about again has its row,** as long as that match stands. `films` has the number of both and doesn't tell them apart. That match already says in which entries the title is, and its year and its genres; without it a row would go for weeks each time a title comes to its 150 days. The pass puts a wrong one right, and the row with it.
-- **`films` is read for each question,** and isn't kept with the open index: 2 to 8 ms, where keeping it would take 4 bytes a title of the 50 MB.
-- **`order: 'year'`** puts the titles in the order of the facts' years, as `top` does with the scores, but those without one stay, at the end: an actor's films are all asked for. Of one year, the newest added first.
-- **An index that no stretch has been through** answers `isSorted: false`, and nobody is asked. Without a year of its own or of its lists, a title has the film database's there.
+- **`films` is read for each question,** and isn't kept with the open index: 5 ms among 133,647 titles, 8 at P95 (ADR-0024 §9.2), where keeping it would take 4 bytes a title of the 50 MB.
+- **`order: 'year'`** puts the titles in the order of the facts' years (the title's own, else its lists', else the film database's), as `top` does with the scores, but those without one stay, at the end: an actor's films are all asked for. Of one year, the newest added first.
+- **An index that no stretch has been through** answers `isSorted: false`, and nobody is asked.
 - **The ID of a person** is their number, enciphered (`person-id.ts`), with a key made from the one of the index IDs. One that doesn't read back is a 400 in a question of titles, because a 404 would say that there is no index; somebody whom the film database has no more gets an empty page.
-- **In memory alone:** 7 days, 4 MB, the longest unused first out (`kept.ts`). `/health` counts `peopleKb`. What a build does to it is below.
+- **In memory alone:** 7 days, 4 MB, the longest unused first out (`kept.ts`). `/health` counts `peopleKb`. What is kept goes when something else needs the room: below.
 - **The log** has `film database page question answered` or `… failed`, `module=people`, with `what` (`movie`, `series`, `person`), `ms` or the `code`: neither whom, nor a number of the film database's.
 
-@@MEMORY@@
+- **The time of it:** the page of an actor's films took 5 to 8 ms at P95 in the measures below, once the film database had said what they played in, and 505 ms at the longest when it was asked again (by a stand-in on the same machine; the real one is UNVERIFIED).
+
+**What is kept of the actors goes when the room is needed:** when a build starts, as the open indexes do, and when a stretch of the passes starts, then at each index file that it writes again. In a build an answer stays for a minute; beside a stretch it stays until the next file. When more than 1 MB was held, the memory is given back at once, by a collection: left to itself, the engine would keep it. *Measured* on the build container, 2027-01-02 (`pnpm companion:films`, and with `--household`: 600,000 invented titles in 20 accounts), the memory full when the stretch starts and filled again at 4 requests a second, and a person searching; the limit is 300 MB:
+
+| What is kept of the actors | Beside a stretch that writes every file again | In the build that follows |
+|---|---|---|
+| Five accounts: 4 MB, never emptied | 214 MB | 231 MB |
+| Five accounts: **4 MB, emptied as above** | **209 MB** | **229 MB** |
+| Household: nothing | 280 MB | 286 MB |
+| Household: 4 MB, never emptied | 285 MB | 287 MB |
+| Household: 16 MB, as with the photos of PR 4b, never emptied | **307 MB** | 309 MB |
+| Household: **4 MB, emptied as above** (two runs) | **282, 282 MB** | **287, 294 MB** |
+
+One run each but for the last. So the 16 MB would be over the limit beside the heaviest stretch, and the limit isn't raised: the memory is emptied. The build is the household's peak without the actors too (259 to 291 in the runs of before): its 294 has nothing of them, since they went when it began. UNVERIFIED: on CT 110, and with the real film database.
 
 ## 13. The implementation of the builds
 

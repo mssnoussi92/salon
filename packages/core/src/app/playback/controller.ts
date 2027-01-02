@@ -151,6 +151,8 @@ interface Run extends Attempt {
    * counts the platform's, also while the stream reconnects (§9.1). Null: it plays.
    */
   keepPaused: 'user' | 'platform' | null;
+  /** Play took the platform's pause away while the stream reconnects: Pause gives it back (§7.1). */
+  playAsked: boolean;
   /** The last position known before a recovery or a reopen: what the observer gets meanwhile. */
   lastAt: PositionSnapshot | null;
   /** The one automatic retry of a start refused, or maybe refused, is used (03 §6.1). */
@@ -218,6 +220,7 @@ function createRun(gen: number, ctx: PlayContext, marks: InputMarks, muted: bool
     muted,
     startAt: undefined,
     keepPaused: null,
+    playAsked: false,
     lastAt: null,
     busyRetried: false,
     reopening: null,
@@ -269,11 +272,12 @@ export function createPlaybackController(deps: PlaybackControllerDeps): Playback
     ms: timings.watchdogMs,
     onTimeout: (quietMs) => {
       // GA-4: the picture stopped with nobody there, and no `hidden` came. Released as if hidden.
-      const hold = held;
-      if (hold !== null) {
+      // Between two tries nothing is held: the stream it is about is the one that reconnects.
+      const run = held?.run ?? gap;
+      if (run !== null) {
         log.info('playback: watchdog', {
-          ...about(hold.run.ctx),
-          engine: hold.route.engine,
+          ...about(run.ctx),
+          engine: held?.route.engine,
           quietMs: Math.round(quietMs),
         });
       }
@@ -339,8 +343,14 @@ export function createPlaybackController(deps: PlaybackControllerDeps): Playback
     } else if (state.s !== 'releasing') {
       idle.setLive(false);
     }
-    // §9.1: a stream that should move. A pause the platform made counts, and goes on counting while
-    // the stream reconnects; the user's doesn't.
+    watch(state);
+  }
+
+  /**
+   * §9.1: the watchdog is for a stream that should move. A pause the platform made counts, and goes on
+   * counting while the stream reconnects; the user's doesn't.
+   */
+  function watch(state: PlaybackState): void {
     watchdog.setActive(
       state.s === 'playing'
         ? !(state.paused && held?.userPaused === true)
@@ -1003,6 +1013,7 @@ export function createPlaybackController(deps: PlaybackControllerDeps): Playback
     // A seek made while a reopen loaded (BUG-SEEK-1, US-46) moved its place after the load began.
     const movedTo = run.reopening !== null && run.startAt !== startAtSec ? run.startAt : undefined;
     run.keepPaused = null;
+    run.playAsked = false;
     run.startAt = undefined;
     run.lastAt = null;
     run.reopening = null;
@@ -1335,16 +1346,22 @@ export function createPlaybackController(deps: PlaybackControllerDeps): Playback
   }
 
   /**
-   * Play/Pause while a reopen loads a film again (CHORE-UI-9; a far seek's or the long pause's,
-   * `starting` after the attempt's first frame): the reopen ends paused, or playing, as asked last.
-   * A first start, live and the other states that aren't playing ignore it, as before.
+   * Play/Pause while the stream opens again: a film's reopen (CHORE-UI-9; a far seek's or the long
+   * pause's, `starting` after the attempt's first frame), or recovery, in its waits and its tries. It
+   * ends paused, or playing, as asked last. On a channel, which a person can't pause, only the
+   * platform's pause goes, and comes back. A first start and the other states ignore it.
    */
   function pauseReopening(): void {
     const run = attempt;
     const st = cell.store.get();
     if (run === null || !isCurrent(run) || !run.started || run.phase !== 'running') return;
-    if (st.s !== 'starting' || isLive(run.ctx)) return;
-    run.keepPaused = run.keepPaused === null ? 'user' : null;
+    if (st.s !== 'starting' && st.s !== 'recovering') return;
+    if (run.keepPaused !== null) {
+      run.playAsked = run.keepPaused === 'platform';
+      run.keepPaused = null;
+    } else if (!isLive(run.ctx)) run.keepPaused = 'user';
+    else if (run.playAsked) run.keepPaused = 'platform';
+    watch(st);
   }
 
   function externalOptions(ctx: PlayContext): readonly ExternalKind[] {
