@@ -255,7 +255,7 @@ describe('the rail (B1)', () => {
       'Doublées en arabe',
       'Langue non indiquée',
     ]);
-    expect(wall(b)).toEqual(['Arabe', 'OK\u202f: Égypte, Tunisie, Golfe, Syrie et Liban']);
+    expect(wall(b)).toEqual(['Arabe', 'OK\u202f: Égypte, Tunisie, Golfe, Syrie, Liban']);
   });
 });
 
@@ -336,7 +336,7 @@ describe('the countries (B3)', () => {
   it('OK on Arabic, open, unfolds them, the remote on the first; Left folds them', async () => {
     const b = await start(answered({ start: '2026' }));
     await press(b, 'left', 'left');
-    expect(wall(b)).toEqual(['Arabic', 'OK: Egypt, Tunisia, Gulf, Syria and Lebanon']);
+    expect(wall(b)).toEqual(['Arabic', 'OK: Egypt, Tunisia, Gulf, Syria, Lebanon']);
     const arabic = (): Element | undefined =>
       [...b.host.querySelectorAll('[data-focus-id$="/languages-list"] button')].find(
         (each) => each.textContent === 'Arabic',

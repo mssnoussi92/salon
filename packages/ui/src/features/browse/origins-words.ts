@@ -22,6 +22,8 @@ interface Words {
   >;
   /** On the wall, the remote on the open language: its countries, which OK shows. */
   readonly unfolds: (countries: string) => string;
+  /** Syria and Lebanon there: with its "and" the line is longer than the wall is dark. */
+  readonly levant: string;
   /** And on another one, or on a country. */
   readonly opens: string;
   /** A place in the Top 500. */
@@ -47,6 +49,7 @@ const EN: Words = {
     'ar/levant': 'Syria and Lebanon',
   },
   unfolds: (countries) => `OK: ${countries}`,
+  levant: 'Syria, Lebanon',
   opens: 'OK opens its years',
   rank: (place) => `No. ${place}`,
   sorting: {
@@ -77,6 +80,7 @@ const FR: Words = {
     'ar/levant': 'Syrie et Liban',
   },
   unfolds: (countries) => `OK\u202f: ${countries}`,
+  levant: 'Syrie, Liban',
   opens: 'OK ouvre ses années',
   rank: (place) => `N° ${place}`,
   sorting: {
@@ -160,11 +164,13 @@ export function createOriginNames(
       if (of.row.by === 'all') return whole(of.place, t);
       return of.place === 'all' ? row(of, t) : `${whole(of.place, t)} · ${row(of, t)}`;
     },
-    unfolds: (countries, t) =>
-      say().unfolds(
-        countries
-          .map((of) => (of === 'ar/gulf' ? t('live.salon.country.gulf') : place(of, t)))
-          .join(', '),
-      ),
+    unfolds(countries, t) {
+      const words = say();
+      const short = (of: OriginPlace): string => {
+        if (of === 'ar/gulf') return t('live.salon.country.gulf');
+        return of === 'ar/levant' ? words.levant : place(of, t);
+      };
+      return words.unfolds(countries.map(short).join(', '));
+    },
   };
 }
