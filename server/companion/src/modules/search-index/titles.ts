@@ -5,17 +5,17 @@
 // a pass over the kind's rows from the start.
 import type { Result } from '@salon/core/domain';
 import type { TitlesPage, TitlesRequest } from '@salon/core/ports';
-import { writingOf, type OpenIndex } from './index-file.ts';
+import { writingOf, type TitlesIndex } from './index-file.ts';
 import { langTagsAmong } from './lang-tags.ts';
 import { knownOf, pickTitles } from './pick-titles.ts';
 import { ANSWER_BYTES } from './search.ts';
-import type { FileProblem } from './types.ts';
+import type { ReadProblem } from './types.ts';
 
 /** undefined: a file of format 1, which has nothing to filter on. It is no index here, and stays. */
 export async function titlesIn(
-  index: Pick<OpenIndex, 'header' | 'rows' | 'facts' | 'rail' | 'itemsAt'>,
+  index: Pick<TitlesIndex, 'header' | 'rows' | 'facts' | 'rail' | 'itemsAt'>,
   request: TitlesRequest,
-): Promise<Result<TitlesPage | undefined, FileProblem>> {
+): Promise<Result<TitlesPage | undefined, ReadProblem>> {
   const { header, rows, itemsAt } = index;
   const known = knownOf(index);
   if (known === undefined) return { ok: true, value: undefined };

@@ -100,6 +100,9 @@ export type StartBuild = (input: BuildInput, onStep: (step: BuildStep) => void) 
  */
 export type FileProblem = 'unreadable' | 'other-format' | 'broken';
 
+/** Why an open index has no titles to give. `replaced`: its file was written again, and is as good. */
+export type ReadProblem = FileProblem | 'replaced';
+
 /** Which rules made what a file holds, by their `dataVersion`: RULES in rows.ts is today's. */
 export interface RuleVersions {
   /** The clean titles (TITLE_RULES). */

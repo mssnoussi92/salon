@@ -3,8 +3,8 @@
 // limits, all of it over its API: idle; an index build; a hundred searches in five accounts; the first
 // and the last page of five smart categories in them, and of four of Salon's own, with a thousand lists
 // named; the rails of films and series; as many indexes in memory as it keeps; an entry, then a rail,
-// asked of 12 and of 22 accounts at once; and a build beside all that, as staging has it. Exit 1 above
-// any limit.
+// asked of 12 and of 22 accounts at once, and the rail once more after a search in all of them, and of a
+// companion that has just started; and a build beside all that, as staging has it. Exit 1 above any limit.
 //
 //   pnpm build && pnpm companion:memory                     the QA-04 catalogue, from the mock provider
 //   pnpm build && pnpm companion:memory --large-account     lists as large as the largest measured
@@ -16,7 +16,8 @@ import { join } from 'node:path';
 import { setTimeout as pause } from 'node:timers/promises';
 import { parseArgs } from 'node:util';
 import type { CatalogueKind, IndexId } from '@salon/core/domain';
-import { indexFileOf, openIndexFile } from '../src/modules/search-index/index-file.ts';
+import { fillIndexFile } from '../src/modules/search-index/fill-file.ts';
+import { fillFileOf, indexFileOf, openIndexFile } from '../src/modules/search-index/index-file.ts';
 import { judge } from './budget.ts';
 import {
   askShelves,
@@ -53,7 +54,7 @@ const GIVE_UP_MS = 300_000;
 
 /** A household's accounts: each search asks every one of them (OD-14, OD-15). */
 const ACCOUNTS = 5;
-/** Households with more accounts than the companion keeps indexes in memory. */
+/** Households with more accounts than the companion keeps indexes in memory for a search. */
 const MANY = [12, 22] as const;
 /** Each of Salon's entries is opened twice in each of them. */
 const OPENINGS = 8;
@@ -144,6 +145,33 @@ async function main(args: string[]): Promise<number> {
     const fileMb = statSync(fileOf(accounts[0] as string)).size / 1024 / 1024;
     const { hidden, named } = await listsIn(fileOf(accounts[0] as string));
 
+    /** The last of all their rails from a companion that has just started, and opens every file. */
+    const firstRails = async (): Promise<number> => {
+      const started = await startCompanion(state);
+      companion = started;
+      const from = performance.now();
+      await Promise.all(
+        accounts.map((id) => askShelves(started, id, RAILS[0] as AskedRail, hidden)),
+      );
+      const ms = performance.now() - from;
+      await stop(started.process);
+      return ms;
+    };
+    const firstAsBuilt = await firstRails();
+    // As a stretch of the film database leaves them: no rail has to read the lists' names.
+    const asBuilt = join(state, 'as-built');
+    copyFileSync(fileOf(accounts[0] as string), asBuilt);
+    const sorted = await fillIndexFile({
+      ...{ dir: join(state, 'index'), indexId: accounts[0] as IndexId, known: () => undefined },
+      ...{ now: () => Date.now(), signal: new AbortController().signal },
+      unbroken: (make) => make(),
+    });
+    if (sorted === 'stopped' || !sorted.ok) throw new Error('the index file: not sorted');
+    const filled = fillFileOf(join(state, 'index'), accounts[0] as IndexId);
+    for (const id of accounts) copyFileSync(filled, fileOf(id));
+    const firstSorted = await firstRails();
+    for (const id of accounts) copyFileSync(asBuilt, fileOf(id));
+
     // A new process, so that what the build left behind doesn't count as an index.
     companion = await startCompanion(state);
     const running = companion;
@@ -228,7 +256,7 @@ async function main(args: string[]): Promise<number> {
     let residentIndexesMb = (await settled(running)) - before;
 
     // An entry of a whole household, then its rail: an answer of each account, asked at once. The
-    // companion keeps fewer indexes, so nearly every one is opened again.
+    // companion keeps the titles of them all, and the words of fewer.
     const openings: string[] = [];
     const questions = {
       'an entry': async (id: string, round: number) => (await page(id, round, 0, entries)).ms,
@@ -254,6 +282,15 @@ async function main(args: string[]): Promise<number> {
         );
       }
     }
+
+    await everywhere(accounts, queries[0] as string);
+    const railsFrom = performance.now();
+    await Promise.all(accounts.map((id) => rail(id, 0)));
+    openings.push(
+      `a rail of ${String(accounts.length)} accounts right after a search in all of them: the last ` +
+        `${inMs([performance.now() - railsFrom])} ms; the first time after a start: the last ` +
+        `${inMs([firstSorted])} ms, and ${inMs([firstAsBuilt])} from files that only a build has made`,
+    );
 
     // Staging has no room for both: what was in memory must be gone when the build needs it, and
     // stay so while a person goes on searching.

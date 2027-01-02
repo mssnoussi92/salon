@@ -5,15 +5,15 @@
 // films that Previous and Next walk, from the first. The file has the title's own order.
 import type { CatalogueKind, ItemSummary, Result } from '@salon/core/domain';
 import type { CategoryItemsPage } from '@salon/core/ports';
-import type { OpenIndex } from './index-file.ts';
-import type { FileProblem } from './types.ts';
+import type { TitlesIndex } from './index-file.ts';
+import type { ReadProblem } from './types.ts';
 
 export async function pageIn(
-  { positionsIn, itemsAt }: Pick<OpenIndex, 'positionsIn' | 'itemsAt'>,
+  { positionsIn, itemsAt }: Pick<TitlesIndex, 'positionsIn' | 'itemsAt'>,
   kind: CatalogueKind,
   categoryId: string,
   { offset, limit }: { readonly offset: number; readonly limit: number },
-): Promise<Result<CategoryItemsPage, FileProblem>> {
+): Promise<Result<CategoryItemsPage, ReadProblem>> {
   const positions = positionsIn(kind, categoryId);
   const found = await itemsAt([...positions.subarray(offset, offset + limit)]);
   if (!found.ok) return found;

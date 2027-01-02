@@ -139,8 +139,8 @@ describe('a search', () => {
       ok: false,
       error: 'broken',
     });
-    // The one that was opened before has its own copy.
-    expect((await searchIn(index, searchFor('phare'))).ok).toBe(true);
+    // So it is for the one that was opened before: its titles are on the disk.
+    expect((await searchIn(index, searchFor('phare'))).ok).toBe(false);
   });
 });
 

@@ -37,6 +37,7 @@ import {
   MAX_BYTES,
   numbersOf,
   openIndexFile,
+  openTitles,
   partFileOf,
   readIndexHeader,
   type OpenIndex,
@@ -208,6 +209,8 @@ describe('an index file', () => {
     const given = titles(1_201);
     const path = await write(given);
     const { header, search, itemsAt } = await opened(path);
+    const all = given.map((_, at) => at);
+    const items = await itemsAt(all);
     asFormat1(path);
     const old = await opened(path);
     const { facts, rules, ...others } = header;
@@ -224,8 +227,8 @@ describe('an index file', () => {
     const found = old.search({ ...asked, limitPerKind: 50 });
     expect(found.movie?.length).toBeGreaterThan(0);
     expect(found).toEqual(search({ ...asked, limitPerKind: 50 }));
-    const all = given.map((_, at) => at);
-    expect(await old.itemsAt(all)).toEqual(await itemsAt(all));
+    expect(items.ok).toBe(true);
+    expect(await old.itemsAt(all)).toEqual(items);
     expect([...old.positionsIn('movie', '2')]).toHaveLength(others.categories[2]?.items ?? -1);
   });
 
@@ -375,8 +378,57 @@ describe('an index file', () => {
     expect(statSync(file).mode & 0o777).toBe(0o600);
     expect(readdirSync(folder)).toEqual([`${INDEX_ID}.rows`]);
     expect((await opened(file)).header.builtAt).toBe(2);
-    // The one a search still holds.
-    expect(await before.itemsAt([2])).toEqual({ ok: true, value: [titles(3)[2]?.[1]] });
+    // The one a search still holds: what it has in memory is of the file before.
+    expect(await before.itemsAt([2])).toEqual({ ok: false, error: 'replaced' });
+  });
+
+  it('F10 opened for its titles alone it is the same index, without its words', async () => {
+    const given = titles(1_201);
+    const path = await write(given);
+    const whole = await opened(path);
+    const alone = await openTitles(path);
+    if (!alone.ok) throw new Error(alone.error);
+    const index = alone.value;
+    expect(index).not.toHaveProperty('search');
+    expect(whole.titles).not.toHaveProperty('search');
+    for (const other of [index, whole.titles]) {
+      const { header, rows, facts, rail, positionsIn, itemsAt, bytes } = other;
+      expect([header, rows, facts, rail()]).toEqual([
+        ...[whole.header, whole.rows, whole.facts, whole.rail()],
+      ]);
+      expect(positionsIn('movie', '2')).toEqual(whole.positionsIn('movie', '2'));
+      expect(await itemsAt([1_200, 0])).toEqual({
+        ok: true,
+        value: [given[1_200]?.[1], given[0]?.[1]],
+      });
+      expect(bytes).toBe(index.bytes);
+    }
+    // Nothing is there twice: an index keeps its titles when its words come and go.
+    expect(whole.titles.rows).toBe(whole.rows);
+    expect(index.bytes).toBeLessThan(whole.bytes);
+    const later = await openIndexFile(path, index);
+    if (!later.ok) throw new Error(later.error);
+    expect(later.value.titles).toBe(index);
+    expect([later.value.rail(), later.value.bytes]).toEqual([whole.rail(), whole.bytes]);
+    const phares = { q: 'phare', kinds: ['movie'], excludeCategoryIds: {} } as const;
+    const asked = { ...phares, includeAdultItems: true, limitPerKind: 9 };
+    expect(later.value.search(asked)).toEqual(whole.search(asked));
+    // Of another file the words would be another's.
+    await write(titles(900), 2);
+    expect(await openIndexFile(path, index)).toEqual({ ok: false, error: 'replaced' });
+  });
+
+  it('F11 finds where the places start, whatever a word or a category looks like', async () => {
+    const odd = '"places":';
+    const given = ['Places', `${odd} {`, 'Phare'].map((name, at): Title => {
+      const ids = { id: String(at), categoryIds: [odd] };
+      return ['movie', { kind: 'movie', ...ids, name, title: name }];
+    });
+    const { search, titles: alone } = await opened(await write(given));
+    const asked = { kinds: ['movie'], excludeCategoryIds: {}, includeAdultItems: true } as const;
+    expect(search({ ...asked, q: 'places', limitPerKind: 9 }).movie).toHaveLength(2);
+    expect(alone.rows.places).toMatchObject([{ categoryIds: [odd] }]);
+    expect(alone.positionsIn('movie', odd)).toHaveLength(3);
   });
 
   it('F6 `tail -n +2 <file> | zcat` reads it to the end', async () => {
@@ -437,6 +489,7 @@ describe('F5 a file that is not a whole index of this format', () => {
   /** Neither way to read it gives an index. */
   async function expectNone(problem: string, why?: string): Promise<void> {
     expect(await openIndexFile(path), why).toEqual({ ok: false, error: problem });
+    expect(await openTitles(path), why).toEqual({ ok: false, error: problem });
     expect(await readIndexHeader(path), why).toEqual({ ok: false, error: problem });
   }
 
@@ -542,7 +595,10 @@ describe('F5 a file that is not a whole index of this format', () => {
         gzipSync(Buffer.concat([content, Buffer.alloc(4, 1)])),
       ]) {
         rewrite(path, { ...parts, matcher: matcher.with(at, bad) });
-        expect(await openIndexFile(path), `list ${at}, ${bad.length} bytes`).toEqual(BROKEN);
+        const which = `list ${at}, ${bad.length} bytes`;
+        expect(await openIndexFile(path), which).toEqual(BROKEN);
+        // A page needs the places, each row's own and its title. What is wrong with a word, a search says.
+        expect((await openTitles(path)).ok, which).toBe(![0, 4, 5].includes(at));
       }
     }
   });
@@ -586,6 +642,7 @@ describe('F5 a file that is not a whole index of this format', () => {
       ]) {
         rewrite(path, { ...parts, facts: { ...parts.facts, [list]: bad } });
         expect(await openIndexFile(path), `${list}, ${bad.length} bytes`).toEqual(BROKEN);
+        expect(await openTitles(path), `${list}, ${bad.length} bytes`).toEqual(BROKEN);
       }
     }
   });
@@ -616,6 +673,16 @@ describe('F5 a file that is not a whole index of this format', () => {
     for (const at of [3, 4, 5, 6, 7, 499]) expect(await itemsAt([at]), `${at}`).toEqual(BROKEN);
   });
 
+  it('is refused when its first list has no places', async () => {
+    const parts = partsOf(path);
+    for (const json of ['{"words":["phare"]}', '{}', '"places":', 'null']) {
+      const matcher = parts.matcher.with(0, gzipSync(json));
+      rewrite(path, { ...parts, matcher });
+      for (const open of [openIndexFile, openTitles])
+        expect(await open(path), json).toEqual(BROKEN);
+    }
+  });
+
   it('is refused when a row of the matcher has no title: found as it opens, not in a search', async () => {
     const parts = partsOf(path);
     const { matcher } = parts;
@@ -624,6 +691,7 @@ describe('F5 a file that is not a whole index of this format', () => {
       const list = gzipSync(bytesOf(positions.with(300, bad)));
       rewrite(path, { ...parts, matcher: matcher.with(5, list) });
       expect(await openIndexFile(path), `${bad}`).toEqual(BROKEN);
+      expect(await openTitles(path), `${bad}`).toEqual(BROKEN);
     }
   });
 

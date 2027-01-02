@@ -146,7 +146,7 @@ export const LIST_MARKERS = {
   'dub-ar': [
     ...['Dub', 'Dubs', 'Dubbed', 'Dubbing'],
     ...['Doublé', 'Doublés', 'Doublée', 'Doublées', 'Doublage', 'Doublages'],
-    ...['مدبلج', 'مدبلجين', 'دبلجة', 'دوبلاج'],
+    ...['مدبلج', 'مدبلجين', 'دبلجة', 'دوبلاج', 'دوبلة'],
   ],
   other: [
     ...['Not subtitled', 'No subtitles', 'Without subtitles', 'Non sous-titré', 'Non sous-titrés'],
@@ -158,13 +158,17 @@ export const LIST_MARKERS = {
   ],
 } as const;
 
+type WordsOf = Readonly<Partial<Record<OriginGroup, readonly string[]>>>;
+
 /**
  * "Dubbed" in the other languages. Each is written for those who hear that language, so it says where the
  * titles weren't made, as `FR | Doublé` does: `TR | Dublaj` isn't Turkish. Only words that mean nothing
- * else. Two are in two languages: `Dublaj` is Romanian too (`RO | Dublaj` stays "other"), and `Dubbing`,
- * which Polish has, is above with the English ones (`AR | Italian Dubbing` is Italian).
+ * else. Three are in two languages: `Dublaj` is Romanian too (`RO | Dublaj` stays "other"); `Dubbing`,
+ * which Polish has, is above with the English ones (`AR | Italian Dubbing` is Italian); and the Persian
+ * `دوبله` is the Arabic `دوبلة` once its last letter is plain, so it is Persian with the word after it
+ * alone.
  */
-export const DUBBED_INTO = {
+const DUBBED_INTO: WordsOf = {
   turkish: ['Dublaj', 'Dublajlı', 'Dublajli'],
   spanish: ['Doblado', 'Doblada', 'Doblados', 'Dobladas', 'Doblaje'],
   other: [
@@ -176,9 +180,34 @@ export const DUBBED_INTO = {
     ...['Sinhronizovano', 'Sinhronizovani', 'Sinkronizirano', 'Sinkronizirani', 'Sinhronizirano'],
     ...['Dubbad', 'Dubbade', 'Dubbat', 'Dubbet', 'Дубляж', 'Дублированный', 'Дублированные'],
     ...['Μεταγλωττισμένα', 'Μεταγλωττισμενα', 'Μεταγλωττισμένες', 'Μεταγλωττισμενες'],
-    ...['دوبله', 'מדובב', 'מדובבים'],
+    ...['دوبله فارسی', 'دوبله شده', 'מדובב', 'מדובבים'],
   ],
-} as const satisfies Readonly<Partial<Record<OriginGroup, readonly string[]>>>;
+};
+
+/** "Subtitled" in the other languages, which is what one reads there, as `FR | VOSTFR` is. */
+const SUBTITLED_IN: WordsOf = {
+  turkish: ['Altyazı', 'Altyazılı', 'Altyazili', 'Alt yazılı'],
+  spanish: [
+    ...['Subtitulado', 'Subtitulada', 'Subtitulados', 'Subtituladas', 'Subtítulo', 'Subtítulos'],
+    'VOSE',
+  ],
+  other: [
+    ...['Untertitel', 'Untertiteln', 'Untertitelt', 'Untertitelte', 'OmU'],
+    ...['Ondertiteld', 'Ondertitelde', 'Ondertiteling', 'Ondertitels'],
+    ...['Sottotitolato', 'Sottotitolata', 'Sottotitolati', 'Sottotitolate', 'Sottotitoli'],
+    ...['Legendado', 'Legendada', 'Legendados', 'Legendadas', 'Legendas'],
+    ...['Subtitrat', 'Subtitrată', 'Subtitrate', 'Subtitrare', 'Subtitrari', 'Me titra'],
+    ...['Napisy', 'Z napisami', 'Titulky', 'S titulkami', 'Titulkami', 'Feliratos', 'Felirattal'],
+    ...['Titlovano', 'Titlovani', 'Titlovi', 'Titlovima', 'Sa prevodom', 'S prijevodom'],
+    ...['Textad', 'Textade', 'Undertexter', 'Undertekst', 'Undertekster', 'Tekstitetty'],
+    ...['Субтитры', 'Субтитрами', 'Субтитри', 'Υπότιτλοι', 'Υποτιτλοι', 'Υπότιτλους'],
+    ...['Υποτιτλους', 'Υποτιτλισμένα', 'Υποτιτλισμενα', 'Υποτιτλισμένες', 'Υποτιτλισμενες'],
+    ...['زیرنویس', 'כתוביות'],
+  ],
+};
+
+/** By the tag that each word says beside its language. */
+export const INTO_ANOTHER_LANGUAGE = { sub: SUBTITLED_IN, 'dub-ar': DUBBED_INTO } as const;
 
 const formsOf = ({ fr = '', en = '', ar = '', asIs = '', phrases = [] }: People) =>
   [
