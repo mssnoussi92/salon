@@ -222,6 +222,14 @@ export function measureBudgets(
       .filter((file) => /\.m?js$/.test(file) && !words.includes(file))
       .map((file) => [file, readFileSync(join(dir, file), 'utf8')]),
   );
+  // The data worker's bundle names its files with a hash: one that is the page's too is there twice, and
+  // nobody asks for the second (hls.js's worker, CHORE-BUDGET-3).
+  for (const [file, text] of texts) {
+    const plain = file.replace(/-[\w-]{8}(?=\.js$)/, '');
+    if (plain !== file && texts.get(plain) === text) {
+      problems.push(`${file}: the same file as ${plain}, which the page asks for`);
+    }
+  }
   const holds = (files: readonly string[], text: string) =>
     files.some((file) => texts.get(file)?.includes(text) === true);
   const workerParts: Measure[] = [];

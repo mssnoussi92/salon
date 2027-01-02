@@ -254,6 +254,18 @@ describe('the names of the files (CHORE-BUDGET-3)', () => {
   });
 });
 
+describe('a file that is there twice (CHORE-BUDGET-3)', () => {
+  it('is refused: the page’s bundle and the data worker’s can each write one, under two names', () => {
+    writeBuild();
+    write({ 'assets/engine.js': 'the same', 'assets/engine-AbC1dE2f.js': 'the same' });
+    expect(measured().problems).toEqual([
+      'assets/engine-AbC1dE2f.js: the same file as assets/engine.js, which the page asks for',
+    ]);
+    write({ 'assets/engine-AbC1dE2f.js': 'another one' });
+    expect(measured().problems).toEqual([]);
+  });
+});
+
 describe('the parts that load with their screens (CHORE-SIZE-17)', () => {
   const root = new URL('../', import.meta.url);
 
