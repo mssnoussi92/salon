@@ -3,8 +3,10 @@
 import type { IndexId } from '@salon/core/domain';
 import type { LogFields } from '@salon/core/ports';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { FILL_AGAIN_MS } from '../search-index/fill-file.ts';
 import type { IndexFile } from '../search-index/types.ts';
-import { createPasses } from './passes.ts';
+import { SERVES_DAYS } from './answer.ts';
+import { createPasses, MOST_FILLED_MS } from './passes.ts';
 import type { BrokenOff, StartStretch, StretchInput } from './run-stretch.ts';
 import type { StretchCounts, StretchEnd } from './stretch.ts';
 import { testClock, TOKEN } from './tmdb.test-support.ts';
@@ -411,6 +413,34 @@ it('a file whose facts nothing could take out for 10 days is removed (US-73 AC4)
   await end('broken-off');
   expect([...files.keys()]).toEqual([B]);
 });
+
+it('a night that fails removes no file: it is written again two nights before (US-73 AC4)', () => {
+  // And with the 170 days that a fact has at most on its first day there, none is there for 180.
+  expect(SERVES_DAYS * DAY + MOST_FILLED_MS).toBe(180 * DAY);
+  expect(MOST_FILLED_MS - FILL_AGAIN_MS).toBe(2 * DAY);
+});
+
+it.each<[string, StretchEnd | BrokenOff]>([
+  ['its answers saved', endOf({ why: 'stopped' })],
+  ['or not in time', 'broken-off'],
+])(
+  'after days without the server, a build that stops the first stretch removes no file: %s',
+  async (_, stopped) => {
+    const { files, passes, started, end } = setup({ indexes: [A, B] });
+    for (const [indexId, file] of files) files.set(indexId, { ...file, filledAt: NOON - 12 * DAY });
+    passes.open();
+    const isPaused = passes.pause();
+    await end(stopped);
+    await isPaused;
+    expect([...files.keys()]).toEqual([A, B]);
+    // The next one, right after the build, writes them again; the one that it couldn't is removed.
+    passes.resume(A);
+    expect(started).toHaveLength(2);
+    files.set(A, { ...(files.get(A) as IndexFile), filledAt: NOON });
+    await end();
+    expect([...files.keys()]).toEqual([A]);
+  },
+);
 
 it('so is one whose facts are of a day to come: the clock was wrong', async () => {
   const { files, passes, end } = setup({ indexes: [A, B] });

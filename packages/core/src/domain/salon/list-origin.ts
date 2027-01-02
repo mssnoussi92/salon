@@ -23,6 +23,7 @@ import { withPlainLetters } from '../language/plain-letters.ts';
 import { CONTENT_LANGUAGE_RULES } from '../language/rules.ts';
 import type { CountryId } from './about.ts';
 import {
+  DUBBED_INTO,
   languagePhrases,
   LIST_MARKERS,
   peoplePhrases,
@@ -66,6 +67,11 @@ interface Tables {
 const tableOf = (phrases: readonly OriginPhrase<string>[]): PhraseTable =>
   phraseTable(phrases.map(({ words, says }) => ({ words, tag: 'other', text: '', place: says })));
 let compiled: Tables | undefined;
+/** `tableOf`'s, but for the tag: a marker like the others, that says whose language one hears. */
+const dubbedPhrases = () =>
+  Object.entries(DUBBED_INTO).flatMap(([place, words]) =>
+    phrasesOf({ 'dub-ar': words }).map((phrase) => ({ ...phrase, place })),
+  );
 const tables = (): Tables =>
   (compiled ??= {
     markers: phraseTable([
@@ -76,6 +82,7 @@ const tables = (): Tables =>
         'dub-ar': LIST_MARKERS['dub-ar'].flatMap(withAnd),
         other: LIST_MARKERS.other.flatMap(withAnd),
       }),
+      ...dubbedPhrases(),
     ]),
     peoples: tableOf(peoplePhrases()),
     languages: tableOf(languagePhrases()),
@@ -105,6 +112,7 @@ function readWords(name: string) {
   const reading = startReading(withPlainLetters(name), CONTENT_LANGUAGE_RULES);
   scan('marker', markers, reading);
   const marks = new Set(reading.matched.map(({ tag }) => tag));
+  const dubbedInto = ORIGIN_GROUPS.filter((group) => reading.places.has(group));
   const saidBy = (table: PhraseTable): readonly string[] => {
     reading.places.clear();
     scan('word', table, reading);
@@ -114,6 +122,7 @@ function readWords(name: string) {
   return {
     isSubtitled: marks.has('sub'),
     isDubbed: marks.has('dub-ar'),
+    dubbedInto,
     peoples: ORIGIN_GROUPS.filter((group) => said.includes(group)),
     places: said.filter(isPlace),
     languages: saidBy(languages) as readonly OriginGroup[],
@@ -149,7 +158,8 @@ function groupsSaid(
  *   `AR | English` is English.
  * - A list with subtitles is neither in Arabic nor in French: that is what one reads (`FR | VOSTFR`).
  *   A dubbed one isn't in Arabic, nor in the French or the English that it says: that is what one hears
- *   (`AR | DUBBED`, `FR | Doublé`). One that is foreign by its name isn't Arabic either (OD-34).
+ *   (`AR | DUBBED`, `FR | Doublé`). Nor is it of the language that its word for "dubbed" is in, whatever
+ *   else it says (`TR | Türkçe Dublaj`). One that is foreign by its name isn't Arabic either (OD-34).
  */
 export function originOfList(name: string, kind: CatalogueKind): ListOrigin {
   const { langTags: tags, reading } = readName(name, kind);
@@ -161,6 +171,7 @@ export function originOfList(name: string, kind: CatalogueKind): ListOrigin {
   if (isSubtitled) notIn.add('fr');
   const isIntoArabic = tags.includes('ar') || tags.includes('dub-ar');
   if (isDubbed && !isIntoArabic) for (const group of groupsOfTags(tags)) notIn.add(group);
+  for (const group of words.dubbedInto) notIn.add(group);
 
   const said = groupsSaid(name, kind, words.peoples);
   const places = new Set<ArabPlace>([

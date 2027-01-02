@@ -56,7 +56,7 @@ A list says in which language one can watch a film; the owner wants it where it 
   - Countries outside the Arab world change nothing: Tunisia with France is Tunisian.
   - **No country:** the one that its list's name says (§3, 3). Else "Arabic" alone.
 - **The fallback, when TMDB isn't sure of the title or hasn't been asked yet: its lists' names.** Arabic, French and English by the language tags as today; Turkish, Asian, Indian and Spanish by a few words and codes of the same rules (`TR`, `Turkish`, `كوري`, `Bollywood`…). A country or a people that the name says, in French, English or Arabic, goes before the list's own language: `FR | Séries turques` is Turkish, `Films Egypt` Arabic and Egyptian. Then a language in a word before one in a code: `AR | English` is English. Two lists that say two groups: in both. No list says one: the mark in the title's own name does (`EN - …`), as its chips have it. Nothing said: no origin, and the title is under "Language not said".
-  - **A list with subtitles, one dubbed into Arabic, or one whose name says "foreign" never makes a title Arabic** (OD-34): it is in the other group that the name says, else in none. So is a list that says Arabic and another origin (`AR | Turkish`): Turkish. One such list, or a mark in the title's own name, is enough: another list (`AR | New`) doesn't make the title Arabic then. With subtitles it isn't French either: `FR | VOSTFR` says what one reads. Dubbed, it isn't in the language that it says: `FR | Doublé` is in no group.
+  - **A list with subtitles, one dubbed into Arabic, or one whose name says "foreign" never makes a title Arabic** (OD-34): it is in the other group that the name says, else in none. So is a list that says Arabic and another origin (`AR | Turkish`): Turkish. One such list, or a mark in the title's own name, is enough: another list (`AR | New`) doesn't make the title Arabic then. With subtitles it isn't French either: `FR | VOSTFR` says what one reads. Dubbed, it isn't in the language that it says, nor in the one that its word for "dubbed" is in: `FR | Doublé` and `TR | Dublaj` are in no group, and `TR | Korean Dublaj` is Asian.
   - **Known limit:** most films of a list `FR | ACTION` are dubbed American ones. TMDB knows nearly all of these; one that it doesn't know stands under French.
 - **Dubbed and subtitled lists keep their places.** "Subtitled" and "Dubbed into Arabic" answer another question, what one can watch, and stay entries of their own. In the groups above, such a copy is where its film was made, and **"available in French" and "available in Arabic" are filters by the copies' language** (the tags of today).
 - **One rule still holds everything:** each title that the household sees is in at least one of these groups or under "Language not said", and one that it hides is in none. Switching a language off hides its lists, as today; it hides no group.
@@ -100,19 +100,22 @@ Adult (only when the household shows it) · Provider's categories
 - **The Arab countries are rows under the open entry,** a filter, and not an entry each (the owner's answer for the general channels, OD-30 item 1; the same here for every Arabic entry). PR 2b builds it.
 - The very first opening lands on the first entry of the household's first language; later, on the last one (05 J10).
 
-**Films and series, once the indexes know the origins** *(AM-77; the screens' own design, in 05, comes before their code)*:
+**Films and series, once the indexes know the origins** *(AM-77; the screens are in [05 §4.7.1](../05-ux-design.md), and this sketch follows them since AM-79)*:
 
 ```
-Favourites · Top 500 · the household's own filters (US-64)
-ARABIC                  2027 · 2026 · … · 2020 · 2010-2019 · 2000-2009 · …   · Year not known
-                        Egyptian · Tunisian · Khaliji · Syrian and Lebanese: rows under the open entry, as the countries are
+Favourites · Top 500 · the household's own filters (US-64) · Filters
+ARABIC                  All years · Best rated · 2027 · 2026 · … · 2020 · 2010-2019 · 2000-2009 · …   · Year not known
+   Egyptian · Tunisian · Khaliji · Syrian and Lebanese       under Arabic in the list of the languages, each with the same rows
 FRENCH, ENGLISH, TURKISH, ASIAN, INDIAN, SPANISH, OTHER      the same, without the regions
+ALL LANGUAGES           the same, without Best rated: the Top 500 is it
 SUBTITLED, DUBBED INTO ARABIC, LANGUAGE NOT SAID
 what no year and no genre says: Ramadan, platforms, collections, 4K, concerts, sport, TV programmes
 Adult (only when the household shows it) · Provider's categories
 ```
 - **The language first, then the year.** One language at a time is open on the rail, chosen with Left as above; the order of the three first is the household's setting, the others follow in this order.
-- **The genre, the rating and "available in" are filters** of the open entry, no longer entries: one filter row, whose choice stays when the year changes.
+- **With a single saved account too** *(AM-79)*: this rail needs the home server and a sorted index, not two accounts. Without them that household has its provider's categories, as today.
+- **The regions are in the list of the languages,** not under each year *(AM-79)*: under an open year they would put four rows between it and the next. So each has its years and its best rated. Live TV's countries stay under the open entry (OD-30).
+- **The genre, the rating and "available in" are filters** of the whole rail, no longer entries: one filter row, whose choice stays when the year or the language changes. While one is on, the entries that only a list's name makes aren't there: nothing says the genre of their titles *(AM-79)*.
 - **An entry without a title isn't there,** whatever filter is on: the indexes count all of them in one answer (§6.1). What appears or goes while the pass runs does so at the next opening, as AM-71 says.
 - **More than twelve entries a language,** on purpose: eight years and about eight decades. They are in the order of time, so one knows where to go.
 - **Live TV keeps the rail above, unchanged.** So do films and series without the home server, without a key, or while their indexes have no origins yet: §1's groups and themes from the names, and the three years.

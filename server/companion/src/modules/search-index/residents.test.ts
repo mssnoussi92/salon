@@ -1,4 +1,4 @@
-// The indexes that stay in memory (CMP-03b, R1 to R12; DESIGN.md §12; ADR-0011 §6), on real files.
+// The indexes that stay in memory (CMP-03b, R1 to R13; DESIGN.md §12; ADR-0011 §6), on real files.
 // Invented names only.
 import { once } from 'node:events';
 import { chmodSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -8,7 +8,7 @@ import { Worker } from 'node:worker_threads';
 import type { IndexId } from '@salon/core/domain';
 import type { LogFields } from '@salon/core/ports';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { item, putIndex, searchFor } from './index.test-support.ts';
+import { item, putIndex, searchFor, sortIndex } from './index.test-support.ts';
 import { indexFileOf, openIndexFile, type OpenIndex } from './index-file.ts';
 import { createIndexFiles } from './index-files.ts';
 import { createResidents, RESIDENT_BYTES } from './residents.ts';
@@ -127,6 +127,22 @@ describe('the indexes in memory', () => {
     expect(await residents.use(A, names)).toEqual(['Phare Un']);
     await put(A, 'Phare Deux', 2);
     expect(await residents.use(A, names)).toEqual(['Phare Deux']);
+    expect(opened()).toBe('aa');
+    expect(residents.count()).toBe(1);
+  });
+
+  it('R13 a file that got the rail’s two lists, and not one fact, is read again too', async () => {
+    await put(A, 'Phare', 1);
+    const { residents, opened } = residentsOf();
+    const isSorted = ({ rail }: OpenIndex) =>
+      Promise.resolve({ ok: true as const, value: rail()?.isSorted });
+    expect(await residents.use(A, isSorted)).toBe(false);
+    // Neither date of the file says it: `builtAt` is its build's, and no `filledAt` comes of nothing.
+    await sortIndex(files, dir, A);
+    expect(files.get(A)).toMatchObject({ builtAt: 1, filledAt: undefined });
+    for (let times = 0; times < 2; times += 1) {
+      expect(await residents.use(A, isSorted)).toBe(true);
+    }
     expect(opened()).toBe('aa');
     expect(residents.count()).toBe(1);
   });

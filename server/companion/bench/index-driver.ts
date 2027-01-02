@@ -1,13 +1,25 @@
-// How the benchmark uses the companion (QA-15; CMP-03a, CMP-03b, US-64, US-72): over its API, as a
-// device does. It has an index built, then searches it, in French, English and Arabic, and asks it for
-// the titles of smart categories and of Salon's own.
+// How the benchmark uses the companion (QA-15; CMP-03a, CMP-03b, US-64, US-72, US-74): over its API, as
+// a device does. It has an index built, then searches it, in French, English and Arabic, and asks it for
+// the titles of smart categories and of Salon's own, and for the rail of films and series.
 import { once } from 'node:events';
 import { request } from 'node:http';
 import { buffer } from 'node:stream/consumers';
 import { setTimeout as pause } from 'node:timers/promises';
 import { CATALOGUE_KINDS, foldWords, type CatalogueKind } from '@salon/core/domain';
-import type { IndexStatus, SearchRequest, SearchResults, TitlesRequest } from '@salon/core/ports';
-import { parseWith, SearchResultsSchema, TitlesPageSchema } from '@salon/core/schemas';
+import type {
+  IndexStatus,
+  SearchRequest,
+  SearchResults,
+  Shelves,
+  ShelvesRequest,
+  TitlesRequest,
+} from '@salon/core/ports';
+import {
+  parseWith,
+  SearchResultsSchema,
+  ShelvesSchema,
+  TitlesPageSchema,
+} from '@salon/core/schemas';
 import { LAN_HOST } from '../src/env.test-support.ts';
 import type { Account, Companion } from './processes.ts';
 
@@ -166,6 +178,54 @@ export async function askTitles(
     throw new Error(`a page of titles: ${String(items.length)} from ${String(offset)}`);
   }
   return { ms, bytes: answer.byteLength, total };
+}
+
+/** A rail of films or of series, with its filters (US-74). */
+export type AskedRail = Pick<ShelvesRequest, 'kind' | 'where'>;
+export const FILM_RAIL: AskedRail = { kind: 'movie', where: {} };
+/** The rails that are asked for. */
+export const RAILS: readonly AskedRail[] = [
+  FILM_RAIL,
+  { kind: 'movie', where: { ratingMin: 7, genres: ['action', 'comedy'] } },
+  { kind: 'series', where: {} },
+];
+
+/** What stands on a rail: how many titles of each origin there are, year by year. */
+export async function askShelves(
+  companion: Companion,
+  indexId: string,
+  asked: AskedRail,
+  hidden: Hidden,
+): Promise<Answered & { readonly rail: Shelves }> {
+  const body: ShelvesRequest = {
+    ...asked,
+    excludeCategoryIds: hidden[asked.kind] ?? [],
+    includeAdultItems: false,
+  };
+  const from = performance.now();
+  const answer = await ask(companion, `index/${indexId}/shelves`, body);
+  const ms = performance.now() - from;
+  const rail = parseWith(ShelvesSchema, JSON.parse(answer.toString('utf8')));
+  if (!rail.ok) throw new Error(`a rail: ${answer.toString('utf8', 0, 200)}`);
+  return { ms, bytes: answer.byteLength, rail: rail.value };
+}
+
+/**
+ * The entries of a rail of films that are opened, each from its own numbers: a year of a group, a region,
+ * and the Top 500 of an index that the film database has been through.
+ */
+export function openedOn({ shelves }: Shelves): readonly Asked[] {
+  const asked: Asked[] = [];
+  const open = (where: Asked['where'], more: Partial<Asked> = {}): void => {
+    asked.push({ kind: 'movie', where, ...more });
+  };
+  const group = shelves.find(({ region, years }) => region === undefined && Object.keys(years)[0]);
+  const year = Number(Object.keys(group?.years ?? {})[0]);
+  if (group !== undefined) open({ origins: [group.origin], yearFrom: year, yearTo: year });
+  const region = shelves.find((one) => one.region !== undefined)?.region;
+  if (region !== undefined) open({ origins: ['ar'], regions: [region] });
+  if (shelves.some(({ scored = 0 }) => scored > 0)) open({}, { order: 'top' });
+  return asked;
 }
 
 export const titlesOf = ({ groups }: SearchResults): string[] =>
