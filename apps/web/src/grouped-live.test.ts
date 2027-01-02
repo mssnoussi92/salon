@@ -3,7 +3,7 @@
 // two, let go with the root, and a chunk that didn't load leaves the account in use's Live TV and
 // is tried again. Then the parts over stand-ins (over real ones: ./across-accounts.test.ts).
 // Placeholders only (AGENTS.md rule 2).
-import type { AccountItem, AccountView, TitleCard } from '@salon/core/app';
+import type { AccountItem, AccountView, People, TitleCard } from '@salon/core/app';
 import { capabilityProfileFor } from '@salon/core/capabilities';
 import {
   accountIdFromBytes,
@@ -22,7 +22,7 @@ import {
   type WritableStore,
 } from '@salon/core/ports';
 import { describe, expect, it, vi } from 'vitest';
-import { createGroupedParts, type GroupedParts } from './grouped-live-parts.ts';
+import { createGroupedParts, type GroupedParts, type LoadPeople } from './grouped-live-parts.ts';
 import {
   createGroupedLiveSlot,
   type GroupedLiveDeps,
@@ -33,6 +33,7 @@ import {
 } from './grouped-live.ts';
 import { createSalonChoicesPart } from './salon-choices.ts';
 import type { SalonLiveParts } from './salon-live-parts.ts';
+import type { PeopleHome } from './people-parts.ts';
 import type { SalonIndexes, SalonTitlesParts } from './salon-titles-parts.ts';
 
 const idOf = (byte: number): AccountId => accountIdFromBytes(new Array<number>(16).fill(byte));
@@ -80,7 +81,7 @@ function settingsDb() {
 }
 
 /** The search's indexes. */
-const HOME = {} as SalonIndexes;
+const HOME = {} as SalonIndexes & PeopleHome;
 
 /** The root's parts, with `count` accounts saved: no category is asked for. */
 function deps(count: number) {
@@ -285,6 +286,23 @@ describe('the slot in the first download', () => {
     expect(await slot.live.salon?.()).toBe(live);
   });
 
+  it('the actors (US-75): the parts’ own, with one saved account too, and no other screen changes', async () => {
+    const { given } = deps(1);
+    const actors = { dispose: vi.fn() } as unknown as People;
+    const people = vi.fn(() => Promise.resolve(actors));
+    const parts = { live: {}, languages: {}, people, dispose: vi.fn() } as unknown as GroupedParts;
+    const load = vi.fn<LoadGroupedParts>(() =>
+      Promise.resolve({ createGroupedParts: () => parts }),
+    );
+    const slot = createGroupedLiveSlot(given, load);
+    expect(load).not.toHaveBeenCalled();
+    expect(await slot.people()).toBe(actors);
+    expect(people).toHaveBeenCalledExactlyOnceWith(given.salon.home);
+    expect([slot.across.loaded(), await slot.live.lists()]).toEqual([null, null]);
+    slot.dispose();
+    expect(await slot.people()).toBeNull();
+  });
+
   it('what the household chose about them: one instance for Live TV and Settings, read again after an import', async () => {
     const { given, accounts } = deps(1);
     const loadChoices = vi.fn<LoadSalonChoices>(() => Promise.resolve({ createSalonChoicesPart }));
@@ -329,6 +347,32 @@ describe('the slot in the first download', () => {
 });
 
 describe('the parts', () => {
+  it('load the actors when a page asks (US-75): over the same choices and turns, made once', async () => {
+    const { given } = deps(1);
+    const stop = vi.fn();
+    const actors = { dispose: stop } as unknown as People;
+    const createPeoplePart = vi.fn(() => actors);
+    const load = vi
+      .fn<LoadPeople>(() => Promise.resolve({ createPeoplePart }))
+      .mockImplementationOnce(() => Promise.reject(new TypeError('offline')));
+    const parts = createGroupedParts(given, load);
+    expect(load).not.toHaveBeenCalled();
+    warnings.length = 0;
+    expect(await parts.people(given.salon.home)).toBeNull();
+    expect(warnings).toEqual(['the actors did not load']);
+    const both = [parts.people(given.salon.home), parts.people(given.salon.home)];
+    expect(await Promise.all(both)).toEqual([actors, actors]);
+    const { languages, turns } = parts;
+    expect(createPeoplePart).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ maxCategoryBytes: given.device.profile.limits.maxCategoryBytes }),
+      { languages, turns },
+      HOME,
+    );
+    parts.dispose();
+    expect(stop).toHaveBeenCalledOnce();
+    expect(await parts.people(given.salon.home)).toBeNull();
+  });
+
   it('make the lists and the library over every library’s choices, and ask nothing by themselves', () => {
     const { given } = deps(2);
     const parts = createGroupedParts(given);

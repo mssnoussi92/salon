@@ -38,10 +38,11 @@ import {
   type TitlesRequest,
 } from '../../ports/index.ts';
 import { TITLES } from '../smart/smart-titles.test-support.ts';
+import { TITLES_JOIN } from '../smart/titles-join.ts';
 import type { TestGrouped } from '../sources/grouped-live.test-support.ts';
 import { createIndexEntries } from './index-entries.ts';
 import { createSalonEntryTitles, type SalonEntryTitlesDeps } from './entry-titles.ts';
-import { setupTitles, type Panel } from './titles.test-support.ts';
+import { setupTitles, type Panel, type Title } from './titles.test-support.ts';
 
 const SALON: ServerCapabilities = {
   ...TITLES,
@@ -172,6 +173,7 @@ export async function setupIndexed(
       ? {
           byIndex: (kind, t, rail) =>
             createIndexEntries(kind, {
+              join: TITLES_JOIN,
               ...t.deps,
               rail,
               indexes: indexesOf(t),
@@ -222,9 +224,11 @@ export async function setupIndexed(
       const themes: readonly ThemeId[] = category?.about?.themes ?? [];
       const byName = themes.flatMap((theme): readonly GenreId[] => GENRES_OF[kind][theme] ?? []);
       const saidByList = originOfList(name, kind);
-      return list.map((one, place) => {
-        const title =
-          typeof one === 'string' ? { id: String((at + 1) * 1_000 + place + 1), name: one } : one;
+      const given = list.map((one, place) =>
+        typeof one === 'string' ? { id: String((at + 1) * 1_000 + place + 1), name: one } : one,
+      );
+      const isOurs = (one: Exclude<Title, string>): boolean => (one.only ?? kind) === kind;
+      return given.filter(isOurs).map((title: Exclude<Title, string>) => {
         const { year = titleOf(title.name).year ?? category?.about?.years[0] } = title;
         const langTags: LangTag[] = [...(category?.langTags ?? []), ...(title.langTags ?? [])];
         const isSorted = sorted.includes(n);
@@ -420,6 +424,7 @@ export async function setupIndexed(
   };
 
   const cards = createSalonEntryTitles({
+    join: TITLES_JOIN,
     ...t.deps,
     rails: s.rails,
     playback: s.playback,

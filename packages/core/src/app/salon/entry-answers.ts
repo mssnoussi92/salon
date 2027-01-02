@@ -33,9 +33,10 @@ import { adultIn, isShown } from '../search/shown.ts';
 import type { AccountIndexes, IndexRef } from '../search/types.ts';
 import { isSameIndex, type AccountPage, type AskedAccount } from '../smart/account-titles.ts';
 import { askedAccounts } from '../smart/household.ts';
+import type { AsksPage } from '../smart/index-pages.ts';
+import type { TitlesJoin } from '../smart/titles-join.ts';
 import type { AccountItem, AccountsView, CategoryGroup, TitleKind } from '../sources/types.ts';
 import { TOO_OFTEN } from './asked-often.ts';
-import { createIndexPages, type AsksPage } from './origins/index-pages.ts';
 import type { OriginRails } from './origins/types.ts';
 import { requestByOrigin, requestOf, type EntryQuestion, type EntryRequest } from './questions.ts';
 import type { ReadingDeps } from './reading.ts';
@@ -52,6 +53,8 @@ export interface EntryAnswersDeps extends Pick<
   readonly indexes: Pick<AccountIndexes, 'refOf'>;
   readonly capabilities: CompanionClient['capabilities'];
   readonly index: Pick<CompanionClient['index'], 'titles'>;
+  /** It loads after the rest (../smart/titles-join.ts). */
+  readonly join: TitlesJoin;
   /** What the rail by where films were made has learnt of the accounts (./origins). */
   readonly origins?: Readonly<
     Record<TitleKind, Pick<OriginRails, 'haveSameLists' | 'isSorted' | 'hasTitles'>>
@@ -205,7 +208,7 @@ export function createEntryAnswers(
       /** Whose index gave the first page: the others may have been built at another time. */
       let giving: AccountId | undefined;
       const inOrder =
-        what.from === undefined ? undefined : createIndexPages(what.from.order === 'top');
+        what.from === undefined ? undefined : deps.join.createIndexPages(what.from.order === 'top');
       const isSorted = (id: AccountId): boolean => deps.origins?.[kind].isSorted(id) === true;
       /** One that the film database has been through answers better for all. */
       const inTurn =

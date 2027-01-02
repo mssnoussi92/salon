@@ -12,6 +12,8 @@
 //   minute when the person leaves the film or the episode. The player's state says when. And a series
 //   in two accounts: what the player asks of the other one's list.
 // - Movies' and Series' open entry with one card for each title (US-71), one entry for the two;
+// - the actors (US-75), over the same choices and turns: a chunk of its own, loaded from here
+//   (./people-parts.ts) so that the first download names none of it.
 // In one chunk: they share most of their code, and each reads nothing until a screen asks. Nothing
 // here logs a nickname, a host, a title or an AccountId.
 import {
@@ -46,6 +48,7 @@ import {
   type LibraryLanguages,
   type LibraryLanguagesDeps,
   type LeftDeps,
+  type People,
   type TitleCard,
   type TitleCards,
   type TitleKind,
@@ -53,6 +56,7 @@ import {
 import type { TogetherLists } from '@salon/ui';
 import type { ReadableStore } from '@salon/core/ports';
 import { copyChoice, type CopyChoiceDeps } from './copy-choice.ts';
+import type { PeopleHome, PeoplePartDeps } from './people-parts.ts';
 
 export interface GroupedPartsDeps
   extends
@@ -111,10 +115,27 @@ export interface GroupedParts {
   readonly languages: LibraryLanguages;
   /** The turns at the pool all of this takes, and Search with it. */
   readonly turns: GroupedLiveDeps['turns'];
+  /**
+   * The actors, made once, over the search's indexes (`home`). Null when one of the two didn't load: the
+   * next page tries again. Never rejects.
+   */
+  people(home: () => Promise<PeopleHome>): Promise<People | null>;
   dispose(): void;
 }
 
-export function createGroupedParts(deps: GroupedPartsDeps): GroupedParts {
+/** The actors' chunk; a test gives its own. */
+export type LoadPeople = () => Promise<{
+  readonly createPeoplePart: (
+    deps: PeoplePartDeps,
+    parts: Pick<GroupedParts, 'languages' | 'turns'>,
+    home: PeopleHome,
+  ) => People;
+}>;
+
+export function createGroupedParts(
+  deps: GroupedPartsDeps,
+  loadPeople: LoadPeople = () => import('./people-parts.ts'),
+): GroupedParts {
   const { accounts, account, catalogues, records, clock, log } = deps;
   const languages = createLibraryLanguages({
     languages: deps.languages,
@@ -155,10 +176,11 @@ export function createGroupedParts(deps: GroupedPartsDeps): GroupedParts {
     clock,
     log,
   });
+  const { maxCategoryBytes } = deps.device.profile.limits;
   const ofLists = createTitleCards({
     ...shared,
     titles,
-    limits: { ...CARD_LIMITS, maxCopies: maxCopiesOf(deps.device.profile.limits.maxCategoryBytes) },
+    limits: { ...CARD_LIMITS, maxCopies: maxCopiesOf(maxCategoryBytes) },
   });
   const titleCards: TitleCards = {
     ...ofLists,
@@ -173,6 +195,8 @@ export function createGroupedParts(deps: GroupedPartsDeps): GroupedParts {
   });
   const choice: CopyChoiceDeps = { ...deps.device, takingPart: deps.view.takingPart };
   const stopFollowing = followLeft({ playback, memory, library: cards });
+  let people: People | undefined;
+  let isOver = false;
   return {
     live,
     titles,
@@ -205,7 +229,26 @@ export function createGroupedParts(deps: GroupedPartsDeps): GroupedParts {
     episodes,
     languages,
     turns,
+    async people(home) {
+      try {
+        const [chunk, from] = await Promise.all([loadPeople(), home()]);
+        if (isOver) return null;
+        people ??= chunk.createPeoplePart(
+          { ...deps, maxCategoryBytes },
+          { languages, turns },
+          from,
+        );
+        return people;
+      } catch (caught) {
+        log.warn('the actors did not load', {
+          kind: caught instanceof Error ? caught.name : typeof caught,
+        });
+        return null;
+      }
+    },
     dispose() {
+      isOver = true;
+      people?.dispose();
       stopFollowing();
       stopTogether();
       titleCards.forget();

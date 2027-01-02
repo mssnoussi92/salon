@@ -839,6 +839,53 @@ describe('the server had its build of the day (US-72, OD-30)', () => {
   });
 });
 
+describe('whether an account’s index can be made (US-75)', () => {
+  const canBe = (t: ReturnType<typeof setupIndexes>): boolean[] =>
+    ALL.map((one) => t.indexes.canBeMade(one));
+
+  it('nobody has refused it: also before anybody asks, and while a film plays', async () => {
+    const t = setupIndexes();
+    expect(canBe(t)).toEqual([true, true, true]);
+    expect(t.indexes.canBeMade(id(9))).toBe(false);
+    t.indexes.follow(ALL);
+    await t.time.run(10 * SECOND);
+    t.playback.set(PLAYING);
+    await t.time.run(SECOND);
+    expect(canBe(t)).toEqual([true, true, true]);
+  });
+
+  it('a refused one can’t, after the screen has closed too, until it is asked for again', async () => {
+    const t = setupIndexes();
+    t.companion.refusals.set(1, 'AUTH_REFUSED');
+    t.indexes.follow(ALL);
+    await t.time.run(10 * SECOND);
+    expect(canBe(t)).toEqual([false, true, true]);
+    t.indexes.leave();
+    expect(canBe(t)).toEqual([false, true, true]);
+    t.companion.refusals.clear();
+    await t.time.run(HOUR);
+    t.indexes.follow(ALL);
+    await t.time.run(2 * BUILT);
+    expect(canBe(t)).toEqual([true, true, true]);
+  });
+
+  it('a silent home server has refused nothing; a server that had its build of the day has', async () => {
+    const silent = setupIndexes();
+    silent.companion.losesAnswers = true;
+    silent.indexes.follow(ALL);
+    await silent.time.run(MINUTE);
+    expect(silent.phases()).toEqual(['gave-up', 'gave-up', 'gave-up']);
+    expect(canBe(silent)).toEqual([true, true, true]);
+
+    const used = setupIndexes();
+    used.companion.serverOf = () => 1;
+    used.companion.days.set(1, used.time.clock.now());
+    used.indexes.follow([id(1)], { by: 'section' });
+    await used.time.run(MINUTE);
+    expect(canBe(used)).toEqual([false, true, true]);
+  });
+});
+
 describe('is there a companion? (DESIGN.md §4)', () => {
   it('I20 is asked when Search opens while it is null, then 30 s after each answer; never while Search is closed, never two at once', async () => {
     const t = setupIndexes({ capabilities: null });
