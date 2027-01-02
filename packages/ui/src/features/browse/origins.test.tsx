@@ -456,6 +456,26 @@ describe('the wishes of the design, one key at a time from the first poster, Ara
     expect(b.heading()).toBe(`${lands} · 80 ${kind === 'movie' ? 'films' : 'series'}`);
   });
 
+  it('a comedy from last year available in Arabic: 15; the next year with the same filters: 3', async () => {
+    const fake = answered({ start: '2027', facts: { availableIn: ['ar', 'fr'] } });
+    leaves(fake, fake.id('all', '2027'), 'ar', 21);
+    leaves(fake, fake.id('all', '2027'), 'comedy ar', 2);
+    leaves(fake, fake.id('all', '2026'), 'comedy ar', 6);
+    leaves(fake, fake.id('all', '2025'), 'comedy ar', 7);
+    const b = await start(fake);
+    const keys: Key[] = [
+      ...(['left', 'left', 'up', 'right'] as const),
+      ...(['up', 'up', 'ok', 'up', 'ok'] as const),
+      ...(['down', 'down', 'down', 'ok', 'down', 'right'] as const),
+    ];
+    expect(keys).toHaveLength(15);
+    await press(b, ...keys);
+    expect([isOnPoster(b), b.index(), b.heading()]).toEqual([true, 0, '2026 · 6 films']);
+    expect(fake.rail().filters).toEqual(of(['comedy'], null, 'ar'));
+    await press(b, 'left', 'down', 'right');
+    expect([isOnPoster(b), b.index(), b.heading()]).toEqual([true, 0, '2025 · 7 films']);
+  });
+
   it('the same, with a rest on each row: every one that it rests on opens, and the last one is the one', async () => {
     const fake = answered({ start: '2027' });
     const b = await start(fake);
