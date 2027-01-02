@@ -178,6 +178,47 @@ describe('the top line (05 §3.6, §4.4)', () => {
     });
   }
 
+  it.each([960, 1024, 1100, 1280, 1366, 1440, 1920])(
+    'a window of %i px, French: “Tous les comptes” whole, or “Tous” alone, never an ellipsis',
+    async (width) => {
+      await page.viewport(width, 800);
+      const t = await start(
+        [
+          route('/home', writable<Said>({}), { topLevel: true, section: 'home' }),
+          // With its magnifier on the line, as in the app.
+          route('/search', writable<Said>({}), { topLevel: true, section: 'search' }),
+        ],
+        { active: account(LONG_NAME), several: { view: 'all', expiry: null } },
+      );
+      const words = one('accountsWords');
+      const text = words?.firstChild;
+      if (words === null || !(text instanceof Text)) throw new Error('no words');
+      expect(getComputedStyle(words).textOverflow).toBe('clip');
+      const at = box(words);
+      const range = document.createRange();
+      const isSeen = (from: number, to: number): boolean => {
+        range.setStart(text, from);
+        range.setEnd(text, to);
+        const { left, right, top, bottom } = range.getBoundingClientRect();
+        return (
+          left >= at.left - 0.5 &&
+          right <= at.right + 0.5 &&
+          top >= at.top - 1 &&
+          bottom <= at.bottom + 1
+        );
+      };
+      expect(isSeen(0, 'Tous'.length)).toBe(true);
+      const isWhole = isSeen(0, text.length);
+      // At 1,366 the words stop before the lamp's light (05 §2.12).
+      expect(isWhole).toBe(![960, 1366].includes(width));
+      // All of the rest is under the line, out of sight, not a part of it.
+      range.setStart(text, 'Tous '.length);
+      range.setEnd(text, text.length);
+      expect(range.getBoundingClientRect().top >= at.bottom - 4).toBe(!isWhole);
+      expect(t.accounts()?.getAttribute('aria-label')).toBe('Tous les\u00a0comptes');
+    },
+  );
+
   it.each([959, 800, 799, 600, 412, 360, 320])(
     'a window of %i px keeps one line: the accounts’ icon alone, then the sections’ icons, every key whole',
     async (width) => {

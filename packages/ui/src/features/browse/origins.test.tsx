@@ -64,7 +64,10 @@ const of = (
   ratingMin: OriginFilters['ratingMin'] = null,
   availableIn: OriginFilters['availableIn'] = null,
 ): OriginFilters => ({ genres, ratingMin, availableIn });
-const WAY = liveEn['live.salon.to.provider'];
+/** The rail's last line, which has no room there for its name. */
+const WAY = 'From the provider';
+/** Its name, where it has room: the wall, a screen reader. */
+const WHOLE = liveEn['live.salon.to.provider'];
 const BACK = liveEn['live.salon.to.salon'];
 
 /** Every entry of every place answered, each with the same eighty films. */
@@ -1426,7 +1429,7 @@ describe('the providers’ categories, one step away', () => {
       const b = await (alone ?? start(fake));
       await press(b, 'left', 'left', 'down', 'right', ...times(40, 'down'));
       await rested(b);
-      expect(wall(b)).toEqual([WAY, liveEn['live.salon.way']]);
+      expect(wall(b)).toEqual([WHOLE, liveEn['live.salon.way']]);
       await press(b, 'ok');
       expect(written(b)[0]).toBe(BACK);
       expect(written(b)[1]).toBe(saved === 'one' ? 'Category 1' : 'Westerns');

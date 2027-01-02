@@ -70,7 +70,7 @@ export const liveEn = {
   'live.salon.theme.events': 'Events',
   'live.salon.theme.other': 'Others',
   'live.salon.theme.adult': 'Adult',
-  'live.salon.country.ae': 'United Arab Emirates',
+  'live.salon.country.ae': 'UAE',
   'live.salon.country.bh': 'Bahrain',
   'live.salon.country.dz': 'Algeria',
   'live.salon.country.eg': 'Egypt',
@@ -95,6 +95,8 @@ export const liveEn = {
   'live.late.again': 'Try again',
   'live.salon.lists.all': (count: string) => `Show all (${count})`,
   'live.salon.to.provider': 'Provider’s categories',
+  /** The rail has no room for its name in French: the wall and a screen reader say that one. */
+  'live.salon.to.provider.short': 'From the provider',
   'live.salon.to.salon': 'Salon’s categories',
   /** The TV's wall, with the remote on either of the two rows: they open on OK alone. */
   'live.salon.way': 'Press OK to open them',

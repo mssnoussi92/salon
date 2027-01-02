@@ -50,7 +50,7 @@ export const liveFr = {
   'live.salon.theme.events': 'Événements',
   'live.salon.theme.other': 'Autres',
   'live.salon.theme.adult': 'Adultes',
-  'live.salon.country.ae': 'Émirats arabes unis',
+  'live.salon.country.ae': 'Émirats',
   'live.salon.country.bh': 'Bahreïn',
   'live.salon.country.dz': 'Algérie',
   'live.salon.country.eg': 'Égypte',
@@ -74,6 +74,7 @@ export const liveFr = {
   'live.late.again': 'Réessayer',
   'live.salon.lists.all': (count: string) => `Tout afficher (${count})`,
   'live.salon.to.provider': 'Catégories du fournisseur',
+  'live.salon.to.provider.short': 'Du fournisseur',
   'live.salon.to.salon': 'Catégories de Salon',
   'live.salon.way': 'Appuyez sur OK pour les ouvrir',
   'live.salon.hidden': (name: string) =>

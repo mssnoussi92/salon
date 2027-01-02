@@ -16,7 +16,8 @@ export const headerFr = {
   'header.expired': 'Expiré',
 
   'header.account': (name: string) => `Compte : ${name}`,
-  'header.view.all': 'Tous les comptes',
+  // The space before the last word doesn't break: where the line has no room, "Tous" stands alone.
+  'header.view.all': 'Tous les\u00a0comptes',
   'header.view.showing': (view: string) => `Affichage : ${view}`,
   'header.ends': (whose: string | null, left: string) =>
     `${whose === null ? '' : `« ${whose} » `}se termine dans ${left}`,
