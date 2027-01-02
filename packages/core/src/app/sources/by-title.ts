@@ -47,6 +47,8 @@ export interface OriginFacts {
   readonly facts: ItemMatchFacts | null;
   /** The same of a film or a series as a card reads it; null for a channel. */
   readonly title: ItemMatchFacts | null;
+  /** The words of its name and its title as the index has them: `⁴ᴷ` stays as it is written. */
+  readonly written: readonly string[];
   /** It is marked adult, or one of its categories is. */
   readonly adult: boolean;
 }
@@ -119,7 +121,7 @@ interface TitleQuestion {
 /** What an index answered, before the account's categories are known. */
 export interface TitleHits {
   readonly hits: readonly SearchHit[];
-  /** It may hold more. */
+  /** It may hold more: the answer is full, or the question wasn't the name as its provider writes it. */
   readonly isCut: boolean;
   /** The best match by the names alone; null: none. */
   readonly level: MatchLevel | null;
@@ -143,6 +145,29 @@ interface TitleAnswer {
 const CUT_AT_LETTERS = 24_000;
 const isCutAt = (hits: readonly SearchHit[]): boolean =>
   hits.length >= SEARCH_LIMITS.perKind || JSON.stringify(hits).length >= CUT_AT_LETTERS;
+
+/** A plain letter or digit comes first: what stood before it isn't the word, only its start. */
+const PLAIN_START = /^[a-z0-9\u0600-\u06ff]/;
+
+/**
+ * What the index is asked. It keeps the names as they are written, and a key is plain: `Larkhollow³` has
+ * the key `larkhollow 3`, and no word `3` there. So only the words of the key that the name has as
+ * written, whole or with a raised sign behind: what comes back is more, and the match rules choose. A name with none of them, all in letters
+ * of another style, is asked plain, as others write it: `isWhole` false, one written alike isn't found.
+ */
+function questionOf({
+  facts,
+  title,
+  written,
+}: OriginFacts): { q: string; isWhole: boolean } | null {
+  const key = (title ?? facts)?.key;
+  if (key === undefined) return null;
+  // The `2` of `Larkhollow² (2002)` isn't the start of its year.
+  const has = (word: string) => (one: string) =>
+    one.startsWith(word) && !PLAIN_START.test(one.slice(word.length));
+  const words = key.split(' ').filter((word) => written.some(has(word)));
+  return { q: words.length > 0 ? words.join(' ') : key, isWhole: words.length > 0 };
+}
 
 const isAdultWanted = ({ choices, wanted }: TitleQuestion): boolean =>
   choices.showAdult && wanted.adult;
@@ -175,12 +200,12 @@ export async function askIndex(
   signal: AbortSignal,
 ): Promise<TitleHits | null> {
   const { account, kind, wanted, rules } = question;
-  const words = (wanted.title ?? wanted.facts)?.key;
-  if (words === undefined) return { hits: [], isCut: false, level: null };
+  const asked = questionOf(wanted);
+  if (asked === null) return { hits: [], isCut: false, level: null };
   const answer = await index.search(
     account.id,
     {
-      q: words.slice(0, SEARCH_LIMITS.maxQueryLength),
+      q: asked.q.slice(0, SEARCH_LIMITS.maxQueryLength),
       kinds: [kind],
       excludeCategoryIds: {},
       includeAdultItems: isAdultWanted(question),
@@ -194,7 +219,7 @@ export async function askIndex(
   const tagsOf = (item: ItemSummary): readonly LangTag[] => items.get(item) ?? [];
   const levels = ranked(wanted, [...items.keys()], tagsOf, rules, () => false).map((m) => m.level);
   const level = MATCH_LEVELS.find((one) => levels.includes(one)) ?? null;
-  return { hits, isCut: isCutAt(hits), level };
+  return { hits, isCut: !asked.isWhole || isCutAt(hits), level };
 }
 
 /**

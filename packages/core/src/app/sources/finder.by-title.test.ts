@@ -292,6 +292,46 @@ describe('the finder asks the home server’s index by title (CORE-21)', () => {
     ]);
   });
 
+  it.each([
+    // The home server keeps a name as it is written, and its rules read it plain (CHORE-NAMES-21).
+    ['Larkhollow³ (1992)', 'larkhollow', ['Larkhollow³ (1992)', 'Larkhollow 3 (1992) FR'], 'exact'],
+    ['Le 7ᵉ Phare (1997)', 'le 7 phare', ['Le 7ᵉ Phare (1997)'], 'exact'],
+    // Its year begins with the raised number, and the copy has none.
+    ['Larkhollow² (2002)', 'larkhollow', ['Larkhollow²'], 'likely'],
+    ['Larkhollow¹: Moth (1992)', 'larkhollow moth', ['Larkhollow¹: Moth'], 'likely'],
+  ])('%s: a raised sign hides no copy', async (name, question, copies, level) => {
+    const mine = { ...MINE, vod: [shelf('FR • CINEMA', film(name))] };
+    const films = [...copies, 'Larkhollow (1992)', 'Le 8ᵉ Phare (1997)'].map((one) => film(one));
+    const { t, home } = await setup({
+      accounts: [1, 2],
+      panels: { 1: mine, 2: panel({ vod: [shelf('VOD | FR - ACTION', ...films)] }) },
+    });
+    const [on] = mine.vod;
+    const item = await t.item('movie', String(on?.id), String(on?.items[0]?.id));
+    const [row] = await t.finder.find({ accountId: t.id(1), item }, { mode: 'all' }).done;
+    expect(home.asked).toEqual([`2: ${question}`]);
+    expect(row).toMatchObject({
+      state: 'found',
+      candidates: copies.map((one) => ({ item: { name: one }, level })),
+    });
+  });
+
+  it('a name all in letters of another style is asked plain, and nothing found is "in part"', async () => {
+    const mine = { ...MINE, vod: [shelf('FR • CINEMA', film('ʟᴀʀᴋʜᴏʟʟᴏᴡ (2021)'))] };
+    const [on] = mine.vod;
+    for (const [name, state] of [
+      ['Larkhollow (2021)', 'found'],
+      ['ʟᴀʀᴋʜᴏʟʟᴏᴡ (2021)', 'not-found'],
+    ] as const) {
+      const theirs = panel({ vod: [shelf('VOD | FR - ACTION', film(name))] });
+      const { t } = await setup({ accounts: [1, 2], panels: { 1: mine, 2: theirs } });
+      const item = await t.item('movie', String(on?.id), String(on?.items[0]?.id));
+      const [row] = await t.finder.find({ accountId: t.id(1), item }, { mode: 'all' }).done;
+      expect(row).toMatchObject({ state, ...(state === 'found' ? {} : { partly: true }) });
+      t.close();
+    }
+  });
+
   it('a remake of another year, and another film whose name begins the same, are no copies', async () => {
     const { t, find, originOf } = await setup({
       accounts: [1, 2],

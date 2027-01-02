@@ -1,15 +1,15 @@
-// The matching rules, v2 (ADR-0020 §2.2; OD-14 item 4). DATA: the PO tunes it in a data PR with
+// The matching rules, v3 (ADR-0020 §2.2; OD-14 item 4). DATA: the PO tunes it in a data PR with
 // fixture tests, bumping `dataVersion` (like the content-language rules, ADR-0019 §1). Quality and
 // version words only, already folded; never a real provider's channel or category names (ADR-0001).
 //
-// Left out on purpose: `full` ("Full HD" leaves `full`, but titles use the word too), `vip` and
-// `raw` (packaging words some names keep as part of the channel), and language words such as
-// `french` (titles use them: they are never dropped from a title).
+// Left out on purpose: `vip` (a packaging word that some names keep as part of the channel), and language
+// words such as `french` (titles use them: they are never dropped from a title). What may be a title, or a
+// part of one, goes from a channel's name alone (`live`): a number, and `raw` or `low` at its end.
 import { NAME_RULES } from '../language/words.ts';
 import type { ItemMatchingRules, MatchRules } from './types.ts';
 
 export const MATCH_RULES: MatchRules = {
-  dataVersion: 2,
+  dataVersion: 3,
   qualityWords: [
     'sd',
     'hd',
@@ -34,6 +34,13 @@ export const MATCH_RULES: MatchRules = {
     'backup',
   ],
   versionWords: ['multi', 'vf', 'vff', 'vfq', 'vo', 'truefrench'],
+  qualityPairs: ['full hd', 'ultra hd', 'super hd'],
+  live: {
+    // Not 480, 576 and 720 alone: a list may count as far (`Event 480 HD`, `Event 720 HD`).
+    qualityWords: ['1080', '2160', '3840', '480p', '576p', '3840p', '480i', '576i', '720i'],
+    qualityPairs: ['50 fps', '60 fps', 'h 264', 'h 265'],
+    lastWords: ['raw', 'lq', 'hq', 'low'],
+  },
   yearMin: 1900,
   yearMax: 2099,
 };

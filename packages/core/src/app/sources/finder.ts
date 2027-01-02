@@ -60,6 +60,7 @@
 import {
   categoryKeyOf,
   fail,
+  foldWords,
   itemFactsOf,
   itemKeyOf,
   MATCH_LEVELS,
@@ -220,6 +221,9 @@ interface Look {
   /** The indexes that have answered. */
   indexes(): number;
 }
+
+const writtenOf = ({ name, title }: ItemSummary): readonly string[] =>
+  foldWords(`${name} ${title}`);
 
 const levelOf = (match: Match): number => MATCH_LEVELS.indexOf(match.level);
 
@@ -405,7 +409,9 @@ export function createSourceFinder(deps: SourceFinderDeps): SourceFinder {
       let item: ItemSummary | undefined = origin.item;
       if (origin.episode !== undefined) {
         item = (await catalogue.seriesDetail(origin.episode.seriesId, load)).data.summary;
-        if (item === undefined) return { keys: new Set(), facts: null, title: null, adult: false };
+        if (item === undefined) {
+          return { keys: new Set(), facts: null, title: null, written: [], adult: false };
+        }
         if (item.categoryIds.length === 0) item = { ...item, categoryIds: origin.item.categoryIds };
       }
       const list = await catalogue.categories(kind, load);
@@ -425,6 +431,7 @@ export function createSourceFinder(deps: SourceFinderDeps): SourceFinder {
         keys: originKeys,
         facts: itemFactsOf(item, tags, rules),
         title: kind === 'live' ? null : titleFactsOf(item, tags, rules),
+        written: writtenOf(item),
         adult: item.adult === true || own.some(isAdult),
       };
     } finally {
@@ -822,6 +829,7 @@ export function createSourceFinder(deps: SourceFinderDeps): SourceFinder {
           keys: new Set(),
           facts: itemFactsOf(item, [], rules),
           title: kind === 'live' ? null : titleFactsOf(item, [], rules),
+          written: writtenOf(item),
           adult: item.adult === true,
         };
       }
