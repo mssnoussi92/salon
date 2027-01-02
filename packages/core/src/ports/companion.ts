@@ -433,7 +433,8 @@ export interface CompanionClient {
    *   400. One that it gave, and whom the film database has no more, gets an empty page: no title has
    *   them, which is true.
    * - 429: this device asks the home server too often, whoever it asks about. Nothing is known of them
-   *   nor of the film database: ask again after `retryAfterMs`.
+   *   nor of the film database: ask again after `retryAfterMs`. Photos have a limit of their own, 600 a
+   *   minute, so the faces of a row never use up what the pages need.
    * - 502, or none: the home server itself.
    */
   readonly people: {

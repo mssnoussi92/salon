@@ -17,6 +17,7 @@ The small Node server behind Caddy that answers `/api/*` ([ADR-0010](../../docs/
 | `POST /api/v1/index/:indexId/shelves` | A `ShelvesRequest`: 200 with `Shelves`, how many films, or series, are in each group of origin, region and year (`US-74`); 404 as for the titles |
 | `POST /api/v1/index/:indexId/cast` | `{ kind, itemId }`: 200 with a `Cast`, who plays in that title (`people`, `US-75`), asked of the film database at that moment; 404 as for the titles; 503 while it is silent, with `Retry-After` when it says how long |
 | `GET /api/v1/people/:person` | Who that is, by the ID that a cast gave: 200 with `{ name, hasPhoto }`; 404 for nobody; 503 as above |
+| `GET /api/v1/people/:person/photo` | `?size=row` or `window`: 200 with `{ type, data }`, a JPEG in base64 from the film database's image server, 500 KB at most; 404 for nobody and for no photo; 503 as above. 600 a minute from one address, counted apart |
 | `GET /api/v1/index/:indexId/categories/:kind/:categoryId/items?offset=0&limit=500` | A page of a category: 200 with a `CategoryItemsPage`; 404 when there is no index |
 
 A refusal or an error is `{ "error": "<code>" }` (`src/errors.ts`), never a message.

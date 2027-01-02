@@ -108,16 +108,19 @@ const time = (at: number): Buffer =>
 const pem = (label: string, content: Buffer): string =>
   `-----BEGIN ${label}-----\n${content.toString('base64')}\n-----END ${label}-----\n`;
 
-/** A key and a certificate that signs itself, for this name, good for an hour (RFC 5280 §4.1). */
-export function certificateFor(name: string): { readonly key: string; readonly cert: string } {
+/** A key and a certificate that signs itself, for these names, good for an hour (RFC 5280 §4.1). */
+export function certificateFor(...names: readonly [string, ...string[]]): {
+  readonly key: string;
+  readonly cert: string;
+} {
   const { publicKey, privateKey } = generateKeyPairSync('ec', { namedCurve: 'P-256' });
   const ecdsaWithSha256 = der(SEQUENCE, oid('2a8648ce3d040302'));
-  const commonName = der(SEQUENCE, oid('550403'), der(0x0c, Buffer.from(name)));
+  const commonName = der(SEQUENCE, oid('550403'), der(0x0c, Buffer.from(names[0])));
   const subject = der(SEQUENCE, der(0x31, commonName));
   const alternativeName = der(
     SEQUENCE,
     oid('551d11'),
-    der(0x04, der(SEQUENCE, der(0x82, Buffer.from(name)))),
+    der(0x04, der(SEQUENCE, ...names.map((name) => der(0x82, Buffer.from(name))))),
   );
   const content = der(
     SEQUENCE,
