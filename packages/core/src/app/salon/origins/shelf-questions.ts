@@ -44,12 +44,15 @@ export interface ShelfQuestionsDeps extends Pick<
 export type ShelfAnswer = Held | 'none' | 'away';
 
 export interface ShelfQuestions {
-  /** It has an index, the companion has the route, and its library's choices are known. */
-  canAsk(id: AccountId): boolean;
+  /** It has an index, the companion has the route, and it didn't say that it has no shelves. */
+  hasIndex(id: AccountId): boolean;
   /** What it said to this question, while that still holds. */
   known(id: AccountId, where: RailWhere): Held | undefined;
-  /** What the answers depend on, of these accounts: another text when one has to be asked again. */
-  basisOf(ids: readonly AccountId[]): string;
+  /**
+   * What its answers depend on: another text when it has to be asked again. Undefined: it can't be asked,
+   * without an index or while its library's choices aren't known.
+   */
+  basisOf(id: AccountId): string | undefined;
   /** The one of `ids` that is asked for this account too: itself, or one with the same lists. */
   askedFor(id: AccountId, ids: readonly AccountId[]): AccountId;
   /** Never rejects, but once `signal` has aborted what it gives means nothing. */
@@ -96,23 +99,28 @@ export function createShelfQuestions(kind: SmartKind, deps: ShelfQuestionsDeps):
   }
 
   type Shown = Omit<ShelvesRequest, 'kind' | 'where'>;
-  const shownOf = new Map<
-    AccountId,
-    { readonly of: readonly Category[]; readonly by: ContentLanguageState; readonly shown: Shown }
-  >();
+  interface ShownBy {
+    readonly of: readonly Category[];
+    readonly by: ContentLanguageState;
+    readonly shown: Shown;
+    /** The same as a text, to compare. */
+    readonly text: string;
+  }
+  const shownOf = new Map<AccountId, ShownBy>();
   /** What the household hides, and the adult lists, which have an entry of their own. */
-  function shownBy(id: AccountId, by: ContentLanguageState): Shown {
+  function shownBy(id: AccountId, by: ContentLanguageState): ShownBy {
     const of = rail.categories(id);
     const before = shownOf.get(id);
-    if (before?.of === of && before.by === by) return before.shown;
+    if (before?.of === of && before.by === by) return before;
     const isShown = categoriesShown(by, kind, of);
     const shown: Shown = {
       excludeCategoryIds: of.filter((one) => !isShown(one) || isAdult(one)).map((one) => one.id),
       includeAdultItems: false,
       ...(by.showAdult ? { countMarkedAdult: true } : {}),
     };
-    shownOf.set(id, { of, by, shown });
-    return shown;
+    const now: ShownBy = { of, by, shown, text: JSON.stringify(shown) };
+    shownOf.set(id, now);
+    return now;
   }
 
   /** Undefined: it can't be asked now. */
@@ -121,8 +129,8 @@ export function createShelfQuestions(kind: SmartKind, deps: ShelfQuestionsDeps):
     const choices = choicesOf(id);
     const one = account(id);
     if (ref === null || choices === undefined || one === undefined) return undefined;
-    const from = [one.sourceKey, one.libraryKey, ref.indexId, ref.builtAt];
-    return JSON.stringify([from, shownBy(id, choices)]);
+    const from = [one.sourceKey, one.libraryKey, ref.indexId, String(ref.builtAt)];
+    return [...from, shownBy(id, choices).text].join(' ');
   }
 
   function keep(id: AccountId, where: RailWhere, kept: Kept): void {
@@ -154,8 +162,8 @@ export function createShelfQuestions(kind: SmartKind, deps: ShelfQuestionsDeps):
   }
 
   return {
-    canAsk: (id) => basis(id) !== undefined,
-    basisOf: (ids) => JSON.stringify(ids.map((id) => [id, basis(id) ?? null])),
+    hasIndex: (id) => refOf(id) !== null,
+    basisOf: basis,
 
     known(id, where) {
       const kept = answers.get(JSON.stringify(where))?.get(id);
@@ -165,7 +173,7 @@ export function createShelfQuestions(kind: SmartKind, deps: ShelfQuestionsDeps):
     askedFor(id, ids) {
       const choices = choicesOf(id);
       if (choices === undefined) return id;
-      const hides = JSON.stringify(shownBy(id, choices));
+      const { text } = shownBy(id, choices);
       const those = ids.filter((one) => {
         const theirs = one === id ? choices : choicesOf(one);
         const isSame =
@@ -176,7 +184,7 @@ export function createShelfQuestions(kind: SmartKind, deps: ShelfQuestionsDeps):
           isSame &&
           theirs !== undefined &&
           refOf(one) !== null &&
-          JSON.stringify(shownBy(one, theirs)) === hides
+          shownBy(one, theirs).text === text
         );
       });
       // One that the film database has been through answers better for all.
@@ -188,7 +196,7 @@ export function createShelfQuestions(kind: SmartKind, deps: ShelfQuestionsDeps):
       const choices = choicesOf(id);
       const from = basis(id);
       if (ref === null || choices === undefined || from === undefined) return 'none';
-      const request: ShelvesRequest = { kind, where, ...shownBy(id, choices) };
+      const request: ShelvesRequest = { kind, where, ...shownBy(id, choices).shown };
       try {
         const said = await asked(ref.indexId, request, signal);
         if (signal.aborted) return 'away';

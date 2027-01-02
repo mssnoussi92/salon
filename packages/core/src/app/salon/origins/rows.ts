@@ -86,8 +86,8 @@ const isSameOpening = (a: SalonEntry, b: SalonEntry): boolean =>
   sameList(a.lists?.members ?? [], b.lists?.members ?? []);
 
 export function createRows(kind: SmartKind, deps: RowsDeps) {
-  /** By ID, as last given: one that didn't change stays the same object. */
-  const given = new Map<string, OriginEntry>();
+  /** By ID, as last given: one that didn't change stays the same object. `of`: what it was made of. */
+  const given = new Map<string, { readonly entry: OriginEntry; readonly of: readonly unknown[] }>();
   const byNames = new WeakMap<
     readonly NamedList[],
     { readonly where: RailWhere; readonly held: Held }
@@ -144,9 +144,10 @@ export function createRows(kind: SmartKind, deps: RowsDeps) {
       : inAll(all, place);
     return [
       ...(held === undefined ? [] : rowsOf(place, held, deps.year())),
-      ...themes.map(
-        ({ category }): OriginRow => ({ by: 'theme', theme: category.about as ThemeId }),
-      ),
+      ...themes.map(({ category }): OriginRow => ({
+        by: 'theme',
+        theme: category.about as ThemeId,
+      })),
     ];
   }
 
@@ -169,6 +170,17 @@ export function createRows(kind: SmartKind, deps: RowsDeps) {
     };
   }
 
+  /** What every opening is made of: when none of it has changed, none of them has. */
+  let madeOf: readonly unknown[] = [];
+  function basisOf({ main, filters }: RowFacts): readonly unknown[] {
+    const names = [...main.said].flatMap(([id, said]) =>
+      said === 'names' ? [deps.named(id)] : [],
+    );
+    const now = [main.said, filters, ...names];
+    if (!sameList(madeOf, now)) madeOf = now;
+    return madeOf;
+  }
+
   function entryOf(
     at: OriginAt,
     facts: RowFacts,
@@ -177,19 +189,24 @@ export function createRows(kind: SmartKind, deps: RowsDeps) {
   ): OriginEntry {
     const { place, row } = at;
     const id = idOf(kind, place, row);
-    const before = given.get(id);
+    const last = given.get(id);
+    const before = last?.entry;
+    const of = basisOf(facts);
     let opens: SalonEntry;
     if (row.by === 'theme') {
       // One whose lists are gone keeps what it had, for as long as it is held.
       const now = themes.find(({ category }) => category.about === row.theme);
       opens = now ?? before?.opens ?? openingOf(at, facts);
-    } else {
+    } else if (before !== undefined && last?.of === of) opens = before.opens;
+    else {
       const now = openingOf(at, facts);
       opens = before !== undefined && isSameOpening(before.opens, now) ? before.opens : now;
     }
-    if (before?.opens === opens && (before.isEmpty === true) === isEmpty) return before;
-    const entry: OriginEntry = { id, place, row, opens, ...(isEmpty ? { isEmpty } : {}) };
-    given.set(id, entry);
+    const isSame = before?.opens === opens && (before.isEmpty === true) === isEmpty;
+    const entry: OriginEntry = isSame
+      ? before
+      : { id, place, row, opens, ...(isEmpty ? { isEmpty } : {}) };
+    given.set(id, { entry, of });
     return entry;
   }
 
@@ -213,8 +230,7 @@ export function createRows(kind: SmartKind, deps: RowsDeps) {
         isWhole && !there.some((one) => isSameRow(one, row));
       const entries = rows.map((row) => entryOf({ place, row }, facts, themes, isEmpty(row)));
       const isScored = all.some((held) => held.places.get('all')?.scored === true);
-      const top =
-        isScored || isTop(open) ? entryOf(TOP, facts, [], !isScored && isWhole) : null;
+      const top = isScored || isTop(open) ? entryOf(TOP, facts, [], !isScored && isWhole) : null;
       const offered = (['ar', 'fr'] as const).filter((one) =>
         all.some(({ languages: has }) => has.has(one) || (one === 'ar' && has.has('dub-ar'))),
       );

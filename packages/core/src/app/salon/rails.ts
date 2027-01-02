@@ -381,7 +381,8 @@ export function createSalonRails(kind: CatalogueKind, deps: SalonRailsDeps): Sal
         }),
         waiting: ids.filter((id) => late.includes(id) || (!isKnown(id) && !failed.has(id))),
       };
-      if (rail !== undefined && isSameRail(rail, next)) return;
+      // Behind another rail, what its lists' names say counts too, which this one may not show.
+      if (rail !== undefined && !isBehind && isSameRail(rail, next)) return;
       rail = next;
       state.set({ s: 'ready', rail });
       if (isSettled && !hasAsked && !isBehind) askIndexes(rail);
