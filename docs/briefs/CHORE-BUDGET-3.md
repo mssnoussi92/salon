@@ -4,7 +4,7 @@
 |---|---|
 | Release / milestone | v0.2, after `CMP-08` and `UI-22` (room for what comes next) |
 | Priority, size, lane | M; M; L1 Toolchain with L3 (`core/app/accounts`) and L5 (`apps/web`). Reviewer: a different agent. No design PR |
-| Written, status | the author for the orchestrator, 2027-01-02. In review |
+| Written, status | the author for the orchestrator, 2027-01-02. In review (PR #314) |
 
 The CSS limit of 2026-12-25 (#201) is named `CHORE-BUDGET-3` too, in 02, 04, 07 and `UI-13b`'s brief. It had no brief of its own; this one is about the JavaScript only.
 
