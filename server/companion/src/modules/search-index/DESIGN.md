@@ -515,16 +515,36 @@ The other rows are as before, and so is the file's format. On CI's machine (`QA-
 | Five accounts: **4 MB, emptied as above** | **209 MB** | **229 MB** |
 | Household: nothing | 280 MB | 286 MB |
 | Household: 4 MB, never emptied | 285 MB | 287 MB |
-| Household: 16 MB, as with the photos of PR 4b, never emptied | **307 MB** | 309 MB |
+| Household: 16 MB, never emptied (12 of them a stand-in for photos) | **307 MB** | 309 MB |
 | Household: **4 MB, emptied as above** (two runs) | **282, 282 MB** | **287, 294 MB** |
 
-One run each but for the last. So 16 MB would be over the limit beside the heaviest stretch, and the limit isn't raised: the memory is emptied.
+One run each but for the last. So 16 MB would be over the limit beside the heaviest stretch, and the limit isn't raised: the memory is emptied, and the photos have 4 MB, not 12.
 
-**With everything** (PR 4b: facts, people's lists of 180 KB and photos; 8 MB), the household four times in pairs, while four loops take processors, as another job on the machine would. The peak in MB, beside the stretch, then in the build after it:
+**With everything** (PR 4b: facts, people's lists of 180 KB and photos; 8 MB). On a quiet container, in MB:
 
-@@PAIRS@@
+| Quiet, with everything | Beside the stretch | The build after |
+|---|---|---|
+| Five accounts | 211 | 233 |
+| Household | 285 | 299 |
+| Household, again | 288 | 300 |
 
-**What the process takes by itself** (to look at next, in a pull request of its own). Without any actors the household's build reached 284 and 292 MB on a busy machine, in two runs before these, and 286 on a quiet one. A log of the process each 100 ms said that the peak comes in the build that follows the stretch, when its main thread holds 31 MB in all and nothing of the actors: the rest is the build's worker, and what the stretch before it took and the system hasn't back (194 and 209 MB once the stretch is over, where the process had 135 before it). With 12 MB of photos, before they were cut, four runs gave 283, 291, 298 and 304.
+So the household is within the limit with nothing to spare. The one quiet run without the actors, above, had 286.
+
+Then the household in four pairs, while four endless loops take processors, as another job on the machine would. Pairs 1 and 2 began with the run without the actors, pairs 3 and 4 with the other. All eight runs, in MB:
+
+| Under four loops | Without the actors: beside the stretch, the build after | With everything |
+|---|---|---|
+| Pair 1 | 276, **308** | 273, 295 |
+| Pair 2 | 280, 299 | 277, **313** |
+| Pair 3 | 274, 278 | 283, 300 |
+| Pair 4 | 286, **303** | 269, 288 |
+| The median | 278, 301 | 275, 297.5 |
+
+- **The actors add nothing that shows:** the median of the build is 3.5 MB lower with them, which is chance. Two runs of one kind are up to 30 MB apart, so four pairs can't show a few MB more or less.
+- **Under the loops the process passes 300 MB by itself:** two of the four runs without the actors did, and one of the four with them. The loops are harsher than a normal day on CT 110 (UNVERIFIED).
+- **What the benchmark leaves out:** it asks for a photo as the route does, but not through it. So the base64 of one answer, of some 14 KB, isn't in it.
+
+**What the process takes by itself** (to look at next, in a pull request of its own). Without any actors the household's build reached 284 and 292 MB on a busy machine, in two runs before these, and 286 on a quiet one. A log of the process each 100 ms said that the peak comes in the build that follows the stretch, or just after it, when the main thread holds 31 MB in all and nothing of the actors. The rest is the build's worker, and what the system hasn't back from the stretch: the process had 135 MB before it, and 185 to 221 once it was over. With 12 MB of photos, before they were cut, four runs gave 283, 291, 298 and 304.
 
 UNVERIFIED: on CT 110, and with the real film database.
 
