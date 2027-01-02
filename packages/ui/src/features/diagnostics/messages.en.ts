@@ -15,6 +15,18 @@ export const diagnosticsEn = {
   'diagnostics.fact.engine': import.meta.env.SALON_ANDROID ? 'Page’s engine' : 'Browser engine',
   'diagnostics.fact.browser': import.meta.env.SALON_ANDROID ? 'Page’s own name' : 'Browser',
   'diagnostics.fact.screen': 'Screen',
+  /** The Android app's own lines (AND-06): what it says of the device. */
+  'diagnostics.fact.android': 'Android app',
+  'diagnostics.fact.pictures': 'Pictures in hardware',
+  'diagnostics.fact.sound': 'Sound decoded here',
+  'diagnostics.fact.sound.out': 'Sound sent undecoded',
+  'diagnostics.android': (version: string, code: string, level: string) =>
+    `${version} (${code}) · Android API ${level}`,
+  'diagnostics.android.memory': (gigabytes: string) => `${gigabytes} GB of memory`,
+  'diagnostics.android.lowram': 'short of memory, says Android',
+  /** "HEVC 2160p": the tallest picture it takes. */
+  'diagnostics.codec.height': (codec: string, height: string) => `${codec} ${height}p`,
+  'diagnostics.codecs.none': 'None',
   'diagnostics.fact.player': 'Last player',
   'diagnostics.fact.plays': 'Plays',
   'diagnostics.fact.storage': 'Logs kept',
@@ -59,11 +71,13 @@ export const diagnosticsEn = {
 
   /** The device report (US-52b; US-52 AC5): what the browser says it plays, one line each. */
   'diagnostics.formats': import.meta.env.SALON_ANDROID
-    ? 'What the app’s page says it plays'
+    ? 'What this device plays'
     : 'What this browser says it plays',
-  'diagnostics.format.live': import.meta.env.SALON_ANDROID ? 'Live TV, page' : 'Live TV, browser',
+  'diagnostics.format.live': import.meta.env.SALON_ANDROID ? 'Live TV' : 'Live TV, browser',
   'diagnostics.format.live.hlsjs': 'Live TV, hls.js',
-  'diagnostics.format.live.hevc': 'Live TV in HEVC, hls.js',
+  'diagnostics.format.live.hevc': import.meta.env.SALON_ANDROID
+    ? 'Live TV in HEVC'
+    : 'Live TV in HEVC, hls.js',
   'diagnostics.format.h264': 'HD film, H.264',
   'diagnostics.format.h264.uhd': '4K film, H.264',
   'diagnostics.format.hevc': 'HD film, HEVC',

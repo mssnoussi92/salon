@@ -194,6 +194,20 @@ it('says where the picture is before any film, and keeps clear of what the app s
   expect(margin('top')).toBe('');
 });
 
+it('says in Diagnostics what the app said of the device, and asks the page nothing', async () => {
+  const { native } = await start({ ui: 'tv' });
+  const asks = vi.spyOn(HTMLMediaElement.prototype, 'canPlayType');
+  app?.shell.context.navigation.navigate('/diagnostics');
+  const page = () => document.body.textContent ?? '';
+  await vi.waitFor(() => expect(page()).toContain('What this device plays'));
+  const { app: version, sdkInt } = FAKE_FACTS.tv;
+  expect(page()).toContain(`${version.versionName} (${String(version.versionCode)})`);
+  expect(page()).toContain(`Android API ${String(sdkInt)}`);
+  expect(page()).not.toMatch(/hls\.js|browser isn’t sure/);
+  expect(asks).not.toHaveBeenCalled();
+  expect(native.refused).toEqual([]);
+});
+
 it('waits for a far seek as for any other wait', async () => {
   vi.useFakeTimers();
   try {

@@ -5,6 +5,7 @@
 // until this page's `hello`, the app may still be ending the calls of the page before, and would end
 // ours with them (AND-02).
 import { createPlaybackController } from '@salon/core/app';
+import { nativeFormatLines } from '@salon/core/capabilities';
 import type { SalonNativePort, UiMode } from '@salon/core/ports';
 import type { DataWorkerPort } from '@salon/core/worker';
 import {
@@ -57,6 +58,12 @@ export async function startAndroid(page: AndroidPage): Promise<App | undefined> 
       createPlaybackController: (deps) =>
         createPlaybackController({ ...deps, timings: MEDIA3_TIMINGS }),
       homeServer: homeServer(() => browser.location.reload()),
+      // What the rules go by, too: a soundbar plugged in later counts from the next start.
+      deviceReport: {
+        formats: nativeFormatLines(facts),
+        touch: navigator.maxTouchPoints > 0,
+        native: facts,
+      },
       storage,
     });
     if (app !== undefined) {

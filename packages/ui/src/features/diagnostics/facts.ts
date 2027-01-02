@@ -3,6 +3,7 @@
 // screen, the M8 counters and where the logs are kept. Pure: the screen and the report write the
 // same lines from the same input.
 import type { DiagnosticsSnapshot } from '@salon/core/app';
+import type { NativeReportFacts } from '@salon/core/capabilities';
 import type { DeviceInfo, EngineName, UiMode } from '@salon/core/ports';
 import type { LanguageChoice, Locale } from '../../i18n/locale.ts';
 import type { MessageKey, Translator } from '../../i18n/types.ts';
@@ -10,7 +11,7 @@ import type { UiModeSource, UiModeState } from '../../shell/types.ts';
 import type { FilmDatabaseKey } from '../settings/film-database.ts';
 import type { VersionState } from '../settings/types.ts';
 import type { Fact } from './types.ts';
-import { ENGINE_NAME, joined } from './words.ts';
+import { ENGINE_NAME, codecName, joined } from './words.ts';
 
 export interface FactsInput {
   readonly version: VersionState;
@@ -27,6 +28,8 @@ export interface FactsInput {
   readonly device: Pick<DeviceInfo, 'userAgent' | 'screen' | 'engine'>;
   /** Absent: not known, or not yet. */
   readonly touch?: boolean;
+  /** What the Android app says of the device (AND-06); absent in a browser. */
+  readonly native?: NativeReportFacts;
   readonly viewport: { readonly w: number; readonly h: number };
   readonly snapshot: DiagnosticsSnapshot;
   /** Absent: the home server doesn't use a film database, or there is no companion. */
@@ -129,6 +132,46 @@ function playerFact(snapshot: DiagnosticsSnapshot, words: Translator): string {
   return last?.engine === undefined ? words.t('diagnostics.player.none') : ENGINE_NAME[last.engine];
 }
 
+/** The device in the Android app's words (AND-06): what the formats under them go by. */
+function nativeFacts(native: NativeReportFacts, { t, format }: Translator): Fact[] {
+  const { app, sdkInt, memory, decoders, outputs } = native;
+  const listed = (names: readonly string[]): string =>
+    names.length === 0 ? t('diagnostics.codecs.none') : joined(names);
+  const gigabytes = format.number(Math.round((memory.totalMb / 1024) * 10) / 10);
+  return [
+    {
+      id: 'android',
+      label: t('diagnostics.fact.android'),
+      value: joined([
+        t('diagnostics.android', app.versionName, String(app.versionCode), String(sdkInt)),
+        t('diagnostics.android.memory', gigabytes),
+        ...(memory.lowRam ? [t('diagnostics.android.lowram')] : []),
+      ]),
+    },
+    {
+      id: 'pictures',
+      label: t('diagnostics.fact.pictures'),
+      value: listed(
+        decoders.video.map(({ codec, maxHeight }) =>
+          maxHeight === undefined
+            ? codecName(codec)
+            : t('diagnostics.codec.height', codecName(codec), String(maxHeight)),
+        ),
+      ),
+    },
+    {
+      id: 'sound',
+      label: t('diagnostics.fact.sound'),
+      value: listed(decoders.audio.map(codecName)),
+    },
+    {
+      id: 'sound-out',
+      label: t('diagnostics.fact.sound.out'),
+      value: listed(outputs.audio.map(codecName)),
+    },
+  ];
+}
+
 /** The facts, in the order the screen lists them. */
 export function factsOf(input: FactsInput, words: Translator): Fact[] {
   const { t, format } = words;
@@ -185,6 +228,7 @@ export function factsOf(input: FactsInput, words: Translator): Fact[] {
           : [t(input.touch ? 'diagnostics.touch' : 'diagnostics.touch.none')]),
       ]),
     },
+    ...(input.native === undefined ? [] : nativeFacts(input.native, words)),
     { id: 'player', label: t('diagnostics.fact.player'), value: playerFact(input.snapshot, words) },
     { id: 'plays', label: t('diagnostics.fact.plays'), value: playsFact(input.snapshot, words) },
     {

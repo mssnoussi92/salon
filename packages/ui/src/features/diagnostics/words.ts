@@ -58,7 +58,24 @@ const FORMAT_NAME = {
   eac3: 'diagnostics.format.eac3',
   dts: 'diagnostics.format.dts',
 } as const satisfies Readonly<Record<FormatId, MessageKey>>;
-const FORMATS = Object.keys(FORMAT_NAME) as readonly FormatId[];
+const ALL_FORMATS = Object.keys(FORMAT_NAME) as readonly FormatId[];
+/** The Android app has no hls.js (AND-06). */
+const FORMATS = import.meta.env.SALON_ANDROID
+  ? ALL_FORMATS.filter((id) => id !== 'live-hlsjs')
+  : ALL_FORMATS;
+
+/** The codecs that the Android app names (AND-06), as people know them; another one in capitals. */
+const CODEC_NAME: Readonly<Record<string, string>> = {
+  h264: 'H.264',
+  mpeg2: 'MPEG-2',
+  mpeg4: 'MPEG-4',
+  ac3: 'AC-3',
+  eac3: 'E-AC-3',
+  truehd: 'TrueHD',
+  opus: 'Opus',
+  vorbis: 'Vorbis',
+};
+export const codecName = (codec: string): string => CODEC_NAME[codec] ?? codec.toUpperCase();
 
 const VERDICT = {
   yes: 'diagnostics.format.yes',
