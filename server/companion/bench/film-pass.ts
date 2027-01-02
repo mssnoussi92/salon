@@ -3,13 +3,17 @@
 // of a search, of a page of titles, of the rail by origin (CMP-08) and of an index opened again; then the
 // memory of a build that comes after it. Exit 1 above any limit.
 //
-//   pnpm build && pnpm companion:films
+//   pnpm build && pnpm companion:films [--household]
 //
 // Five accounts have 133,647 invented films and series, as many as the five measured (docs/09 §2.7).
 // Most were asked about before, so the whole cache is there, and every file is written again when the
 // stretch starts and once more at its end. What is left takes it about two minutes. The cache is as
 // large as the whole household's (CMP-08): answers about 400,000 titles, and beside them the file of
-// the release before with its own.
+// the release before with its own. `--household`: 600,000 titles in twenty accounts, each in the cache but
+// for the few that are left, so that a stretch has the most to write again.
+//
+// What the pages ask about people (UI-23) is there in full when the stretch starts, as after a week of
+// pages (fill-people.ts).
 //
 // The build is the release's own code in bundles of this file's: the server with the notice, and the
 // stretch's worker with an agent that connects to the stand-in (film-server.ts). Nothing leaves this
@@ -67,15 +71,18 @@ import {
   type Companion,
 } from './processes.ts';
 
-const TITLES = 133_647;
-/** Of all titles: one large account, as measured, and four smaller ones. */
-const SHARES = [0.5, 0.2, 0.15, 0.1, 0.05] as const;
+const isHousehold = process.argv.includes('--household');
+const TITLES = isHousehold ? 600_000 : 133_647;
+/** Of all titles: one large account, as measured, and the smaller ones. */
+const SHARES = isHousehold
+  ? [0.14, ...Array.from({ length: 19 }, () => 0.86 / 19)]
+  : [0.5, 0.2, 0.15, 0.1, 0.05];
 /** Of other accounts too, as counted on 2026-12-26; then those that the release before kept. */
-const CACHED = 400_000;
+const CACHED = Math.max(400_000, TITLES);
 const KEPT_BEFORE = 132_390;
 /** So many were never asked about; half have a number that isn't confirmed: at 4 a second, 112 s. */
 const LEFT = 300;
-const GIVE_UP_MS = 400_000;
+const GIVE_UP_MS = isHousehold ? 800_000 : 400_000;
 /** What the baseline takes, without the film database. */
 const ALONE_MS = 15_000;
 const SETTLE_MS = 3_000;
@@ -121,9 +128,11 @@ function inventedTitles(): ItemSummary[] {
 async function putIndexes(dir: string, titles: readonly ItemSummary[]): Promise<IndexId[]> {
   // Films and series in each: every account takes its share of both.
   const shareOf = (at: number): number => {
-    const place = (at % 100) / 100;
+    // In another order than the kinds, which come in turn.
+    const place = ((at * 7_919) % TITLES) / TITLES;
     let end = 0;
-    return SHARES.findIndex((share) => place < (end += share));
+    const found = SHARES.findIndex((share) => place < (end += share));
+    return found < 0 ? SHARES.length - 1 : found;
   };
   const makers = SHARES.map(() => createIndexFileMaker(CATEGORIES));
   for (const [at, title] of titles.entries()) {
@@ -181,20 +190,37 @@ async function putAnswers(file: string, before: string, titles: readonly ItemSum
 
 /** The release's code, but for the address its worker connects to. */
 async function buildBundles(out: string, port: string, ca: string): Promise<string> {
-  const worker = fileURLToPath(new URL('../src/modules/tmdb/work-stretch.ts', import.meta.url));
+  const pathOf = (path: string) => fileURLToPath(new URL(path, import.meta.url));
+  const to = JSON.stringify({ host: '127.0.0.1', port: Number(port), ca });
   const entry = join(out, 'entry.ts');
   mkdirSync(out);
   writeFileSync(
     entry,
     `import { Agent } from 'node:https';
-import { workStretch } from ${JSON.stringify(worker)};
-const to = ${JSON.stringify({ host: '127.0.0.1', port: Number(port), ca })};
-await workStretch(new Agent({ keepAlive: true, maxSockets: 1, ...to }));
+import { workStretch } from ${JSON.stringify(pathOf('../src/modules/tmdb/work-stretch.ts'))};
+await workStretch(new Agent({ keepAlive: true, maxSockets: 1, ...${to} }));
 `,
   );
   const into = (config: typeof stretchConfig, file: string) =>
     build({ ...config, output: { format: 'esm', file: join(out, file) } });
-  await into(serverConfig(true), 'server.mjs');
+  const fillPeople = pathOf('./fill-people.ts');
+  const server = serverConfig(true);
+  const define = { ...server.transform?.define, FILM_SERVER: to };
+  await into(
+    {
+      ...server,
+      transform: { ...server.transform, define },
+      plugins: [
+        {
+          name: 'fill-people',
+          // The two that `fill-people.ts` stands for, and itself asks for.
+          resolveId: (id, importer) =>
+            importer !== fillPeople && /^\.\/.*\b(people|passes)\.ts$/.test(id) ? fillPeople : null,
+        },
+      ],
+    },
+    'server.mjs',
+  );
   await into(workerConfig, 'index-worker.mjs');
   await into({ ...stretchConfig, input: entry }, 'tmdb-worker.mjs');
   const dist = fileURLToPath(new URL('../../../dist/companion', import.meta.url));

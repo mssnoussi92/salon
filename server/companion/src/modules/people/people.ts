@@ -38,9 +38,12 @@ export interface Silence {
   readonly code: 'silent';
   readonly retryAfterMs?: number;
 }
-/** Nobody of that ID here, or nobody that the film database has. */
-interface Nobody {
-  readonly code: 'nobody';
+export interface Nobody {
+  readonly code:
+    /** An ID that this instance never gave. */
+    | 'not-ours'
+    /** One that it gave, and the film database has nobody of it any more, or marks them as adult. */
+    | 'nobody';
 }
 
 export interface People {
@@ -75,7 +78,7 @@ type Known = readonly Player[] | Somebody | null;
 type Read<T> = Result<T | null, TmdbFailure>;
 
 const BAD_ANSWER = { ok: false, error: { code: 'bad-answer' } } as const;
-const NOBODY = { ok: false, error: { code: 'nobody' } } as const;
+const nobody = (code: Nobody['code']) => ({ ok: false, error: { code } }) as const;
 
 /** Text is counted as two bytes a letter, and what holds it, generously. */
 const weightOf = (known: Known): number =>
@@ -201,7 +204,7 @@ export function createPeople(deps: PeopleDeps): People {
     },
     async personOf(person) {
       const number = ids.numberOf(person);
-      if (number === undefined) return NOBODY;
+      if (number === undefined) return nobody('not-ours');
       const somebody = await known(
         'person',
         number,
@@ -214,7 +217,7 @@ export function createPeople(deps: PeopleDeps): People {
         },
       );
       if (!somebody.ok) return somebody;
-      return somebody.value === null ? NOBODY : { ok: true, value: somebody.value };
+      return somebody.value === null ? nobody('nobody') : { ok: true, value: somebody.value };
     },
     buildStarts() {
       isBuilding = true;

@@ -1,6 +1,7 @@
 // A stand-in for TMDB (CMP-06, UI-23), written by hand from the shape in its public documentation: the
-// passes' six requests and the pages' four, over films, series and people that don't exist. No answer of TMDB's was recorded, and no title,
-// number or picture of theirs is here: their terms exclude it (docs/briefs/CMP-06.md §7).
+// passes' six requests and the pages' four, over films, series and people that don't exist. No answer of
+// TMDB's was recorded, and no title, name, number or picture of theirs is here: their terms exclude it
+// (docs/briefs/CMP-06.md §7).
 //
 // What the documentation doesn't say, and this only supposes (UNVERIFIED): a film without a title in
 // the language asked has the English one in its place, then the original one. A word of three letters

@@ -176,11 +176,12 @@ export const index: CompanionModule = {
       }
       const somebody = await people.personOf(where.person);
       if (somebody.ok) return somebody.value.titles[kind];
+      const { error } = somebody;
+      if (error.code === 'silent') throw silence(reply, error);
       // A 404 would say that the index isn't there.
-      if (somebody.error.code === 'nobody') {
-        throw new ApiError(400, 'invalid-body', ['where.person']);
-      }
-      throw silence(reply, somebody.error);
+      if (error.code === 'not-ours') throw new ApiError(400, 'invalid-body', ['where.person']);
+      // No title has somebody who is gone: an empty page, and true.
+      return new Set();
     }
 
     /** The answer to a search without a word, from an index that stays closed. */
