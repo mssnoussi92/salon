@@ -1,15 +1,14 @@
 // What the two looks of Movies and Series share (US-26, US-32, US-69; 05 §4.7, §4.14, §4.15): the TV's
 // (./browse-screen.tsx) and the page of the phone, the Fold and the laptop (./page-browse.tsx). A poster,
-// the words of a count and of what loads, the lines and panels in the grid's place, Sort ▾, and the rules
-// that read the focus. The panels' and lines' own look is Live TV's (../live/live.module.css).
+// the words of a count and of what loads, the lines and panels in the grid's place, a category's choices,
+// and the rules that read the focus. The panels' and lines' own look is Live TV's (../live/live.module.css).
 import type { GroupNote, LibraryBadge, ReadingState } from '@salon/core/app';
 import type { ItemSummary, SortOrder } from '@salon/core/domain';
 import { writable, type InputEvent, type ReadableStore } from '@salon/core/ports';
 import { isArrow, type ActionResult } from '@salon/focus';
-import { useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
+import { useLayoutEffect, useMemo, useRef } from 'preact/hooks';
 import { Button } from '../../components/button.tsx';
 import { PosterCard } from '../../components/cards.tsx';
-import { OptionsMenu, Select } from '../../components/choice.tsx';
 import { cx } from '../../components/control.ts';
 import { EmptyState, ErrorPanel } from '../../components/feedback.tsx';
 import { LoadingLine } from '../../components/spinner.tsx';
@@ -34,12 +33,11 @@ import styles from '../live/live.module.css';
 import { SalonFoot, useSalonLines } from '../live/salon-foot.tsx';
 import type { BrowseModel, ListState, TitleNote } from './browse-view.ts';
 import { markerOf } from './markers.ts';
-import { sourceName, useSource } from './source.tsx';
+import { sourceName, useSource } from './source.ts';
 import type { BrowseKind } from './types.ts';
 
 export { useRailGone } from '../live/rail-panel.tsx';
 
-const SORT_MENU = 'browse-sort';
 const NO_READING: ReadableStore<ReadingState | null> = writable(null);
 const NO_NOTES: ReadableStore<readonly GroupNote[]> = writable([]);
 const ALWAYS: ReadableStore<boolean> = writable(true);
@@ -153,13 +151,13 @@ export function useFocusFollow(model: BrowseModel, waitMs?: number): void {
 export const useCanSort = (model: BrowseModel): boolean => useStore(model.canSort ?? ALWAYS);
 
 /** An order's name: the one that Salon's own entries come in isn't a provider's. */
-const orderName = (model: BrowseModel, order: SortOrder) =>
+export const orderName = (model: BrowseModel, order: SortOrder) =>
   order === 'provider' && model.across?.salon !== undefined
     ? 'browse.salon.order'
     : ORDER_NAME[order];
 
 /** The four orders by their names; `chosen` applies one, and says in a toast when it couldn't be saved. */
-function useOrders(model: BrowseModel): {
+export function useOrders(model: BrowseModel): {
   readonly names: readonly (readonly [SortOrder, string])[];
   readonly choose: (order: string) => void;
 } {
@@ -173,43 +171,6 @@ function useOrders(model: BrowseModel): {
       });
     },
   };
-}
-
-/** Sort ▾ on the laptop: its menu stands in the middle (05 §8.2 Select → OptionsMenu). */
-export function SortSelect({ model }: { readonly model: BrowseModel }) {
-  const { t } = useTranslator();
-  const { overlays } = useApp();
-  const order = useStore(model.order);
-  const { names, choose } = useOrders(model);
-  const [expanded, setExpanded] = useState(false);
-  const open = (): void => {
-    setExpanded(true);
-    overlays.openDialog({
-      labelledBy: `${SORT_MENU}-title`,
-      onClose: () => setExpanded(false),
-      render: (close) => (
-        <OptionsMenu
-          id={SORT_MENU}
-          title={t('browse.sort.title')}
-          options={names.map(([key, label]) => ({ key, label }))}
-          chosen={model.order.get()}
-          onChoose={(key) => {
-            close();
-            choose(key);
-          }}
-        />
-      ),
-    });
-  };
-  return (
-    <Select
-      id="sort"
-      label={t('browse.sort')}
-      value={t(orderName(model, order))}
-      expanded={expanded}
-      onOpen={open}
-    />
-  );
 }
 
 /** Nothing more comes to the grid: not while an entry of Salon's own is still read (US-72). */

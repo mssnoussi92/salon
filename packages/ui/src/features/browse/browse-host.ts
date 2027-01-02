@@ -123,7 +123,8 @@ export function createBrowseHost(
           ? origins.make(deps, from)
           : salon.models.createSalonModel(ctx, shared, section, deps, from);
       const both = more(own, (t) => t('live.salon.to.provider'), toProvider);
-      return { ...both, ...(foot && { foot }), screen };
+      const { useLanguages } = salon.models;
+      return { useLanguages, ...both, ...(foot && { foot }), screen };
     }
     const model =
       now === 'together' && grouped !== null && lists !== null

@@ -104,8 +104,6 @@ export interface AcrossTitles {
 
 /** What the TV draws of the rail by language and by year, besides what every rail has. */
 export interface OriginsView {
-  /** The languages, and the countries of one, in the rail's place. */
-  readonly useLanguages: typeof useLanguages;
   /** What changes the words of `say`, besides the model's stores. */
   readonly follow: ReadableStore<unknown>;
   /**
@@ -150,6 +148,11 @@ export interface BrowseModel extends ScreenModel {
   readonly chips: ReadableStore<ListChips>;
   /** With two lists to choose from, Salon's and the providers' (US-72): the way on from a rail without rows. */
   readonly other?: OtherList;
+  /**
+   * With Salon's own entries: their languages in the rail's place, with the countries of one on the rail by
+   * language and by year. The same for as long as the model is the screen's.
+   */
+  readonly useLanguages?: typeof useLanguages;
   /** What the rail by language and by year has of its own on the TV (UI-22; ./origins-model.ts). */
   readonly origins?: OriginsView;
   /** A last line at the foot, whatever is open. */

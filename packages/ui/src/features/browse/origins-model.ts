@@ -236,8 +236,8 @@ export function createOriginsModel(
     ...model,
     // Under Favourites too: Back finds the language that was open behind them.
     snapshot: () => ({ ...(model.snapshot?.() as object), origin: openId() }),
+    useLanguages: places.useLanguages,
     origins: {
-      useLanguages: places.useLanguages,
       follow: places.follow,
       say: (words, poster, language) =>
         (language === undefined ? null : places.say(language, ctx.i18n.translator.get().t)) ??

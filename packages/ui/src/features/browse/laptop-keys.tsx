@@ -1,35 +1,21 @@
-// Whose films the grid shows, under All accounts, when an account couldn't join the others (US-69, US-71
-// AC11; ADR-0020 §11.2; 05 §4.7, §4.16): the "From: Together: Monday, Spare ▾" of the TV and the laptop,
-// which opens the accounts together and each one that isn't with them, the one shown checked and focused.
-// When nobody gave anything, "From: Backup" in plain text. An account with two categories in the entry says
-// which: "Backup · Action", in the list and on the closed switch.
-import { writable, type ReadableStore } from '@salon/core/ports';
+// The keys at the end of the laptop's wall (05 §4.7), which no other look draws: whose films these are, and
+// Sort ▾. The TV and touch have the same choices in a sheet (`useChoices`, ./rules.tsx).
+// "From: Together: Monday, Spare ▾" (US-69, US-71 AC11; ADR-0020 §11.2; 05 §4.16) is there when an account
+// couldn't join the others: it opens the accounts together and each one that isn't with them, the one shown
+// checked and focused. When nobody gave anything, "From: Backup" in plain text.
 import { useState } from 'preact/hooks';
 import { OptionsMenu, Select } from '../../components/choice.tsx';
-import { isolate } from '../../i18n/bidi.ts';
 import { ProviderText } from '../../i18n/provider-text.tsx';
 import { useTranslator } from '../../i18n/use-translator.ts';
 import { useApp } from '../../shell/context.ts';
 import { useStore } from '../../shell/use-store.ts';
 import styles from '../live/live.module.css';
-import type { BrowseModel, SourceName, SourceShown } from './browse-view.ts';
+import type { BrowseModel, SourceShown } from './browse-view.ts';
+import { orderName, useOrders } from './rules.tsx';
+import { sourceName } from './source.ts';
 
 const SOURCE_MENU = 'browse-source';
-const NO_SOURCE: ReadableStore<SourceShown | null> = writable(null);
-
-/** "Backup", "Backup · Action", or "Together: Monday, Spare". */
-export function sourceName(
-  t: ReturnType<typeof useTranslator>['t'],
-  { nicknames, together, category }: SourceName,
-): string {
-  if (together) return t('browse.together', nicknames.map(isolate).join(', '));
-  const [nickname = ''] = nicknames;
-  return category === undefined ? nickname : `${isolate(nickname)} · ${isolate(category)}`;
-}
-
-/** Whose films are shown, where it has to be said; null else, and with one account's screen. */
-export const useSource = (model: BrowseModel): SourceShown | null =>
-  useStore(model.across?.source ?? NO_SOURCE);
+const SORT_MENU = 'browse-sort';
 
 /** Before Sort ▾, whichever mounts first. */
 const SOURCE_ORDER = -1;
@@ -90,5 +76,42 @@ export function Source(props: { readonly model: BrowseModel; readonly source: So
         </p>
       )}
     </div>
+  );
+}
+
+/** Sort ▾ on the laptop: its menu stands in the middle (05 §8.2 Select → OptionsMenu). */
+export function SortSelect({ model }: { readonly model: BrowseModel }) {
+  const { t } = useTranslator();
+  const { overlays } = useApp();
+  const order = useStore(model.order);
+  const { names, choose } = useOrders(model);
+  const [expanded, setExpanded] = useState(false);
+  const open = (): void => {
+    setExpanded(true);
+    overlays.openDialog({
+      labelledBy: `${SORT_MENU}-title`,
+      onClose: () => setExpanded(false),
+      render: (close) => (
+        <OptionsMenu
+          id={SORT_MENU}
+          title={t('browse.sort.title')}
+          options={names.map(([key, label]) => ({ key, label }))}
+          chosen={model.order.get()}
+          onChoose={(key) => {
+            close();
+            choose(key);
+          }}
+        />
+      ),
+    });
+  };
+  return (
+    <Select
+      id="sort"
+      label={t('browse.sort')}
+      value={t(orderName(model, order))}
+      expanded={expanded}
+      onOpen={open}
+    />
   );
 }

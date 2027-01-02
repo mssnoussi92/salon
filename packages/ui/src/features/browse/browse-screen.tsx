@@ -27,9 +27,10 @@ import { VirtualList } from '../../virtual/virtual-list.tsx';
 import { useCategoryOptions, useCategoryPress } from '../languages/category-options.tsx';
 import { isFavourites } from '../live/lists.ts';
 import { entryKey, selectedIn, useCategoryName, useRowWords } from '../live/entries.ts';
-import { useLanguages, type LanguageRow } from '../live/languages.tsx';
+import type { LanguageRow } from '../live/languages.tsx';
 import { useLateWords } from '../live/late-words.ts';
 import table from '../live/live.module.css';
+import type { RailList } from '../live/rail-list.tsx';
 import { useSwitched, useSwitchedFocus } from '../live/switched.ts';
 import type { BrowseHost } from './browse-host.ts';
 import type { BrowseEntry, BrowseModel } from './browse-view.ts';
@@ -69,6 +70,9 @@ import {
 const NO_CATEGORIES: readonly BrowseEntry[] = [];
 const NO_ITEMS: readonly ItemSummary[] = [];
 const STAGE = { tableTop: 270 } as const;
+/** The provider's categories have no list of languages. */
+const NO_LANGUAGES: RailList<BrowseEntry> = { list: null, open: null, onKey: () => false };
+const noLanguages = () => NO_LANGUAGES;
 
 function RowPlaceholder() {
   return <RowSkeleton />;
@@ -185,7 +189,7 @@ function Rail({ model }: { readonly model: BrowseModel }) {
     (category) => model.hide(category),
     useCategoryName(),
   );
-  const useList = model.origins?.useLanguages ?? useLanguages;
+  const useList = model.useLanguages ?? noLanguages;
   const languages = useList({ model, shown, layout: TV_CATEGORIES, Row: LanguageTile });
   const press = useCategoryPress(
     (index) => {
