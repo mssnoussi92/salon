@@ -75,6 +75,18 @@ describe('when Live TV is grouped (ADR-0020 §4.1)', () => {
     expect(seen).toEqual([false, true, false, true, false]);
   });
 
+  it('the account in use has ended and one other is left: that one’s, whatever the setting; not with the last one gone', async () => {
+    const { session, live } = await setup();
+    await live.setSetting(false);
+    session.answer(1, EXPIRED);
+    // Two are left, and the household asked for the account in use's alone.
+    expect(live.enabled.get()).toBe(false);
+    session.answer(3, EXPIRED);
+    expect([live.enabled.get(), shownBy(live, session)]).toEqual([true, 'all']);
+    session.answer(2, EXPIRED);
+    expect([live.enabled.get(), shownBy(live, session)]).toEqual([false, '1']);
+  });
+
   it('G1: with one saved account it is never enabled, whatever the setting', async () => {
     const { live } = await setup({ accounts: 1 });
     expect(live.setting.get()).toBe(true);

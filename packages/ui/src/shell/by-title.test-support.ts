@@ -124,6 +124,7 @@ export function listsByTitle(
     episodes: { list: () => Promise.resolve(null), same: () => Promise.resolve(null) },
     view: {
       together: derived([takingPart], ([ids]) => ids.length >= 2),
+      takingPart,
       playsFrom: (key) =>
         members.find(({ id, libraryKey }) => libraryKey === key && isIn(id))?.id ?? null,
     },

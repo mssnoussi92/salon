@@ -651,6 +651,32 @@ describe('one card for a title, whichever accounts have it (US-71 AC7, AC8)', ()
     expect(home.members[1]?.library.removeProgress).toHaveBeenCalledOnce();
   });
 
+  it('one account left and the one in use ended: the rows of the one left, whose film plays from it, its minute in its library', async () => {
+    const home = both();
+    const { model, row, cards, player } = start(home);
+    await tick();
+    home.expire(MAIN);
+    await tick();
+    expect(cards('continue')).toEqual(['Backup movie 2']);
+    expect(cards('movies')).toEqual(['Backup movie 2']);
+    const [card] = row('continue');
+    if (card === undefined) throw new Error('no card');
+    expect(card.libraryKey).toBe(BACKUP.libraryKey);
+    model.resume(card);
+    expect(player.play.mock.lastCall?.[1]).toMatchObject({
+      accountId: BACKUP.id,
+      itemKey: card.itemKey,
+      startAtSec: 754,
+    });
+    // Nothing of the ended one is taken away: renewed, its own are back with it.
+    for (const { library } of home.members) expect(library.removeProgress).not.toHaveBeenCalled();
+    expect(home.first.library.movie.get()).toHaveLength(2);
+    home.back(MAIN);
+    await tick();
+    expect(cards('continue')).toEqual(['Backup movie 2']);
+    expect(cards('movies')).toEqual(['Main movie 1', 'Main movie 9']);
+  });
+
   it('one account chosen: its own library alone, as before', async () => {
     const home = both();
     home.view.set('one');

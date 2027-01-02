@@ -1715,6 +1715,36 @@ describe('one account on screen (DESIGN.md §11)', () => {
     expect([await t.stars(1), await t.minutes(1)]).toEqual([[], {}]);
   });
 
+  it('L27b the one that has ended is the account in use: the rows are the other’s all the same, and the ended one’s come back with it', async () => {
+    const t = await setup({ accounts: [1, 2], statuses: { 2: EXPIRED } });
+    const hd = t.copy(1, 'Larkhollow (2021)', { id: '11' });
+    const uhd = t.copy(1, 'Larkhollow 4K (2021)', { id: '12' });
+    const ended = t.copy(2, 'Harrowmere (2019)', { id: '21' });
+    for (const one of [hd, uhd, ended]) {
+      await t.at(one, 40);
+      await t.starred(one);
+    }
+    t.use(2);
+    await t.all.ready();
+    const rows = () => [
+      t.row(t.cards.continueWatching.get()),
+      t.row(t.cards.favourites.movie.get()),
+    ];
+    // Two posters, as when it is in use (US-71 AC12).
+    expect(rows()).toEqual([
+      ['1:12@40', '1:11@40'],
+      ['1:11', '1:12'],
+    ]);
+    // Nothing was taken from the ended one's library.
+    expect([await t.minutes(2), await t.stars(2)]).toEqual([{ 21: 40 }, ['21']]);
+    t.mark(2, t.views.get()[0]?.status ?? EXPIRED);
+    await t.all.ready();
+    expect(rows()).toEqual([
+      ['2:21@40', '1:12@40 1:11@40'],
+      ['1:11 1:12', '2:21'],
+    ]);
+  });
+
   it('L28 there, a film that is two posters has the ended one’s star on one, not on both', async () => {
     const { t, hd, uhd } = await oneLeft();
     await t.cards.opened(cardOf(uhd));

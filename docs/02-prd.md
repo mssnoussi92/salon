@@ -1338,7 +1338,7 @@ It appears once per provider host, as a step after the first successful login on
 - **AC4** Given a grouped row fails, then its other sources are offered (or tried) at once under US-65's setting, with no search.
 - **AC5** Given I star a row, then the first source's favourite is set; unstarring clears every source's. Favourites stay saved per server (`LibraryKey`).
 - **AC6** Given I hide a grouped category, then it is hidden on every account that has it, each under its own server's choices; Settings → Content languages can show it again (US-68).
-- **AC7** Given the setting off under All accounts, or only one account taking part, then Live TV is the account in use's as before, with "From “‹account›”" when two or more are saved; given one account chosen, that account's, as before.
+- **AC7** Given the setting off under All accounts, or only one account taking part, then Live TV is the account in use's as before, with "From “‹account›”" when two or more are saved (amended 2027-01-02, `CMP-08`: when the account in use has ended, it is left out (US-69 AC5), and with one account left Live TV is that one's); given one account chosen, that account's, as before.
 - **AC8** Now/next for a row comes from that row's own account, never from another provider's guide with this channel's ID.
 
 #### US-68 · Content languages for each server — `ACC-14` lite, `PERS-01` (S)

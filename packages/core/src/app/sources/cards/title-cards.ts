@@ -1,6 +1,7 @@
 // Movies' and Series' entries as cards (CORE-20; DESIGN.md §3, §4; ADR-0020 §13; PRD US-71): one
 // entry at a time for the two rails, because what is held is the device's (`CardLimits.maxCopies`).
 // The entry itself, its lists and its cards: ./entry.ts. Main thread.
+import { joinsCopies } from '../taking-part.ts';
 import type { CategoryGroupMember, TitleKind } from '../types.ts';
 import { createEntry, type Entry } from './entry.ts';
 import type { TitleCards, TitleCardsDeps } from './types.ts';
@@ -21,10 +22,12 @@ interface Kept {
 
 export function createTitleCards(deps: TitleCardsDeps): TitleCards {
   let kept: Kept | null = null;
+  const joins = deps.view === undefined ? null : joinsCopies(deps.view);
 
   /**
    * What each list is. The server too: an account that is replaced may keep its library, and the new
-   * server may have a category of that ID. And the adult switch: it decides what the list gives.
+   * server may have a category of that ID. And what decides the cards it gives: the adult switch, and
+   * whether copies are joined.
    */
   const listsOf = (members: readonly CategoryGroupMember[]): Map<string, string> =>
     new Map(
@@ -32,7 +35,7 @@ export function createTitleCards(deps: TitleCardsDeps): TitleCards {
         listOf(member),
         `${String(deps.account(member.accountId)?.sourceKey)} ${String(
           deps.languages.of(member.libraryKey).state.get().showAdult,
-        )}`,
+        )} ${String(joins?.get())}`,
       ]),
     );
 
@@ -65,7 +68,7 @@ export function createTitleCards(deps: TitleCardsDeps): TitleCards {
         kept = {
           kind,
           key: group.key,
-          entry: createEntry(deps, kind, members),
+          entry: createEntry(deps, kind, members, joins?.get()),
           lists,
           whole: !more,
         };

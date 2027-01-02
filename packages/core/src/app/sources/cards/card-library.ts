@@ -32,6 +32,7 @@ import { CONTINUE_WATCHING_LIMIT, sameItems, stateOf } from '../../library/libra
 import type { LibraryService } from '../../library/service-types.ts';
 import { librarySnapshotOf, type SnapshotExtras } from '../../library/snapshot.ts';
 import { episodeCopy, type EpisodeCopy } from '../episode-item.ts';
+import { joinsCopies } from '../taking-part.ts';
 import type { AccountItem, AccountsView, TitleKind } from '../types.ts';
 import { isMarkedAdult, markedAdult, storeAdultMarks } from './adult-marks.ts';
 import {
@@ -63,7 +64,7 @@ export interface CardLibraryDeps {
   readonly memory: Pick<CardMemory, 'of'>;
   /** The same episode in another account: an episode's minute goes there. */
   readonly episodes: Pick<CardEpisodes, 'list' | 'same'>;
-  readonly view: Pick<AccountsView, 'together' | 'playsFrom'>;
+  readonly view: Pick<AccountsView, 'together' | 'takingPart' | 'playsFrom'>;
   /** `goesByTitle` of the app's view and accounts. */
   readonly byTitle: ReadableStore<boolean>;
   readonly clock: Pick<Clock, 'after'>;
@@ -154,6 +155,7 @@ const sameMinute = (a: Progress | undefined, b: Progress): boolean =>
 export function createCardLibrary(deps: CardLibraryDeps): CardLibrary {
   const { library, positions, records, memory, episodes, view, byTitle, clock, log } = deps;
   const { saved } = library;
+  const joins = joinsCopies(view);
 
   // --- The rows ---------------------------------------------------------------------------------
 
@@ -204,11 +206,11 @@ export function createCardLibrary(deps: CardLibraryDeps): CardLibrary {
 
   const continueWatching = lazily(() =>
     derived(
-      [view.together, library.progress, known, shows],
-      ([together, all, series, mayShow]): readonly TitleRecords<Progress>[] => {
+      [joins, library.progress, known, shows],
+      ([isJoined, all, series, mayShow]): readonly TitleRecords<Progress>[] => {
         const own = all.filter(mayShow);
         // The newest record decides, a watched one too, so the 20 are counted once joined.
-        return (together ? joinRecords(own, { known: series }) : own.map(alone))
+        return (isJoined ? joinRecords(own, { known: series }) : own.map(alone))
           .filter(([newest]) => stateOf(newest) === 'inProgress')
           .slice(0, CONTINUE_WATCHING_LIMIT);
       },
@@ -218,10 +220,10 @@ export function createCardLibrary(deps: CardLibraryDeps): CardLibrary {
 
   const lastEpisodes = lazily(() =>
     derived(
-      [view.together, library.lastEpisodes, known, continueWatching, shows],
-      ([together, all, series, going, mayShow]): readonly TitleRecords<Progress>[] => {
+      [joins, library.lastEpisodes, known, continueWatching, shows],
+      ([isJoined, all, series, going, mayShow]): readonly TitleRecords<Progress>[] => {
         const own = all.filter(mayShow);
-        if (!together) return own.map(alone);
+        if (!isJoined) return own.map(alone);
         const shown = new Set(going.flat().map(({ itemKey }) => itemKey));
         return joinLastEpisodes(own, { known: series }).filter(
           ([newest]) => !shown.has(newest.itemKey),
@@ -234,10 +236,10 @@ export function createCardLibrary(deps: CardLibraryDeps): CardLibrary {
   const favouritesOf = (kind: TitleKind): CardLibrary['favourites'][TitleKind] =>
     lazily(() =>
       derived(
-        [view.together, library.favourites[kind], shows],
-        ([together, all, mayShow]) => {
+        [joins, library.favourites[kind], shows],
+        ([isJoined, all, mayShow]) => {
           const own = all.filter(mayShow);
-          return together ? joinRecords(own) : own.map(alone);
+          return isJoined ? joinRecords(own) : own.map(alone);
         },
         sameTitles,
       ),
