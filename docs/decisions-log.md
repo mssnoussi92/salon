@@ -4,6 +4,18 @@ Newest first. Each entry outranks anything in docs 01–08 that disagrees with i
 
 ---
 
+## OD-36 · The actors' pages (2027-01-02)
+Owner decisions, given in chat on 2027-01-02, with the pictures of `UI-23` in hand. Recorded by the orchestrator.
+
+**Decisions:**
+1. **Yes: the home server may ask TMDB who plays in a title when its page opens,** each film's or series' page that stays open for half a second. TMDB can then learn which pages are opened in this house, and when; never by whom, on which device, from which provider, or whether the title is played.
+2. **On the TV, Down from a film's page shows the actors first,** then "In the same category".
+3. **An actor's films: the newest first.**
+
+**Put into:** [05 §4.9.1](05-ux-design.md), US-75, ADR-0024 §9.2 (AM-84), ADR-0001 item 5, `docs/briefs/UI-23.md`.
+
+---
+
 ## OD-35 · The screens of films by language, country and year (2027-01-02)
 Owner decisions, given in chat on 2027-01-01 and 2027-01-02, with the five pictures of `UI-22` in hand. Recorded by the orchestrator.
 

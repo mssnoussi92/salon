@@ -403,7 +403,7 @@ If v0.1 runs late, cut these **Should** items in this order. Each one moves to v
 | MOV-08 | Version picker | C | v0.2 (was Later, R3) | (amended 2026-12-23, OD-24) The versions of a film that the accounts have are behind its one card, in the page's and the player's **Sources** (US-71) |
 | MOV-09 | Watch later | C | Later (was R2) | |
 | MOV-10 | Watched state | M | v0.1 | |
-| MOV-11 | Cast browsing | W | Later | |
+| MOV-11 | Cast browsing | M | v0.2 (was W, Later) | **OD-33:** photos and roles on a film's or a series' page; OK on an actor opens what the household's accounts have (US-75) |
 | MOV-12 | Similar titles | W | Later | |
 | MOV-13 | Download for offline | C | Later (OD-21) | Films and episodes, on the phone only; an ADR chooses the way (07 §6.2) |
 | **MOV-14** (new) | **Previous and next film from the player** | S | v0.1, round 14 | OD-17: the neighbours in the list the film was opened from; buttons, channel keys, sideways swipe; the end card names the next film and waits (US-70) |
@@ -929,7 +929,7 @@ The stories are grouped into twelve epics. Every v0.1 and v0.2 feature ID is cov
 - **AC9** **An account that goes away takes nothing with it** (OD-25 item 3): when a title with a known year is left, its minute is kept in the library of every account whose copy is on its card. An account added later, also after the first one ended, gets the star and the minute of such a title when it is next opened, starred or played, as long as the ended account is still saved. Removed before that, what only it knew is lost. No library is changed by an update, and no record is deleted by joining.
 - **AC10** **Series.** The page shows the seasons of one account, and Sources the others. An episode is the same in two accounts when the season and the number agree and both have the same numbers in that season so far. When the account that the series plays from has no next episode and another one has it, the end screen offers it, names that account and waits for OK (OD-25 item 5). The next episode of the account that plays starts as in US-35.
 - **AC11** **The bound.** One category is held at a time, of Movies or of Series; at most 10,000 copies on a TV and an iPhone and 20,000 elsewhere, all accounts together; one list is read at a time; the byte guard stays on. An account that doesn't fit, whose list is too large, or that fails isn't joined: the **From** switch then shows (US-69 AC3), with the joined accounts as one of its rows. All of it works without the companion.
-- **AC12** Given one saved account, or one account chosen, nothing of this shows and nothing of it is read or written. Except in the Top 500 and in Best rated (US-74), where a title is there once with one account too (UX §4.7.1, OD-35): its card is the copy that comes first in the usual order, and each copy has its own card in every other entry. Given All accounts with only one account taking part because the others have ended, the lists, the pages and Home are that account's as today, and AC8 and AC9 still hold for a title that is opened, starred, played or removed there: the ended accounts' libraries are read.
+- **AC12** Given one saved account, or one account chosen, nothing of this shows and nothing of it is read or written. Except in the Top 500, in Best rated (US-74) and on an actor's page (US-75), where a title is there once with one account too (UX §4.7.1, OD-35; §4.9.1): its card is the copy that comes first in the usual order, and each copy has its own card in every other entry. Given All accounts with only one account taking part because the others have ended, the lists, the pages and Home are that account's as today, and AC8 and AC9 still hold for a title that is opened, starred, played or removed there: the ended accounts' libraries are read.
 
 #### US-64 · Smart categories — `PERS-10` (M), `MOV-03`, `HOME-04`, `HOME-05` (S) (OD-09 item 3, v0.2)
 (new 2026-12-24, `US-64`'s design: **a proposal,** in review with it; what OD-09 item 3 decides is the owner's, the rest is the PO's draft) The design and its measures: [`smart/DESIGN.md`](../packages/core/src/app/smart/DESIGN.md).
@@ -985,6 +985,16 @@ The stories are grouped into twelve epics. Every v0.1 and v0.2 feature ID is cov
 - **AC6** **A Top 500** of films and one of series, by the film database's ratings weighted by the number of votes, with titles that the household's accounts have. No adult title, concert or documentary is in it.
 - **AC7** **Without the home server, without the key,** or while an index isn't sorted yet: the entries of US-72, from the lists' names. Nothing waits for it, and no device keeps what the database says.
 - **AC8** **Live TV doesn't change.** What the household hid, its favourites and its own filters stay as they are.
+
+#### US-75 · The actors of a film or a series, and what we have with them — `MOV-11` (M) (OD-33, `UI-23`, v0.2)
+(new 2027-01-02, with ADR-0024 §9.2; the owner's answers: OD-36)
+*As P1, I want to see who plays in a film, and with one press all that we have with that actor.*
+- **AC1** **On a film's or a series' page,** given the home server with the film database's key and a title that it knows: up to twenty actors in the order of the credits, each with a photo, the name as the database writes it, and the role. Without a photo, two initials.
+- **AC2** **OK on an actor** opens their page: the photo, the name, and the films and the series of every account in the view, one card a title, with one account too, the newest first, without what the household hides.
+- **AC3** **Two people of one name are two people:** an actor is known by the film database's number, never by the name.
+- **AC4** **Back** returns to the same actor in the row, and from a film of theirs to the same card.
+- **AC5** **When something is missing** (the home server, its key, the film in the database) the page is today's, without a word and without a wait. On an actor's page, what couldn't be read is said, and never taken for "none".
+- **AC6** **A device keeps nothing of it** once the app is closed, and asks the home server only. The film database learns which pages are opened in this house, never by whom, on which device or from which provider's account.
 
 ### E5 — Series
 
@@ -1827,6 +1837,7 @@ If G0b fails, the tech lead and the PO decide the fix before more features are b
 | PERS-13 (OD-29) | US-72 | v0.2 |
 | MOV-15 (OD-29) | US-73 | v0.2 |
 | MOV-16 (OD-33, OD-34) | US-74 | v0.2 |
+| MOV-11 (OD-33) | US-75 | v0.2 |
 | SER-01 | US-32 | v0.1 |
 | SER-02 | US-33 | v0.1 |
 | SER-03 | US-34 | v0.1 |

@@ -703,7 +703,7 @@ Since OD-14 the work finishes one device at a time, the Fold 4 first, in **round
 |---|---|---|
 | 1 | The Android app, until an installed version plays channels and films: the Fold 4, then the CHiQ | [ADR-0021](adr/0021-android-app.md), "Delivery" |
 | 2 | Films and series sorted with the film database: a title is looked for by its name when the provider's number is wrong; the original language and the genres; the provider's category when nothing is found. The categories wanted: [OD-34](decisions-log.md) point 4. **Under way: `CMP-08`,** the server first, because the home server needs 20 to 26 hours of slow requests; then the contract, the device's service and the screens | `US-74`, [brief](briefs/CMP-08.md), [ADR-0024](adr/0024-salon-categories.md) §1.1, §6.1, §9 |
-| 3 | The actors' pages | §6.2 row 5 |
+| 3 | The actors' pages. **The design and its pull requests: [`UI-23`](briefs/UI-23.md)** (US-75, 05 §4.9.1, ADR-0024 §9.2) | §6.2 row 5 |
 | 4 | "Salon anywhere": a public `https` address behind a login, the accounts and the library kept on the home server, encrypted, and streams through home when away. **An ADR first.** Until then every design keeps OD-33's rules, so that nothing is built twice | `SRV-11`, `SRV-12`, `SYNC-01` to `SYNC-04`, [ADR-0018](adr/0018-https-mode-deferred.md) |
 | 5 | The option "Ramadan evenings", with prayer times and adhkar. It may miss Ramadan 2027 | §6.1.1 |
 
@@ -809,7 +809,7 @@ Salon can't alert anyone while it is closed (a web notification needs HTTPS), an
 | 2 | New arrivals: "New films this week", "New episodes", a New badge | HOME-03, SER-09 | The index (`CMP-03a`) and a record of what each build added | M |
 | 3 | The title link map: which film or series this is, for certain; **Not this film?** corrects it. Then outside ratings, French titles and plots, better pictures | `CMP-06` grows into it | The index, O-34 | L |
 | 4 | What is left of one card per film: **it comes earlier, right after the search** (`CORE-20`, `US-71`, §5; OD-24), and so does search in every account (`CORE-16`, `US-37`; OD-23 item 1). Here: the copies that names alone can't join, with 3. In the player, **Audio** also offers the other copies ("العربية, another copy") and goes on at the same minute | MOV-08, ACC-05, ACC-14 | 3; the source finder (`CORE-19c`) for a first version | L |
-| 5 | Actor and director pages, similar titles, collections in order, awards | MOV-11, MOV-12, HOME-12, SRCH-09 | 3 | L |
+| 5 | Actor and director pages (the actors' come first, `UI-23`: OD-33), similar titles, collections in order, awards | MOV-11, MOV-12, HOME-12, SRCH-09 | 3 | L |
 | 6 | Trailers | MOV-07 | The provider's field, else 3 | S |
 | 7 | **Skip intro** and recap; the next-episode card at the credits | SER-07 | 3 for community timings, or marked once by the household | M |
 | 8 | "Where were we?": the plots of the last episodes seen, after a long pause. "Coming up": the next episode's date | | The device; 3 and TVmaze for dates | S, then M |
