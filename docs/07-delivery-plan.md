@@ -704,8 +704,10 @@ Since OD-14 the work finishes one device at a time, the Fold 4 first, in **round
 | 1 | The Android app, until an installed version plays channels and films: the Fold 4, then the CHiQ | [ADR-0021](adr/0021-android-app.md), "Delivery" |
 | 2 | Films and series sorted with the film database: a title is looked for by its name when the provider's number is wrong; the original language and the genres; the provider's category when nothing is found. The categories wanted: [OD-34](decisions-log.md) point 4. **Under way: `CMP-08`,** the server first, because the home server needs 20 to 26 hours of slow requests; then the contract, the device's service and the screens | `US-74`, [brief](briefs/CMP-08.md), [ADR-0024](adr/0024-salon-categories.md) §1.1, §6.1, §9 |
 | 3 | The actors' pages. **The design and its pull requests: [`UI-23`](briefs/UI-23.md)** (US-75, 05 §4.9.1, ADR-0024 §9.2) | §6.2 row 5 |
-| 4 | "Salon anywhere", [ADR-0025](adr/0025-salon-anywhere.md), in two parts ([OD-37](decisions-log.md)). **Part 1, accepted:** the library, then the accounts, shared by the home's devices and kept on the home server, encrypted, with nothing open to the internet. Three deliveries: [`SYNC-01`](briefs/SYNC-01.md) (favourites and places), then the backup, then the accounts. **Part 2, only proposed and not to be built:** a public `https` address behind a login, and streams through home when away; the owner is asked again after using part 1 | `SYNC-01` to `SYNC-04`, `SRV-11`; part 2: `SRV-12`, [ADR-0018](adr/0018-https-mode-deferred.md) |
+| 4 | "Salon anywhere", [ADR-0025](adr/0025-salon-anywhere.md), in two parts ([OD-37](decisions-log.md)). **Part 1, accepted:** the library, then the accounts, shared at home by the screens that have the Android app and kept on the home server, encrypted, with nothing open to the internet. Three deliveries: [`SYNC-01`](briefs/SYNC-01.md) (favourites and places), then the backup, then the accounts. **Part 2, only proposed and not to be built:** a public `https` address behind a login, and streams through home when away; the owner is asked again after using part 1 | `SYNC-01` to `SYNC-04`, `SRV-11`; part 2: `SRV-12`, [ADR-0018](adr/0018-https-mode-deferred.md) |
 | 5 | The option "Ramadan evenings", with prayer times and adhkar. It may miss Ramadan 2027 | §6.1.1 |
+
+**A small item right after `SYNC-01`:** in the app, the same proof of the server (ADR-0025 §3) before today's calls that carry a login: an index being prepared, the phone-to-TV code.
 
 **The whole order**
 
@@ -788,7 +790,7 @@ Starts right after round 15. The owner chose the direction on 2026-12-22 ([OD-22
 - **The live banner that jumps from 202 to 74 to 202 px at each channel change on the TV:** **UI-18**, first PR. The table has one height whatever is known (05 §4.11.3); the test zaps 20 times on slow data and the table's box never changes.
 
 #### 6.1.1 Ramadan evenings, prayer times and adhkar
-An option, off until a household turns it on ([OD-21](decisions-log.md)). It comes right after "Salon anywhere" (OD-33). Ramadan 2027 is expected on 8 February: the option may miss it. The mosque, the city and the texts stay on the home server, never in the repository.
+An option, off until a household turns it on ([OD-21](decisions-log.md)). It comes right after "Salon anywhere" (OD-33); once part 1 of it is delivered (OD-37), the owner is asked whether the evenings come before its part 2. Ramadan 2027 is expected on 8 February: the option may miss it. The mosque, the city and the texts stay on the home server, never in the repository.
 
 **Language** ([OD-22](decisions-log.md), "How"): everything the option shows (screens, lines, notices) is in Arabic only, the original language of the texts, whatever the language of the menus; changing the app's language doesn't touch it. Digits are always 0 to 9. How an Arabic block stands in a French or English screen: 05 §7.8. The option's own switch and settings follow the language of the menus.
 

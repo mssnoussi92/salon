@@ -13,11 +13,11 @@
 
 ## Context
 - **What the owner wants in the end** (OD-32, OD-33): a public `https` address behind a login, without Tailscale; a new device approved once; accounts, favourites and places on the server, encrypted, with a backup outside it and a copy on each device. At home a stream comes straight from the provider, away through home, with a choice for each account. With the server off, the Android app goes on alone. **What they have decided so far is part 1** (OD-37).
-- **Today** the companion has no login, keeps an account in memory only, and refuses any address outside the LAN and the tailnet. The Android app plays on the household's phone and TV, and is the first to join.
+- **Today** the companion has no login, keeps an account in memory only, and refuses any address outside the LAN and the tailnet. The Android app plays on the household's phone and TV.
 - **The hard fact:** the providers speak plain HTTP only, which an `https` page may neither call nor play (§3).
 
 ## In short
-1. **Part 1, accepted:** *the shared library*, at home, with nothing open to the internet. Points 2 to 4.
+1. **Part 1, accepted:** *the shared library*, at home, between the screens that have the Android app, with nothing open to the internet. Points 2 to 4.
 2. **No password.** A new device shows a 6-digit code, and a device that is already in approves it. Each has its own key, which can be taken away.
 3. **The server can open the accounts by itself.** The encryption protects the copies, not a stolen server.
 4. **The last change wins,** by the server's time. **Only a removal removes:** a server that has less never empties a device.
@@ -59,7 +59,7 @@
 | Passkeys (WebAuthn) | No | `https` only [11] | No: an `http` page | Later at most, for a laptop |
 | A household password | A misery | Yes | Yes | No: guessed, reused, shared |
 
-- **Coming in:** the device shows a 6-digit code, good for 10 minutes and once. On a phone, tablet or laptop that is in: Settings → Devices → Add a device → the code. It says what asks (and, in part 2, by which entrance), and "approve only a device that you have in front of you": the known attack is a code that a stranger sends you.
+- **Coming in:** the device shows a 6-digit code, good for 10 minutes and once. On a phone or tablet that is in (part 2: a laptop too): Settings → Devices → Add a device → the code. It says what asks (and, in part 2, by which entrance), and "approve only a device that you have in front of you": the known attack is a code that a stranger sends you.
 - **The key:** 256 random bits, given once; the server keeps only their SHA-256. On the LAN it is a header: staging and production share an address there, and cookies don't separate ports. *Part 2:* at the public address it is a cookie that scripts can't read (`__Host-`, `Secure`, `HttpOnly`, `SameSite=Lax`).
 - **A key made on the LAN's `http` address works there only, and approves there only.** It travels in clear: read on the Wi-Fi, it must not become an entrance from the internet. *Part 2:* for the public address, only a device that is itself on `https` approves (the app included), and the first one comes in by the server's command or the sheet. So a device that gets the public address is approved again.
 - **How long:** until 180 days without use. **Who approves:** every device but a TV, where a guest could do it.
@@ -79,10 +79,10 @@ From an `https` page, browsers block `http` calls, and turn `http` pictures and 
 | **A browser at the public address** (iPhone, laptop) | **Through home,** whatever the choice | Through home | Doesn't open |
 
 - **Three choices, two of them nearly the same:** when home doesn't answer, *automatic* goes direct, and *always through home* asks first, since the app can't tell where it is and a provider may close an account used from elsewhere. **Not decided, and not built:** the owner is asked again (§10, point 4).
-- **The proof *(part 1)*. At an `http` address of the server, the server proves itself first.** On another Wi-Fi the same private address is somebody else's machine. So before the app sends or takes anything there, it says which device it is and asks a random question; the server answers with its HMAC, whose key is the hash of that device's key (§2): both have it. It asks again each time it is shown or its network changes. Only a first approval goes without, as there is no key yet: it is done at home. **Only the home's entrance answers, never the public one,** or a strange network could pass the question on to our real server.
+- **The proof *(part 1)*. At an `http` address of the server, the server proves itself first.** On another Wi-Fi the same private address is somebody else's machine. So before the app sends or takes anything there, it says which device it is and asks a random question; the server answers with its HMAC, whose key is the hash of that device's key (§2): both have it. It asks again each time it is shown or its network changes. Only a first approval goes without, as there is no key yet: it is done at home. **A refusal never means "removed":** a stranger's machine gives it too. The app says that it doesn't recognise the server at this address, keeps its copy, sends nothing, and never offers by itself to join again. It makes the question itself, fresh each time and used once. **Only the home's entrance answers, never the public one,** or a strange network could pass the question on to our real server.
 - *Part 2:* **a right answer means "home":** the app goes out by the home's connection, which is what a provider sees. No address decides. Both ways are asked at the same time, with a short limit: on a mobile network a private address stays silent. Away, the app uses the public name with its `https` key, never sent over `http`. No answer by either: server off.
 - **Calls and streams take the same way,** or an account that answers only from home would list its films and play none.
-- **A browser uses one address:** the public one if it ever leaves the house, else the LAN one, for the LG and a fixed computer. There it has no such proof, since the page itself comes from that address. Each address has its own storage.
+- **No browser joins in part 1, whatever the device:** it has no such proof, since its page comes from that address. It works as today, with its own list. *Part 2:* a browser uses one address, the public one if it ever leaves the house, else the LAN one (the LG, a fixed computer); each address has its own storage.
 
 ### 4. What the server keeps, and who can read it *(part 1)*
 
@@ -96,13 +96,14 @@ From an `https` page, browsers block `http` calls, and turn `http` pictures and 
 - **How.** One SQLite file (`node:sqlite`, a release candidate [13]). Each record is sealed with AES-256-GCM by Node's own `crypto`: no new dependency. Its name, which holds the provider's address, is an HMAC. In clear: counts, dates, which device. 10,000 made-up places take 6 MB on disk.
 - **The key file** can be read by the production companion's user alone, not by the `deploy` user, who installs Salon's versions. **But whoever can install a version can have everything opened.** That right is the deploy key, on the owner's laptop. The hypervisor's, which opens the whole server, is there too (06 §8.1), and the weekly copy joins them. So **a passphrase on both keys becomes a condition:** a stolen laptop, locked or off, then gives neither the server nor the copy's key; its own copy of the accounts is §2's case.
 - **The backup outside the server (O-26):** each week a copy goes out, 5 to 10 MB, **without the key, the list of devices or the library's number** (§5); the container's nightly backup leaves them out too. **That copy alone gives nothing.**
-- **The recovery sheet,** printed once, holds the key and the recovery code: with the copy, everything comes back. **Alone it is a key of the house:** once the door is open it lets one device in, from anywhere, and that device gets every account. Used, seen or lost, it is replaced: new key, new code, older copies deleted.
+- **The recovery sheet,** printed once, holds the key and the recovery code: with the copy, everything comes back. **Alone it is a key of the house:** once the door is open (part 2) it lets one device in, from anywhere, and that device gets every account. Used, seen or lost, it is replaced: new key, new code, older copies deleted.
 - **After a restore the number is new and every device is approved again,** the first one with the sheet: no backup holds the list, so an old file can't let a removed device back in. Price: one code for each device. A snapshot of the container does hold both: after going back to one, the same is done by hand.
 - **Staging** has a library of its own for the tests, with another key: the QA accounts only, never the household's (AGENTS.md rule 9). It is left out of the nightly backup too.
 - **Memory: an index build never runs out because of it.** Nothing of the library stays in memory: SQLite's cache is 0.5 MB, one exchange at a time, 200 records each. *Measured* on a laptop with 10,000 made-up records and 600 exchanges: about 2 MB of its own, and about 12 with the work of answering, which any answer costs (10 to 12 in the same process without the library). UNVERIFIED on the server. **Budget: 15 MB** (ADR-0011 §6).
   - A build works in a thread with a heap limit of its own, which the library doesn't touch.
-  - The build's 300 MB, the indexes' 100 and these 15 make 415 MB in production, where the system slows the process at 576 and stops it at 640. On staging 315, for 345 and 384. The actors' 16 MB are emptied when a build starts (ADR-0024 §9.2).
-  - A build alone reaches 292 MB of its 300 on a busy machine, and that limit isn't raised. So **the library gives way, never the build:** while one runs, a device's exchange is one page, and a joining waits for its end.
+  - At most one build and one exchange are there at the same moment. The build's 300 MB, the indexes' 100 and these 15 make 415 MB in production, where the system slows the process at 576 and stops it at 640. On staging 315, for 345 and 384. The actors' 16 MB are emptied when a build starts (ADR-0024 §9.2).
+  - A build alone reaches 292 MB of its 300 on a busy machine; that limit isn't raised, and the library's 15 come beside it.
+  - **A joining doesn't wait for the builds,** which can follow each other for an hour: it begins at once, the build under way goes on beside it, and the next one begins after it. This adds nothing to the sums above: joinings go one after another, and a second exchange is refused, never queued. A device waits a minute at most, then says so in words; joinings hold the builds back for 2 minutes at most.
 
 ### 5. Sharing between devices *(part 1)*
 
@@ -112,6 +113,7 @@ From an `https` page, browsers block `http` calls, and turn `http` pictures and 
 | **Account** | **The gap:** today 16 random bytes per device. The server gives one shared identifier to each pair "same server, same user name" (ADR-0012 §9). A new device takes it as its own; an older one notes it in a new store |
 | Settings | Those that Export carries |
 
+- **No login inside a record:** a picture's address can hold one, so a record goes through the same check as an export before it is sent.
 - **The account's record also carries its `LibraryKey`,** for a provider that changed its address.
 - **Two devices change the same thing:** the last change wins, for the whole record. The time is the device's, corrected by its clock's difference with the server's and never later than the server's own. By arrival alone, a phone back after a month would win with old changes; by its own time alone, a TV with a wrong clock.
 - **Only a removal removes.** The server keeps its mark for good, a device 90 days, as now. A device that was off, a month or a year, sends what it changed since its last exchange, then takes the server's changes and removals since. What the server merely doesn't have is sent to it.
@@ -173,15 +175,15 @@ In agent-days, with tests and review: **UNVERIFIED**.
 | 1 | Contract: `sync`, device keys, the proof | TL | 1 | | |
 | 2 | Companion: sealed file, `sync`, codes, keys, the proof, the server's command | L4, L1 | 3.5 | A server window | |
 | 3 | Devices: exchange, joining with removals, clock; the proof, in the app | L3, L2, L7 | 3.5 | | |
-| 4 | Screens: Devices, the code, approve, remove | L6, L5 | 2 | Sees the pictures first; approves each device | **The same favourites and places on the Android app's screens, the LG and a fixed computer.** No login is stored yet |
+| 4 | Screens: Devices, the code, approve, remove | L6, L5 | 2 | Sees the pictures first; approves each device | **The same favourites and places on every screen with the Android app.** No login is stored yet |
 | 5 | Backup, recovery sheet, a restore tried | L1, L4 | 1.5 | Prints the sheet, gives both keys on the laptop a passphrase (deploys then need an unlocked `ssh-agent`) | The last backup's date |
 | 6 | Accounts shared, sealed, with their shared identifier (a contract) | TL, L4, L3 | 3 | | **A new TV has every account once approved** |
 | | **Part 2, proposed: not agreed, not to be built** | | | | |
 | 7 | The public site, two entrances, firewall in and out, the switch, messages, the runbook; **a security review** | L1, L4 | 5.5 | Buys the name, opens the port, closes the router's own page | **The app away:** library, search, films from accounts that answer anywhere |
 | 8 | `salon-relay`, home or away, the three ways, in the app | L4, L7, L3 | 5.5 | Chooses the way of an account | **An account that answers only from home plays away** |
-| 9 | Browsers at the public address, all through home | L2, L7 | 4 | Adds the iPhone's new address to its Home Screen | **iPhone and laptop away, without Tailscale, with the shared library** |
+| 9 | Browsers: at the public address, all through home; whether the LG joins at home | L2, L7 | 4 | Adds the iPhone's new address to its Home Screen | **iPhone and laptop away, without Tailscale, with the shared library** |
 
-Part 1 is about 14.5 days, part 2 about 15. Rows 1 to 4 make one delivery ([`SYNC-01`](../briefs/SYNC-01.md)), then each row is one. They come after the actors' pages (OD-33). **No login is stored before row 5 is done:** the passphrases, the copy and the sheet come first. Until then the devices' own copies are the library's backup. **The iPhone, and a laptop used away from home, would join with the door (row 9), not in part 1:** a browser has no proof of the server (§3), and a page shown again on another Wi-Fi would send its changes there.
+Part 1 is about 14.5 days, part 2 about 15. Rows 1 to 4 make one delivery ([`SYNC-01`](../briefs/SYNC-01.md)), then each row is one. They come after the actors' pages (OD-33). **No login is stored before row 5 is done:** the passphrases, the copy and the sheet come first. Until then the devices' own copies are the library's backup. **No browser joins in part 1, whatever the device:** it has no proof of the server (§3), and a page shown again on another Wi-Fi would send its changes there. The iPhone and laptops would join with row 9, if part 2 is accepted.
 
 **The household's library is production's,** which has no companion before its first promote (06 §3.9): that comes before the household's devices join, once staging has shown the delivery.
 
@@ -210,8 +212,8 @@ Part 1 is about 14.5 days, part 2 about 15. Rows 1 to 4 make one delivery ([`SYN
 4. **The three choices of each account** (OD-33 point 3): *always through home* differs from *automatic* only when home doesn't answer, where it asks before it goes direct. Do the three stay?
 
 ## Consequences
-- **Part 1, positive:** one library on the Android app's screens, the LG and a fixed computer; a new TV has every account once approved. Nothing is opened.
-- **Part 1, negative:** from row 6 the server holds every login; one library for the household, not one each.
+- **Part 1, positive:** one library on every screen with the Android app; a new TV with it has every account once approved. Nothing is opened.
+- **Part 1, negative:** browsers, the LG's and the iPhone's included, keep a list of their own; from row 6 the server holds every login; one library for the household, not one each.
 - **Part 2, if it is accepted:** the iPhone and a laptop away from home without Tailscale; the home is visible on the internet while the door is open.
 
 ## Alternatives considered
