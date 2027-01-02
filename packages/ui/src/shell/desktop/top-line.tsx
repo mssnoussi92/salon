@@ -17,6 +17,7 @@ const LOOK = {
   accounts: styles.accounts,
   accountsIcon: styles.accountsIcon,
   accountsWords: styles.accountsWords,
+  accountsAll: styles.accountsAll,
   mark: styles.mark,
   danger: styles.danger,
   clock: styles.clock,

@@ -37,7 +37,11 @@ export const FAVOURITES_ROW: SalonRailEntry = {
 export const TO_PROVIDER: SalonRailEntry = {
   id: ':provider',
   name: '',
-  salon: { name: (t) => t('live.salon.to.provider'), isWay: true, head: null },
+  salon: {
+    name: (t, inRail) => t(`live.salon.to.provider${inRail ? '.short' : ''}`),
+    isWay: true,
+    head: null,
+  },
   group: null,
   entry: null,
 };
