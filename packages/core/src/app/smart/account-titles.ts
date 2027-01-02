@@ -13,14 +13,13 @@ import {
   whereOf,
   type Account,
   type AccountId,
-  type Category,
   type SmartFilter,
 } from '../../domain/index.ts';
 import type { TitlesRequest } from '../../ports/index.ts';
 import { accountItemOf } from '../search/found.ts';
-import { adultIn, inTurn, isShown } from '../search/shown.ts';
 import type { IndexRef } from '../search/types.ts';
-import type { AccountItem, LibraryChoices } from '../sources/types.ts';
+import type { AccountItem } from '../sources/types.ts';
+import { createAccountLibrary } from './account-library.ts';
 import type { SmartTitlesDeps } from './types.ts';
 
 export interface AccountPage {
@@ -79,7 +78,7 @@ export function createServerYear({
 }
 
 export function createAccountTitles(deps: SmartTitlesDeps): AccountTitles {
-  const { languages, catalogues, turns, indexes, capabilities, log } = deps;
+  const { indexes, capabilities, log } = deps;
   const year = createServerYear(deps);
   /** The index of each account that answered 404 to a filter. */
   const lacking = new Map<AccountId, IndexRef>();
@@ -91,55 +90,32 @@ export function createAccountTitles(deps: SmartTitlesDeps): AccountTitles {
     isThere() && !lacksFilters(id) ? indexes.refOf(id) : null;
 
   function of(account: Account, filter: SmartFilter): AskedAccount {
-    const { id, libraryKey, sourceKey } = account;
+    const { id } = account;
     const { kind, leaveOut } = filter;
     const where = whereOf(filter, year.get());
-    let list: readonly Category[] | undefined;
-    let from: Parameters<typeof accountItemOf>[0] | undefined;
+    const library = createAccountLibrary(deps, account, kind);
     let asked: Omit<TitlesRequest, 'offset' | 'limit'> | undefined;
 
-    /**
-     * Its library's choices, which judge as in the last list they were given: two accounts of one
-     * server share them, and each has a list of its own.
-     */
-    function choicesNow(): LibraryChoices {
-      const choices = languages.of(libraryKey);
-      if (list !== undefined) choices.visibleCategories(kind, list);
-      return choices;
-    }
-
-    /** Read once. The choices stay as they are meanwhile: a change of them is another question. */
+    /** Made once. The choices stay as they are meanwhile: a change of them is another question. */
     async function requestOf(signal: AbortSignal) {
-      if (asked !== undefined && from !== undefined) return { asked, from };
-      const categories = await inTurn(turns, id, signal, async () => {
-        const [read] = await Promise.all([
-          catalogues.of(id).categories(kind, { signal }),
-          languages.of(libraryKey).ready(),
-        ]);
-        return read.data;
-      });
-      list = categories;
-      const choices = languages.of(libraryKey);
-      const visible = new Set(choices.visibleCategories(kind, categories));
-      const left = new Set(categoriesLeftOut(categories, leaveOut));
-      asked = {
-        ...{ kind, where },
-        excludeCategoryIds: categories
-          .filter((one) => !visible.has(one) || left.has(one.id))
-          .map((one) => one.id),
-        includeAdultItems: choices.state.get().showAdult,
-      };
-      from = { accountId: id, libraryKey, sourceKey, adultCategoryIds: adultIn(categories) };
+      const { categories, from } = await library.read(signal);
+      if (asked === undefined) {
+        const choices = library.choices();
+        const visible = new Set(choices.visibleCategories(kind, categories));
+        const left = new Set(categoriesLeftOut(categories, leaveOut));
+        asked = {
+          ...{ kind, where },
+          excludeCategoryIds: categories
+            .filter((one) => !visible.has(one) || left.has(one.id))
+            .map((one) => one.id),
+          includeAdultItems: choices.state.get().showAdult,
+        };
+      }
       return { asked, from };
     }
 
-    function stillShown(copies: readonly AccountItem[]): readonly AccountItem[] {
-      const choices = choicesNow();
-      return copies.filter((copy) => isShown(choices, kind, copy));
-    }
-
     return {
-      stillShown,
+      stillShown: (copies) => library.stillShown(copies),
       async page(offset, limit, signal) {
         if (refOf(id) === null) return null;
         const question = await requestOf(signal);
@@ -153,7 +129,7 @@ export function createAccountTitles(deps: SmartTitlesDeps): AccountTitles {
             signal,
           );
           const copies = items.map((item) => accountItemOf(question.from, item));
-          return { copies: stillShown(copies), given: items.length, total };
+          return { copies: library.stillShown(copies), given: items.length, total };
         } catch (caught) {
           if (toAppError(caught, 'search').httpStatus !== 404) throw caught;
           lacking.set(id, ref);

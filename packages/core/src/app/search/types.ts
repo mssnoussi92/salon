@@ -268,6 +268,11 @@ export interface AccountIndexes {
   /** The index to search, fresh or not; null: the account has none. */
   refOf(id: AccountId): IndexRef | null;
   /**
+   * An account without an index may still have one: it takes part, its source can be indexed, and the last
+   * build that was asked for in this session wasn't refused. So "still sorting" is true of it (US-75).
+   */
+  canBeMade(id: AccountId): boolean;
+  /**
    * Search opens: asks for what is missing or old among these accounts, one after another. Never
    * while something plays here. Again before `leave`: the accounts searched have changed. What is
    * known of those that stay is kept, so a build that was refused isn't asked for a second time.

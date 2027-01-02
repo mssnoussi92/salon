@@ -1,6 +1,6 @@
 // One index's pages in order, whatever it was written again between them (US-74; `TitlesPage.filledAt`).
 import { describe, expect, it } from 'vitest';
-import type { TitlesPage } from '../../../ports/index.ts';
+import type { TitlesPage } from '../../ports/index.ts';
 import { createIndexPages, type AsksPage } from './index-pages.ts';
 
 interface Index {

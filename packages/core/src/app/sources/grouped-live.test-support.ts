@@ -31,6 +31,7 @@ import { createGroupedTitles } from './grouped-titles.ts';
 import { createLibraryLanguages } from './library-languages.ts';
 import { createAccountTurns } from './turns.ts';
 import type {
+  AccountCatalogues,
   AccountsView,
   GroupedChannel,
   GroupedChannels,
@@ -62,6 +63,8 @@ export interface TestGrouped extends Omit<TestFinder, 'finder'> {
   readonly titles: Readonly<Record<TitleKind, GroupedTitles>>;
   readonly setting: GroupedLiveSetting;
   readonly view: AccountsView;
+  /** Any saved account's reader (CORE-19e). */
+  readonly catalogues: AccountCatalogues;
   readonly library: TestLibrary;
   /** The app's own services: the choices and the favourites of the account in use's library. */
   readonly languages: ContentLanguageService;
@@ -197,6 +200,7 @@ export async function setupGrouped(setup: GroupedSetup): Promise<TestGrouped> {
     titles,
     setting,
     view,
+    catalogues,
     library,
     languages,
     app,

@@ -170,6 +170,7 @@ export function setupSearch(o: Options = {}) {
     available,
     plan,
     refOf: (one: AccountId) => refs.get(one) ?? null,
+    canBeMade: () => true,
     follow(ids: readonly AccountId[]) {
       told.push(['follow', ...ids.map(nameOf)].join(' '));
       plan.set(

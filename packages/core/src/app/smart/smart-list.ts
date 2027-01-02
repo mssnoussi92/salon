@@ -1,6 +1,7 @@
 // The smart category that is open (US-64; DESIGN.md §5, §6), and what the indexes give for an entry of
-// Salon's own list (US-72; ../salon/entry-titles.ts): each account's pages, asked for as far as
-// the grid needs, as one list of cards that keeps still, and kept for a Back. ./merge.ts has the order,
+// Salon's own list (US-72; ../salon/entry-titles.ts) and for an actor (US-75; ../people/actor.ts): each
+// account's pages, asked for as far as the grid needs, as one list of cards that keeps still, and kept
+// for a Back. ./merge.ts has the order,
 // ./account-titles.ts asks one account, the search's AccountIndexes asks for builds. Main thread.
 //
 // - One request at a time for an account. What the person leaves is aborted, and an answer that comes
@@ -54,6 +55,12 @@ export interface SmartListDeps {
    */
   readonly keep?: number;
   /**
+   * An actor's page (US-75): no card that was shown moves, and what comes late goes after them all
+   * (`MergeOptions.lateLast`). An account is late `togetherMs` after the first answer, not after the
+   * question: they all wait for what the film database says of the actor, once.
+   */
+  readonly lateLast?: boolean;
+  /**
    * Once there are cards, the accounts that answer within this are put in together: to join the pages of
    * 22 accounts takes 20 ms and more, at each answer. Absent: each at once.
    */
@@ -73,6 +80,8 @@ export interface SmartList {
   failed(): readonly AccountId[];
   /** The films that wait (`MergedCards.above`). */
   above(): readonly TitleCard[];
+  /** An account that hasn't answered yet would still be shown with the others. */
+  waits(): boolean;
   /** Lets everything go. */
   drop(): void;
 }
@@ -148,7 +157,8 @@ export function createSmartList({
   questionOf,
   answered,
   serverOf,
-  keep = 0,
+  lateLast = false,
+  keep = lateLast ? Infinity : 0,
   drawEveryMs,
   onDrawn,
 }: SmartListDeps): SmartList {
@@ -185,8 +195,10 @@ export function createSmartList({
   let joining: Join | undefined;
   /** One was stopped, so what has come isn't among the cards. */
   let isBehind = false;
-  /** `togetherMs` is over since the accounts were asked together. */
+  /** `togetherMs` is over since the accounts were asked together, or the first of them answered. */
   let isLate = true;
+  /** It is running. */
+  let isCounting = false;
   /** When a first page was asked; undefined once the log has said how long they took. */
   let askedAt: number | undefined;
   /** What puts a copy in order, when it isn't its day (`AccountPage.values`). */
@@ -283,6 +295,7 @@ export function createSmartList({
         held: shown.slice(0, still),
         serverOf,
         orderBy,
+        lateLast,
       },
     );
     const wereAsked = new Set(giving.filter(({ isAsking }) => isAsking));
@@ -418,7 +431,18 @@ export function createSmartList({
     );
   }
 
+  /** The accounts that answer within `togetherMs` from now are shown together. */
+  function countTogether(): void {
+    isCounting = true;
+    const stop = clock.after(pages.togetherMs, () => {
+      isLate = true;
+      if (parts.some(isBeginning)) update();
+    });
+    round.signal.addEventListener('abort', stop);
+  }
+
   function endOfAsking(): void {
+    if (!isCounting) countTogether();
     const isLast = !parts.some(({ isAsking }) => isAsking);
     if (drawEveryMs === undefined || shown.length === 0 || isLast) putIn();
     else stopPutting ??= clock.after(drawEveryMs, putIn);
@@ -518,12 +542,8 @@ export function createSmartList({
     if (parts.length > 0) end = 'more';
     askedAt = undefined;
     isLate = false;
-    const mine = round;
-    const stopTogether = clock.after(pages.togetherMs, () => {
-      isLate = true;
-      if (parts.some(isBeginning)) update();
-    });
-    mine.signal.addEventListener('abort', stopTogether);
+    isCounting = false;
+    if (!lateLast) countTogether();
     askIndexed();
     if (isBehind) update();
     else show();
@@ -670,6 +690,7 @@ export function createSmartList({
     lacking: () => idsOf(parts.filter(isLacking)),
     failed: () => idsOf(parts.filter((part) => isLacking(part) && !part.isAsking)),
     above: () => above,
+    waits: () => !isLate && parts.some(isBeginning),
 
     drop() {
       if (current !== null) close();
