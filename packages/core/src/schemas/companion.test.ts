@@ -2,10 +2,15 @@ import type * as v from 'valibot';
 import { describe, expect, expectTypeOf, it } from 'vitest';
 import { ERROR_CODES, presetsFor, whereOf, type SourceSecrets } from '../domain/index.ts';
 import type {
+  Cast,
+  CastRequest,
   CompanionClient,
   HandoffAccount,
   HandoffEnvelope,
   IndexStatus,
+  Person,
+  PersonPhoto,
+  PhotoSize,
   SearchHit,
   SearchRequest,
   SearchResults,
@@ -16,11 +21,16 @@ import type {
   TitlesRequest,
 } from '../ports/index.ts';
 import {
+  CastRequestSchema,
+  CastSchema,
   HANDOFF_MAX_ACCOUNTS,
   HandoffEnvelopeSchema,
   CategoryPageQuerySchema,
   IndexBuildRequestSchema,
   IndexStatusSchema,
+  PersonPhotoSchema,
+  PersonSchema,
+  PhotoQuerySchema,
   SEARCH_LIMITS,
   SearchRequestSchema,
   SearchResultsSchema,
@@ -45,6 +55,7 @@ const capabilities = {
     titles: false,
     salonTitles: false,
     titleOrigins: false,
+    people: false,
     relay: false,
     sync: false,
     catalogueCache: false,
@@ -110,6 +121,19 @@ describe('schemas match their port types', () => {
     expectTypeOf<keyof ShelvesRequest['where']>().toEqualTypeOf<keyof RailWhere>();
     expectTypeOf<Out<typeof ShelvesSchema>>().toExtend<Shelves>();
     expectTypeOf<keyof Shelves>().toEqualTypeOf<keyof Out<typeof ShelvesSchema>>();
+    // The actors (US-75).
+    type Asked = Out<typeof CastRequestSchema>;
+    expectTypeOf<Asked>().toExtend<CastRequest>();
+    expectTypeOf<CastRequest>().toExtend<Asked>();
+    type Row = Out<typeof CastSchema>;
+    expectTypeOf<Row>().toExtend<Cast>();
+    expectTypeOf<keyof Cast>().toEqualTypeOf<keyof Row>();
+    expectTypeOf<Cast['people'][number]>().toExtend<Row['people'][number]>();
+    expectTypeOf<Out<typeof PersonSchema>>().toExtend<Person>();
+    expectTypeOf<Person>().toExtend<Out<typeof PersonSchema>>();
+    expectTypeOf<Out<typeof PersonPhotoSchema>>().toExtend<PersonPhoto>();
+    expectTypeOf<PersonPhoto>().toExtend<Out<typeof PersonPhotoSchema>>();
+    expectTypeOf<Out<typeof PhotoQuerySchema>['size']>().toEqualTypeOf<PhotoSize>();
   });
 });
 
@@ -172,6 +196,20 @@ describe('ServerCapabilitiesSchema (CORE-12)', () => {
     });
     expect(read({ ...older, titleOrigins: true })).toMatchObject({
       value: { features: { titleOrigins: true } },
+    });
+  });
+
+  it('reads a body without `people` as a companion that knows no actor (US-75)', () => {
+    const { people, ...older } = { ...capabilities.features, titleOrigins: true };
+    expect(people).toBe(false);
+    const read = (features: object) =>
+      parseWith(ServerCapabilitiesSchema, { ...capabilities, features });
+    expect(read(older)).toMatchObject({
+      ok: true,
+      value: { features: { titleOrigins: true, people: false } },
+    });
+    expect(read({ ...older, people: true })).toMatchObject({
+      value: { features: { people: true } },
     });
   });
 
@@ -856,5 +894,97 @@ describe('TitlesPageSchema (US-64)', () => {
   ])('refuses %s, naming the field', (_, wrong, field) => {
     const result = parseWith(TitlesPageSchema, { ...page, ...wrong });
     expect(result).toEqual({ ok: false, error: [field] });
+  });
+});
+
+describe('what an actor’s page asks (US-75; ADR-0024 §9.2)', () => {
+  const PERSON = '0123456789abcdef0123456789abcdef';
+  const request = {
+    ...{ kind: 'movie', where: { person: PERSON }, order: 'year', excludeCategoryIds: ['1'] },
+    ...{ includeAdultItems: false, offset: 0, limit: 100 },
+  };
+  const page = { items: [], total: 0, builtAt: 1_798_000_000_000 };
+
+  it('the titles with somebody, the newest first, go as they are', () => {
+    for (const where of [{ person: PERSON }, { person: PERSON, genres: ['comedy'] }, {}]) {
+      const given = { ...request, where };
+      expect(parseWith(TitlesRequestSchema, given)).toStrictEqual({ ok: true, value: given });
+    }
+  });
+
+  it.each(['287', '', PERSON.toUpperCase(), `${PERSON}0`, 287, null])(
+    'refuses %j as somebody: the film database’s number is none of ours',
+    (person) => {
+      expect(parseWith(TitlesRequestSchema, { ...request, where: { person } })).toEqual({
+        ok: false,
+        error: ['where.person'],
+      });
+    },
+  );
+
+  it('a rail can’t ask for somebody: no such number is counted', () => {
+    const rail = { kind: 'movie', where: { person: PERSON }, excludeCategoryIds: [] };
+    expect(parseWith(ShelvesRequestSchema, { ...rail, includeAdultItems: false })).toEqual({
+      ok: false,
+      error: ['where.person'],
+    });
+  });
+
+  it('"nobody can tell yet" is read, and anything else in its place refused', () => {
+    const unsaid = { ...page, isSorted: false };
+    expect(parseWith(TitlesPageSchema, unsaid)).toStrictEqual({ ok: true, value: unsaid });
+    expect(parseWith(CastSchema, { people: [], isSorted: false })).toStrictEqual({
+      ok: true,
+      value: { people: [], isSorted: false },
+    });
+    for (const isSorted of [true, 'no']) {
+      const wrong = { ok: false, error: ['isSorted'] };
+      expect(parseWith(TitlesPageSchema, { ...page, isSorted })).toEqual(wrong);
+      expect(parseWith(CastSchema, { people: [], isSorted })).toEqual(wrong);
+    }
+  });
+
+  it.each<[string, object, string]>([
+    ['another kind', { kind: 'live' }, 'kind'],
+    ['no title', { itemId: '' }, 'itemId'],
+    ['an ID that no title has', { itemId: 'x'.repeat(65) }, 'itemId'],
+    ['a part of a newer Salon', { crew: true }, 'crew'],
+  ])('a question about one title refuses %s, naming the field', (_, wrong, field) => {
+    const asked = { kind: 'series', itemId: '41' };
+    expect(parseWith(CastRequestSchema, asked)).toStrictEqual({ ok: true, value: asked });
+    expect(parseWith(CastRequestSchema, { ...asked, ...wrong })).toEqual({
+      ok: false,
+      error: [field],
+    });
+  });
+
+  it('reads the people of a title, and drops what a later companion says more of them', () => {
+    const people = [
+      { person: PERSON, name: 'Théo Marchelin', role: 'Le capitaine Brenn', hasPhoto: true },
+      { person: PERSON.replace('0', 'f'), name: 'سمير الورداني', hasPhoto: false },
+    ];
+    const given = { people: people.map((one) => ({ ...one, tmdbId: 2_000_000_001 })) };
+    expect(parseWith(CastSchema, given)).toStrictEqual({ ok: true, value: { people } });
+    const [first, second] = people;
+    expect(parseWith(CastSchema, { people: [first, { ...second, person: '287' }] })).toEqual({
+      ok: false,
+      error: ['people.1.person'],
+    });
+  });
+
+  it('a photo is a picture in base64, and nothing else can become its address', () => {
+    const photo = { type: 'image/jpeg', data: 'cGhvdG8=' };
+    expect(parseWith(PersonPhotoSchema, photo)).toStrictEqual({ ok: true, value: photo });
+    for (const [wrong, field] of [
+      [{ type: 'image/svg+xml' }, 'type'],
+      [{ type: 'text/html' }, 'type'],
+      [{ data: '' }, 'data'],
+      [{ data: 'cGhv"><p>' }, 'data'],
+    ] as const) {
+      expect(parseWith(PersonPhotoSchema, { ...photo, ...wrong })).toEqual({
+        ok: false,
+        error: [field],
+      });
+    }
   });
 });

@@ -1159,6 +1159,7 @@ interface ServerCapabilities {
               titles: boolean;                         // index.titles; an older companion doesn't say it: false
               salonTitles: boolean;                    // … and what Salon's own categories ask of it (US-72); the same
               titleOrigins: boolean;                   // index.shelves, and what that rail asks of `titles` (US-74); the same
+              people: boolean;                         // `people`, and what an actor's page asks of `titles` (US-75); false without the film database's key
               qaSink: boolean };                       // qaSink: staging instance only
   appOrigins: { lan?: string; tailnet?: string };    // this channel's origins, for the handoff QR code
 }
@@ -1194,6 +1195,12 @@ interface CompanionClient {
     items(indexId: IndexId, kind: CatalogueKind, categoryId: string, page: { offset: number; limit: number },
           signal?: AbortSignal): Promise<CategoryItemsPage>;
   };
+  /** The actors (US-75; ADR-0024 §9.2). 503: the film database is silent or wants a pause, never an empty answer. */
+  people: {
+    cast(indexId: IndexId, req: CastRequest, signal?: AbortSignal): Promise<Cast>;
+    person(person: PersonId, signal?: AbortSignal): Promise<Person>;
+    photo(person: PersonId, size: 'row' | 'window', signal?: AbortSignal): Promise<PersonPhoto>;
+  };
 }
 interface SearchRequest { q: string; kinds: CatalogueKind[];
   excludeCategoryIds: Partial<Record<CatalogueKind, string[]>>;   // per kind: category IDs are unique only within a kind
@@ -1205,12 +1212,13 @@ interface TitlesRequest { kind: SmartKind;
   where: SmartWhere | null;                          // core/domain/smart: the filter, its years fixed; null: no title by a filter
   alsoIn?: string[]; alsoMarkedAdult?: true;         // US-72, with null: titles of these categories (≤ 1,000), or marked adult
   unsaid?: true; countGenres?: boolean;              // US-72: of `where`, only titles without a language; how many each genre has
-  order?: 'top';                                     // US-74: the best first, and only those with a score; absent: newest first
+  order?: 'top' | 'year';                            // US-74: the best first, and only those with a score; US-75: by year, those without one last; absent: newest first
   excludeCategoryIds: string[]; includeAdultItems: boolean; offset: number; limit: number }
 interface TitlesPage { items: (ItemSummary & { langTags: LangTag[] })[]; total: number; builtAt: number;
   filledAt?: number;                                 // with builtAt: which writing of the index; the film database went over it (CMP-08)
   genres?: Partial<Record<GenreId, number>>;         // for countGenres
-  scores?: number[] }                                // for 'top', one a title: puts several accounts' pages in one order, never kept
+  scores?: number[];                                 // for an order, one a title (for 'year' the year, or 0): puts several accounts' pages in one order, never kept
+  isSorted?: false }                                 // US-75, for `where.person`, beside an empty page: nobody can tell yet, which is no "none"
 /** US-74. `where` of a TitlesRequest has for it: origins?: TitleOrigin[], regions?: ArabRegion[], undated?: true. */
 type TitleOrigin = 'ar' | 'fr' | 'en' | 'turkish' | 'asian' | 'indian' | 'spanish' | 'other' | 'unsaid';   // domain/salon
 type ArabRegion = 'egypt' | 'tunisia' | 'gulf' | 'levant';
@@ -1225,11 +1233,17 @@ interface Shelves { isSorted: boolean;               // false: by the names of i
   shelves: Shelf[];
   languages: Partial<Record<SmartLanguage, number>>; // "Subtitled", "Dubbed into Arabic", "available in": each in the place of `where.languages`
   markedAdult?: number }                             // for countMarkedAdult
+/** US-75. `where` of a TitlesRequest has for it: person?: PersonId, which is an ID of the home server's (domain/ids). */
+interface CastRequest { kind: SmartKind; itemId: string }
+interface CastMember { person: PersonId; name: string; role?: string; hasPhoto: boolean }   // as the film database writes them
+interface Cast { people: CastMember[]; isSorted?: false }   // ≤ 20, in the order of the credits
+interface Person { name: string; hasPhoto: boolean }
+interface PersonPhoto { type: 'image/jpeg'; data: string }   // base64: a client reads text alone (HttpResponse)
 interface CategoryItemsPage { items: ItemSummary[]; total: number }
 ```
 > **The contract is made** (`CORE-01c`, 2026-12-22): `core/ports/companion.ts` and `core/schemas/companion.ts` hold the block above, version 2 only, and the phone, the TV and the companion use that one schema ([ADR-0012](adr/0012-phone-to-tv-account-handoff.md) §3).
 
-**The web makes the client in parts.** `createCompanionClient` (`CORE-12`) asks for the capabilities at start and is in the first download. `handoff` is `createHandoffCalls` (`core/app/handoff`, `CORE-17`), in the lazy chunk of S04 and S05, because it brings Valibot. `index` is `createIndexCalls` (`core/app/companion`, `CORE-01e`), for the lazy chunk of what searches (`CORE-16`): `ensure`, `status`, `cancel`, `search`, `titles` (`US-64`) and `shelves` (`US-74`). `items` is the data worker's (`core/data/index-pages.ts`, `CMP-05`; §3.4.2), without Valibot because the worker counts in the first download. While another account's build runs, `ensure` rejects with `COMPANION_UNAVAILABLE`, `httpStatus: 503` and `retryAfterMs`: not "no companion", but "ask again then". With `onceADay` (`US-72`; ADR-0011 §1) it may also reject with `httpStatus: 409`: the provider's server had its build of the day, and `retryAfterMs` is what is left of it.
+**The web makes the client in parts.** `createCompanionClient` (`CORE-12`) asks for the capabilities at start and is in the first download. `handoff` is `createHandoffCalls` (`core/app/handoff`, `CORE-17`), in the lazy chunk of S04 and S05, because it brings Valibot. `index` is `createIndexCalls` (`core/app/companion`, `CORE-01e`), for the lazy chunk of what searches (`CORE-16`): `ensure`, `status`, `cancel`, `search`, `titles` (`US-64`) and `shelves` (`US-74`). `people` is `createPeopleCalls` (the same folder, `UI-23`), for the chunk of what shows actors. `items` is the data worker's (`core/data/index-pages.ts`, `CMP-05`; §3.4.2), without Valibot because the worker counts in the first download. While another account's build runs, `ensure` rejects with `COMPANION_UNAVAILABLE`, `httpStatus: 503` and `retryAfterMs`: not "no companion", but "ask again then". With `onceADay` (`US-72`; ADR-0011 §1) it may also reject with `httpStatus: 409`: the provider's server had its build of the day, and `retryAfterMs` is what is left of it.
 
 **`features.handoff` is the one flag for the whole feature.** The companion sets it to `true` once its handoff module runs (`CMP-02`); `CMP-01`'s skeleton answers `false`. The client shows an entry point, a button or a menu row of the handoff only while it's `true` (05 §4.3); `null` capabilities (a 404, no answer) count as `false`. `appOrigins.tailnet` gives the QR code's address; without it the TV shows the code alone.
 
@@ -1238,6 +1252,8 @@ interface CategoryItemsPage { items: ItemSummary[]; total: number }
 **`features.salonTitles` is the same for what Salon's own categories ask of that route** (`US-72`; ADR-0024 §6): `where: null`, `alsoIn`, `alsoMarkedAdult`, `unsaid`, `countGenres`. While it is `false`, or absent, a device sends none of them and reads the lists by name. Ours answers `true` since `US-72`'s PR 5. A companion from before refuses such a request (400, with the names of the parts): an answer without them would be another category's. A device from before sends what it always did, and gets the same page.
 
 **`features.titleOrigins` is the one flag for films and series by where they were made** (`US-74`; ADR-0024 §6.1): the route `shelves`, and in a request for titles `origins`, `regions` and `undated` of its `where`, and `order`. **Later parts need no new version of the contract:** each is optional, in an answer a device of before drops it, and in a request it is sent only behind a flag of its own.
+
+**`features.people` is the one flag for the actors** (`US-75`; ADR-0024 §9.2): the calls of `people`, and in a request for titles `person` of its `where` and the order `year`. Ours answers `false`, and 400 to these two parts with their names, until `UI-23`'s PR 4a. **What an error is about:** 503 is the film database, also in a request for titles with a `person`, so whoever asks several accounts stops at the first one; 404 is no such index, or nobody of that ID, or no photo; an ID of nobody in a request for titles is a 400, since a 404 there says "no such index". These calls and such a request have 12 s, where the home server gives the film database 10.
 
 The bodies that cross a trust boundary also have Valibot schemas in `core/schemas`, shared by the client and the server and tested against these types: `ServerCapabilitiesSchema` (read by `CORE-12` in v0.1), `HandoffEnvelopeSchema`, `SourceSecretsSchema` and `IndexStatusSchema` (v0.2) so far. The last one drops a `step` that a newer server added, reads an `error` it doesn't know as `UNKNOWN` (without one, `failed` means that a device stopped the build), and reads the rest. `parseWith(schema, input)` returns a `Result` whose error lists only the failing paths, never the input, which may hold credentials.
 

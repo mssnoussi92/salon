@@ -49,6 +49,8 @@ export type Title =
       /** What the film database says, in an index that it has been through (US-74). */
       readonly origin?: Origin;
       readonly score?: number;
+      /** Who plays in it: the number of somebody of `IndexedOptions.people`, with the role (US-75). */
+      readonly cast?: readonly (readonly [who: number, role?: string])[];
     };
 /** An account's lists by name, in order. The list `n` has the ID `n`, its titles `n001`, `n002`… */
 export type Panel = Readonly<Record<string, readonly Title[]>>;
