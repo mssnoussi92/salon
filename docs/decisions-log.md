@@ -4,6 +4,19 @@ Newest first. Each entry outranks anything in docs 01–08 that disagrees with i
 
 ---
 
+## OD-35 · The screens of films by language, country and year (2027-01-02)
+Owner decisions, given in chat on 2027-01-01 and 2027-01-02, with the five pictures of `UI-22` in hand. Recorded by the orchestrator.
+
+**Decisions:**
+1. **Yes to the screens of [05 §4.7.1](05-ux-design.md),** as the pictures show them: the years on the rail, the languages by Left, the Arab countries under Arabic in that list, one sheet for the genre, the rating and "available in", a Top 500 and "Best rated" in each language.
+2. **The filters are forgotten when Salon is closed.**
+3. **The place in the Top 500 stands beside the film's facts,** not on its poster.
+4. **Several pieces of work may go on at once** since 2027-01-01, by different agents. The order in which the owner gets them stays OD-33's, one thing to test at a time.
+
+**Put into:** 05 §4.7.1, ADR-0024 §2 (AM-79), `docs/briefs/UI-22.md`.
+
+---
+
 ## OD-34 · Arabic films without the subtitled ones, a year at the end of a title, and the categories wanted with the film database (2026-12-26)
 Owner decisions, given in chat on 2026-12-26, after a look at "Arabic, New arrivals" on the TV. Recorded by the orchestrator.
 
