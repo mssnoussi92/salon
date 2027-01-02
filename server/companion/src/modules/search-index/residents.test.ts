@@ -1,4 +1,4 @@
-// The indexes that stay in memory (CMP-03b, R1 to R13; DESIGN.md §12; ADR-0011 §6), on real files.
+// The indexes that stay in memory (CMP-03b, R1 to R13; CMP-08, R14 to R20; DESIGN.md §12; ADR-0011 §6), on real files.
 // Invented names only.
 import { once } from 'node:events';
 import { chmodSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -8,11 +8,14 @@ import { Worker } from 'node:worker_threads';
 import type { IndexId } from '@salon/core/domain';
 import type { LogFields } from '@salon/core/ports';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { collectGarbage } from './collect-garbage.ts';
 import { item, putIndex, searchFor, sortIndex } from './index.test-support.ts';
 import { indexFileOf, openIndexFile, type OpenIndex, type TitlesIndex } from './index-file.ts';
 import { createIndexFiles } from './index-files.ts';
 import { createResidents, RESIDENT_BYTES } from './residents.ts';
 import type { IndexFiles } from './types.ts';
+
+vi.mock('./collect-garbage.ts', { spy: true });
 
 const [A, B, C, D, E] = ['a', 'b', 'c', 'd', 'e'].map((digit) => digit.repeat(32)) as [
   IndexId,
@@ -124,11 +127,27 @@ describe('the indexes in memory', () => {
     });
     await expect.poll(opened).toBe('a');
     const next = residents.use(B, 'search', names);
+    // The one that is read stays until then: it would go before the next file is opened.
     await new Promise((resolve) => setTimeout(resolve, 20));
-    expect(opened()).toBe('');
+    expect([opened(), residents.count()]).toEqual(['', 1]);
     end();
     expect(await Promise.all([slow, next])).toEqual([['Phare Un'], ['Phare Deux']]);
     expect([opened(), residents.count()]).toEqual(['b', 1]);
+  });
+
+  it('R20 what the openings leave is collected once, when nobody asks any more', async () => {
+    for (const id of [A, B, C]) await put(id, 'Phare');
+    const { residents, opened } = residentsOf();
+    const collected = vi.mocked(collectGarbage).mockClear().mock.calls;
+    const ask = (...ids: IndexId[]) =>
+      Promise.all(ids.map((id) => residents.use(id, 'search', names)));
+    await ask(A, B);
+    expect([opened(), collected.length]).toEqual(['ab', 1]);
+    // Also when the last of them finds its index open; and nothing was opened, nothing is collected.
+    await ask(C, A);
+    expect([opened(), collected.length]).toEqual(['c', 2]);
+    await ask(A, B, C);
+    expect([opened(), collected.length]).toEqual(['', 2]);
   });
 
   it('R19 a file written again under one request holds up no other', async () => {

@@ -16,5 +16,5 @@ export {
   type SearchMatches,
 } from './engine.ts';
 export { searchRowOf, type SearchRow } from './words.ts';
-export type { WordList } from './word-list.ts';
+export { wordListOf, type WordList } from './word-list.ts';
 export { SOURCE_HOST } from './source-host.ts';

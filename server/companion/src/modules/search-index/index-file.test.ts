@@ -755,14 +755,18 @@ describe('F5 a file that is not a whole index of this format', () => {
     const words = first.slice(0, -places.length);
     const withWords = (text: string) =>
       rewrite(path, { ...parts, matcher: parts.matcher.with(0, gzipSync(text + places)) });
-    withWords(words);
-    expect((await openIndexFile(path)).ok).toBe(true);
+    // As it was made, and with a letter that is written another way.
+    for (const good of [words, words.replace('","', '\\u0061","')]) {
+      withWords(good);
+      expect((await openIndexFile(path)).ok, good.slice(0, 40)).toBe(true);
+    }
     for (const bad of [
       words.replace('{"words":[', '{"words": ['),
       words.replace('","', '", "'),
       words.replace('","', '",7,"'),
       words.replace('","', '"'),
-      words.replace('","', '\\u0061","'),
+      words.replace('","', '\\u0061",7,"'),
+      words.replace('","', '\\u00","'),
       words.slice(0, -1),
       words.slice(0, -2),
       `${words.slice(0, -1)},]`,

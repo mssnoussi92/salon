@@ -26,6 +26,7 @@ import {
   type SearchEngine,
   type SearchRow,
   type WordList,
+  wordListOf,
 } from '@salon/core/search';
 import {
   FACT_LISTS,
@@ -470,12 +471,23 @@ async function titleRowsOf(
 const WORDS = '{"words":[';
 const [QUOTE, COMMA] = [0x22, 0x2c];
 
+function parsedWordsIn(text: string): WordList {
+  const { words } = JSON.parse(text) as { readonly words: readonly unknown[] };
+  check(
+    words.every((word) => typeof word === 'string'),
+    'a word is no text',
+  );
+  return wordListOf(words);
+}
+
 /**
  * The words of the file's text, `{"words":["lantern","bay"]}`, without making a string of each: that takes
- * three times as long as this. A word is letters and digits, so nothing in it is written another way.
+ * three times as long as this. A word is letters and digits, which JSON writes as they are. One thing else
+ * can be in it, half of an emoji, from a provider that cuts its names: JSON writes that with a backslash.
  */
 function wordsIn(text: string): WordList {
   check(text.startsWith(WORDS), 'no words');
+  if (text.includes('\\')) return parsedWordsIn(text);
   // More than enough of both: a word has two quotes and a comma.
   const letters = new Uint16Array(text.length);
   const ends = new Uint32Array(Math.ceil(text.length / 3));
@@ -490,7 +502,7 @@ function wordsIn(text: string): WordList {
     at += 1;
   }
   const isList = text.charCodeAt(at - 1) !== COMMA && text.slice(at) === ']}';
-  check(isList && !text.includes('\\'), 'the words are no list');
+  check(isList, 'the words are no list');
   return { letters: letters.slice(0, next), ends: ends.slice(0, count) };
 }
 

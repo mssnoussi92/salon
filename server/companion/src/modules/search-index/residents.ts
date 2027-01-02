@@ -84,12 +84,11 @@ export function createResidents(deps: ResidentsDeps): Residents {
 
   /**
    * Left to itself, Node keeps what an opening leaves until its heap grows. But a collection holds
-   * everybody up, and twenty accounts are opened one after another for one search: it waits for the last
-   * of them, unless much has gathered.
+   * everybody up, and twenty accounts are opened one after another for one search: it waits until the
+   * last of them is answered, unless much has gathered.
    */
-  const collect = (opened: number): void => {
-    uncollected += opened;
-    if (asked > 1 && uncollected < COLLECT_BYTES) return;
+  const collect = (): void => {
+    if (uncollected === 0 || (asked > 0 && uncollected < COLLECT_BYTES)) return;
     uncollected = 0;
     collectGarbage();
   };
@@ -168,7 +167,8 @@ export function createResidents(deps: ResidentsDeps): Residents {
       }
       index = opened.value;
       makeRoomFor(index.bytes);
-      collect(index.bytes);
+      uncollected += index.bytes;
+      collect();
       const ms = Math.round(performance.now() - from);
       log.info('index opened', {
         ...{ index: indexId.slice(0, 8), for: what, ms, bytes: index.bytes },
@@ -190,7 +190,10 @@ export function createResidents(deps: ResidentsDeps): Residents {
     const working = turn.then(async (given) => given && { given, done: await work(given.index) });
     opening = turn.catch(() => undefined);
     [lastButOne, last] = [last, working.catch(() => undefined)];
-    const ended = await working.finally(() => (asked -= 1));
+    const ended = await working.finally(() => {
+      asked -= 1;
+      collect();
+    });
     if (ended === undefined) return undefined;
     const { given, done } = ended;
     if (done.ok) return done.value;
