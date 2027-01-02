@@ -16,9 +16,11 @@ import org.junit.Before
 /** The app open on an emulator, and ways to look into its page. */
 abstract class InTheApp {
     protected lateinit var app: ActivityScenario<MainActivity>
+    private val watch = Watch { tellTheRun("mainThreadSilent", it) }
 
     @Before
     fun openApp() {
+        watch.start()
         // A swipe of the test before may have opened them, and they stay over the next one.
         closeNotifications()
         app = ActivityScenario.launch(MainActivity::class.java)
@@ -30,7 +32,13 @@ abstract class InTheApp {
     }
 
     @After
-    fun closeApp() = app.close()
+    fun closeApp() {
+        try {
+            app.close()
+        } finally {
+            watch.end()
+        }
+    }
 
     protected fun <T> look(at: (MainActivity) -> T): T {
         val seen = CompletableFuture<T>()
