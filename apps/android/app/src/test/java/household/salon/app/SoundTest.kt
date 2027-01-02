@@ -127,6 +127,7 @@ class SoundTest {
     /** A paused film whose line broke: another app's music goes on. */
     @Test
     fun `a stream that opens paused asks for nothing before its play`() {
+        sound.at("#/play/movie/1")
         open("a", paused = true)
         sound.over(false)
         pass(60_000)

@@ -142,7 +142,8 @@ class BridgeRulesTest {
 
     @Test
     fun `without a common protocol the page can only leave`() {
-        assertEquals("hello.ok", hello(oldest = 2, newest = 3).first().getString("type"))
+        val newer = Bridge.NEWEST.toInt() + 1
+        assertEquals("hello.ok", hello(oldest = newer, newest = newer).first().getString("type"))
         assertEquals("unsupported", say("""{"type":"session.mode","id":2,"onLeave":"stop"}""").single().getString("code"))
         say("""{"type":"app.exit","id":3}""")
         assertTrue(shell.left)
