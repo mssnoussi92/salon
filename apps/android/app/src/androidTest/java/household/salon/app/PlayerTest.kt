@@ -21,7 +21,11 @@ import org.junit.runner.RunWith
 /** The player and its lock, with a provider on this emulator: what it counts is what counts. */
 @RunWith(AndroidJUnit4::class)
 class PlayerTest : InTheApp() {
-    private val panel = Panel { name ->
+    /**
+     * The 50 ms hide an old connection that the app would close just after it has opened the next one. The
+     * exact order is held by `WireTest` alone, on a computer, between two loads and inside one.
+     */
+    private val panel = Panel(goodbyeMs = 50) { name ->
         // The repository keeps `.ts` files under another name.
         val stored = name.replace(Regex("\\.ts$"), ".mpegts")
         InstrumentationRegistry.getInstrumentation().context.assets.open(stored).use { it.readBytes() }
@@ -233,9 +237,9 @@ class PlayerTest : InTheApp() {
         Thread.sleep(500)
         app.moveToState(Lifecycle.State.RESUMED)
         eventually("the page has heard it all") {
-            heard().endsWith(
-                "lifecycle hidden,player.released 1,player.error aborted 2,player.released 2,lifecycle visible",
-            )
+            // Until the app stops it, two seconds after it is hidden, the stream may still wait and go on.
+            heard().substringAfter("lifecycle hidden,").split(",").filterNot { it == "player.stalled 1" || it == "player.playing 1" } ==
+                listOf("player.released 1", "player.error aborted 2", "player.released 2", "lifecycle visible")
         }
         assertEquals(1, panel.asked.size)
         channel(3)
