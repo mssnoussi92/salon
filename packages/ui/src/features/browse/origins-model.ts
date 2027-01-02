@@ -126,8 +126,9 @@ function createOriginRail(
     select,
     focus: (id, waitMs) => pause.focus(id === TO_PROVIDER.id ? null : id, waitMs),
     touch: () => undefined,
+    // The cards' own too: of a row that only lists' names make, the rail alone asks for what is missing.
     retry() {
-      if (notes.get().length > 0 || railOf(visit)?.isAway === true) visit.retry();
+      visit.retry();
       return false;
     },
     canHide: () => false,

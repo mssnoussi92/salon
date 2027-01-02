@@ -534,6 +534,27 @@ describe('the remote on the rail', () => {
     expect(isOnPoster(b)).toBe(true);
   });
 
+  it.each([
+    // The last of the language: the one under it.
+    ['its row', WAY],
+    ['a poster', 'ArabicAll years'],
+  ] as const)(
+    'the open row is switched off, the remote on %s: All years opens, the remote on a row, never in the header',
+    async (on, lands) => {
+      const fake = answered({ start: 'adult' });
+      const b = await start(fake);
+      if (on === 'its row') await press(b, 'left');
+      const { entries } = fake.rail();
+      const [first] = entries;
+      if (first === undefined) throw new Error('no row');
+      fake.set({ entries: entries.filter(({ id }) => !id.endsWith('/adult')), open: first });
+      await settle();
+      expect(written(b)).not.toContain('Adult');
+      expect(b.heading()).toBe('Arabic · 80 films');
+      expect([b.focused(), onRow(b)]).toEqual(['rail', lands]);
+    },
+  );
+
   it('Right on a row that isn’t open yet enters its films; OK too', async () => {
     const fake = answered({ start: '2027' });
     const b = await start(fake);
@@ -701,6 +722,23 @@ describe('what is missing (B9)', () => {
     expect(fake.salon.retryTitles).toHaveBeenCalledOnce();
     await press(b, 'left', 'up', 'right');
     expect([isOnPoster(b), b.heading()]).toEqual([true, 'Arabic · 2025 · 80 films']);
+  });
+
+  it('a row of the lists’ names that couldn’t be asked for: Try again asks for the rail and for the cards', async () => {
+    const fake = answered({ start: '2027' });
+    const b = await start(fake);
+    fake.salon.setTitles(fake.id('ar', 'ramadan'), {
+      s: 'failed',
+      accountId: MONDAY.id,
+      error: appError('PROVIDER_UNREACHABLE', 'catalog'),
+    });
+    await press(b, 'left', ...times(ROWS.findIndex(({ by }) => by === 'theme') - 2, 'down'));
+    await rested(b);
+    expect(main(b)).toContain('Couldn’t load Arabic · Ramadan');
+    expect(fake.retried.times).toBe(0);
+    await press(b, 'right', 'ok');
+    expect(fake.retried.times).toBe(1);
+    expect(fake.salon.retryTitles).toHaveBeenCalledOnce();
   });
 
   it('more than the device holds: under all years the last line says where the rest is, elsewhere as today', async () => {
