@@ -3,7 +3,8 @@
 import { describe, expect, it } from 'vitest';
 import type { LangTag } from '../catalogue.ts';
 import { classifyCategory, CONTENT_LANGUAGE_RULES } from '../language/index.ts';
-import { LIST_PLACES, originAmong, originOfList } from './list-origin.ts';
+import { LIST_PLACES, mayHold, originAmong, originOfList } from './list-origin.ts';
+import { originOf } from './origins.ts';
 
 /** `ar: egypt`; empty when the name says nothing. */
 const said = (name: string, kind: 'movie' | 'series' = 'movie'): string => {
@@ -275,6 +276,57 @@ describe('the lists of a title, and its own name (K9)', () => {
     expect(among(['FR | Doublé', 'FR | ACTION', 'AR | ACTION'], 'fr', 'ar')).toBe('');
     expect(among(['AR | DUBBED', 'FR | ACTION'], 'fr', 'ar')).toBe('fr');
     expect(among(['FR | ACTION', 'EN | ACTION'], 'fr', 'en', 'sub')).toBe('en');
+  });
+});
+
+describe('whether the lists of a title may hold a film made there (K15)', () => {
+  const may = (names: readonly string[], language: string, ...countries: string[]) =>
+    mayHold(
+      originAmong(
+        names.map((name) => originOfList(name, 'movie')),
+        [],
+      ),
+      originOf(language, countries),
+    );
+
+  it('a list that says where its films are from holds no others', () => {
+    expect(may(['AR | ACTION'], 'ar', 'EG')).toBe(true);
+    expect(may(['AR | ACTION'], 'en', 'US')).toBe(false);
+    expect(may(['AR | Turkish'], 'tr')).toBe(true);
+    expect(may(['AR | Turkish'], 'ar', 'SY')).toBe(false);
+    expect(may(['EN | ACTION'], 'fr')).toBe(false);
+    expect(may(['EN | ACTION', 'AR | ACTION'], 'ar')).toBe(true);
+  });
+
+  it('nor a country’s list those of another alone; a country that TMDB doesn’t say is none', () => {
+    expect(may(['AR | Egyptian'], 'ar', 'EG', 'SA')).toBe(true);
+    expect(may(['AR | Egyptian'], 'ar', 'TN')).toBe(false);
+    expect(may(['AR | Egyptian'], 'ar')).toBe(true);
+    expect(may(['AR | Egyptian', 'AR | تونس'], 'ar', 'TN')).toBe(true);
+  });
+
+  it('a French one holds dubbed American films, and no others', () => {
+    expect(['fr', 'en', 'ko', 'ar'].map((language) => may(['FR | ACTION'], language))).toEqual([
+      ...[true, true, false, false],
+    ]);
+  });
+
+  it('a dubbed or a subtitled one, that says no more, all but what it can’t be of', () => {
+    const languages = ['ar', 'fr', 'en', 'tr', 'sv'];
+    const held = (name: string) => languages.filter((language) => may([name], language));
+    expect(held('AR | DUBBED')).toEqual(['fr', 'en', 'tr', 'sv']);
+    expect(held('AR | Subtitled')).toEqual(['en', 'tr', 'sv']);
+    expect(held('FR | VOSTFR')).toEqual(['en', 'tr', 'sv']);
+    expect(held('أفلام أجنبية')).toEqual(['fr', 'en', 'tr', 'sv']);
+    expect(held('AR | مسلسلات تركية مدبلجة')).toEqual(['tr']);
+  });
+
+  it('nobody can say when the lists say nothing, or TMDB no language', () => {
+    expect(may(['ACTION'], 'en')).toBe(false);
+    expect(may([], 'ar')).toBe(false);
+    expect(may(['AR | ACTION'], 'xx')).toBe(false);
+    // Its country says it.
+    expect(may(['AR | ACTION'], 'xx', 'EG')).toBe(true);
   });
 });
 

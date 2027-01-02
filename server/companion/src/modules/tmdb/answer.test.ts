@@ -3,6 +3,7 @@
 import { describe, expect, it } from 'vitest';
 import { AGAIN_DAYS, answerTo, SERVES_DAYS } from './answer.ts';
 import type { TmdbCache } from './cache.ts';
+import type { Listed } from '../search-index/fill-file.ts';
 import type { TmdbFacts } from './look-up.ts';
 import { questionsOf, type TmdbQuestion } from './question.ts';
 
@@ -86,6 +87,41 @@ describe('an old answer (K13)', () => {
   it('a younger one by the name serves meanwhile', () => {
     expect(answer(nothing(AGAIN_DAYS), found(8))).toEqual({ facts: facts(8) });
   });
+});
+
+describe('a film found by its name alone (K15)', () => {
+  const answerFor = (said: Partial<Listed['said']>, its: Partial<TmdbFacts> = {}, years = 0) => {
+    const listed = { said: { groups: [], places: [], notIn: [], ...said }, years };
+    const questions = questionsOf(
+      { kind: 'movie', name: 'Fog Hill', title: 'Fog Hill' },
+      [],
+      listed,
+    );
+    const cached = { ageDays: 3, facts: { ...facts(7), ...its }, isWhole: true };
+    return answerTo(questions, { get: () => cached }).facts !== undefined;
+  };
+
+  it('is the title’s when its lists may hold it, and else nobody’s', () => {
+    expect(answerFor({ groups: ['ar'], places: ['tunisia'] })).toBe(true);
+    expect(answerFor({ groups: ['ar'], places: ['egypt'] })).toBe(false);
+    expect(answerFor({ groups: ['turkish'] })).toBe(false);
+    expect(answerFor({ notIn: ['ar'] })).toBe(false);
+    expect(answerFor({ notIn: ['ar'] }, { language: 'ko', countries: ['KR'] })).toBe(true);
+    expect(answerFor({ groups: ['ar'] }, { language: '', countries: [] })).toBe(false);
+  });
+
+  it('is of the year that a list says, or of the one beside', () => {
+    const on = (years: number, its = 122) => answerFor({ groups: ['ar'] }, { year: its }, years);
+    expect([0, 121, 122, 123].map((years) => on(years))).toEqual([true, true, true, true]);
+    expect([120, 124].map((years) => on(years))).toEqual([false, false]);
+    // TMDB has no date yet: only a list without a year may hold it.
+    expect([on(0, 0), on(122, 0)]).toEqual([true, false]);
+  });
+});
+
+it('“nothing” by the match of before is asked once more, and is no number’s fault (K16)', () => {
+  const only = answerTo([byName], { get: () => ofBefore(nothing()) });
+  expect(only).toEqual({ next: { question: byName, why: 'widened' } });
 });
 
 it('a title that can’t be asked about has nothing', () => {

@@ -36,7 +36,7 @@ import {
 } from '../src/modules/search-index/index-file.ts';
 import { openTmdbCache } from '../src/modules/tmdb/cache.ts';
 import { tmdbFolder } from '../src/modules/tmdb/folder.ts';
-import type { TmdbFacts } from '../src/modules/tmdb/look-up.ts';
+import type { Said, TmdbFacts } from '../src/modules/tmdb/look-up.ts';
 import { questionsOf } from '../src/modules/tmdb/question.ts';
 import { withFirstRule } from '../src/modules/tmdb/tmdb.test-support.ts';
 
@@ -350,6 +350,84 @@ describe('the measure of what TMDB recognises', () => {
     const { stdout } = runStep();
     expect(stdout.split(none)).toHaveLength(3);
     expect(stdout.split(`${said} 20, of these to be asked once more 20\n`)).toHaveLength(3);
+  }, 60_000);
+
+  it('counts the titles that have only a name apart (K19)', async () => {
+    expect(row(run.stdout, 8, 'all')).toEqual(
+      ['20', '0', '0', '-', '0', '0', '0', '0', '0', '20'], // in a list without a language
+    );
+    await prepare();
+    const bare = { year: '' } as const;
+    const series = { kind: 'series', year: '' } as const;
+    const found = titles(20, 'Sandmoor', 'ar', {}, bare);
+    const [disagrees, several] = [
+      titles(30, 'Fogmarch', 'ar', {}, bare),
+      titles(40, 'Mothwing', 'fr', {}, bare),
+    ];
+    const none = titles(10, 'Nullwick', 'ar', { tmdbId: 9000 }, bare);
+    // The same film in a list that it can't be of: one title, which another copy knows.
+    const elsewhere = titles(20, 'Sandmoor', 'fr', {}, bare);
+    await putIndex(B, [
+      ...[...found, ...elsewhere, ...disagrees, ...several, ...none],
+      ...titles(50, 'Kiteley', 'ar', {}, bare),
+      // One word that tells something.
+      ...titles(60, 'x', 'ar', {}, bare),
+      // A number that nobody asked about yet may still say which film it is.
+      ...titles(70, 'Reedfen', 'ar', { tmdbId: 8000 }, bare),
+      ...titles(20, 'مسلسل الملح', 'ar', {}, series).map((one, at) => ({
+        ...one,
+        title: `${one.title} الموسم ${String(1 + (at % 2))}`,
+      })),
+    ]);
+    const cache = await openTmdbCache(answers(), Date.now);
+    const made = { genres: 0, year: 90, rating: 0, votes: 0, tmdbId: 1, imdbId: 0 };
+    const ofFilm = (language: string, countries: readonly string[]) => ({
+      ...{ ...made, language, countries },
+    });
+    const listed = { said: { groups: ['ar' as const], places: [], notIn: [] }, years: 0 };
+    const sayOf = (all: readonly ItemSummary[], said: Said): void => {
+      for (const one of all) {
+        for (const question of questionsOf(one, [one.categoryIds[0] as 'ar'], listed)) {
+          cache.set(question, 'number' in question.by ? null : said);
+        }
+      }
+    };
+    sayOf(found, ofFilm('ar', ['EG']));
+    sayOf(elsewhere, ofFilm('ar', ['EG']));
+    sayOf(disagrees, ofFilm('en', []));
+    sayOf(several, 'several');
+    sayOf(none, null);
+    await cache.save();
+    const { stdout, all } = runStep();
+    // titles, asked, sure, their share, disagrees, several, none, waiting, short name, no list
+    expect(row(stdout, 8, 'all')).toEqual([
+      '230',
+      '100',
+      '20',
+      '20%',
+      '30',
+      '40',
+      '10',
+      '50',
+      '60',
+      '20',
+    ]);
+    expect(row(stdout, 8, 'of an Arabic list')).toEqual([
+      '170',
+      '60',
+      '20',
+      '33%',
+      '30',
+      '0',
+      '10',
+      '50',
+      '60',
+      '0',
+    ]);
+    expect(stdout).toContain('sure, in Arabic, and with an Arab country: 20\n');
+    expect(stdout).toContain('disagrees, of an Arabic list and in Latin letters: 30\n');
+    expect(row(stdout, 9, 'all')).toEqual(['20', '0', '0', '-', '0', '0', '0', '20', '0', '0']);
+    expect(all).not.toMatch(PRIVATE);
   }, 60_000);
 
   it('prints no group under 10, and no word of a title, a list, an index or the log', () => {

@@ -195,7 +195,7 @@ export function originOfList(name: string, kind: CatalogueKind): ListOrigin {
  * lists, and those of its own name. They count alone when no list says a group. A title that one list,
  * or its name, says to be subtitled, dubbed or foreign isn't made Arabic by another list.
  */
-export function originAmong(lists: readonly ListOrigin[], tags: readonly LangTag[]): Origin {
+export function originAmong(lists: readonly ListOrigin[], tags: readonly LangTag[]): ListOrigin {
   const notIn = new Set(lists.flatMap((list) => list.notIn));
   if (tags.includes('sub') || tags.includes('dub-ar')) notIn.add('ar');
   if (tags.includes('sub')) notIn.add('fr');
@@ -203,5 +203,30 @@ export function originAmong(lists: readonly ListOrigin[], tags: readonly LangTag
   const from = said.length > 0 ? said : groupsOfTags(tags);
   const groups = ORIGIN_GROUPS.filter((group) => from.includes(group) && !notIn.has(group));
   const places = new Set(groups.includes('ar') ? lists.flatMap((list) => list.places) : []);
-  return { groups, places: ARAB_PLACES.filter((place) => places.has(place)) };
+  return {
+    groups,
+    places: ARAB_PLACES.filter((place) => places.has(place)),
+    notIn: ORIGIN_GROUPS.filter((group) => notIn.has(group)),
+  };
+}
+
+/**
+ * Whether a film made there (`originOf`) is one that lists which say this may hold (CMP-08; ADR-0024 §9):
+ * for a title that nothing but its name tells from another of that name.
+ *
+ * - A list that says where its films are from holds no others: an Arabic one only Arabic films, an
+ *   Egyptian one none that is Tunisian alone.
+ * - French is said of what one hears: a list `FR | ACTION` holds dubbed American films too.
+ * - One with subtitles, or dubbed, that says nothing else: a film of any other language than those it
+ *   can't be of (`AR | DUBBED`: not Arabic).
+ * - Lists that say nothing, or a film of no known language: nobody can say.
+ */
+export function mayHold(said: ListOrigin, made: Origin): boolean {
+  if (made.groups.length === 0) return false;
+  if (made.groups.some((group) => said.notIn.includes(group))) return false;
+  if (said.groups.length === 0) return said.notIn.length > 0;
+  const isDubbed = said.groups.includes('fr') && made.groups.includes('en');
+  if (!isDubbed && !made.groups.some((group) => said.groups.includes(group))) return false;
+  const isSomewhere = said.places.length > 0 && made.places.length > 0;
+  return !isSomewhere || made.places.some((place) => said.places.includes(place));
 }

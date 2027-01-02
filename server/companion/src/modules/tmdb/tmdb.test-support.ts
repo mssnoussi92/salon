@@ -3,7 +3,8 @@
 // number or picture of theirs is here: their terms exclude it (docs/briefs/CMP-06.md §7).
 //
 // What the documentation doesn't say, and this only supposes (UNVERIFIED): a film without a title in
-// the language asked has the English one in its place, then the original one.
+// the language asked has the English one in its place, then the original one. A word of three letters
+// finds the words that begin with it, and an Arabic one only as it is written: the worst that may be.
 import type { IncomingHttpHeaders, RequestListener } from 'node:http';
 import { Agent } from 'node:https';
 import { crc32 } from 'node:zlib';
@@ -103,6 +104,8 @@ export interface Invented {
   readonly titles?: Readonly<Record<string, string>>;
   /** `''`: not out yet. */
   readonly date?: string;
+  /** Of a series: the years of its later episodes. */
+  readonly episodes?: readonly number[];
   readonly genres?: readonly number[];
   readonly average?: number;
   readonly votes?: number;
@@ -118,11 +121,20 @@ export interface Invented {
  * `titles.bin` as the release before wrote it: a film of the year beside is found like any other one,
  * and nothing says by which rule (cache.ts).
  */
-export function withFirstRule(file: Buffer): Buffer {
+export const withFirstRule = (file: Buffer): Buffer =>
+  rewritten(file, (record) => {
+    if (record.readUInt8(12) === 3) record.writeUInt8(1, 12);
+  });
+
+/** As the release before wrote it: nothing says why nothing is sure. */
+export const withoutWhy = (file: Buffer): Buffer =>
+  rewritten(file, (record) => {
+    if (record.readUInt8(12) === 2) record.writeUInt8(0, 13);
+  });
+
+function rewritten(file: Buffer, change: (record: Buffer) => void): Buffer {
   const copy = Buffer.from(file);
-  for (let state = 16 + 12; state < copy.length; state += 32) {
-    if (copy.readUInt8(state) === 3) copy.writeUInt8(1, state);
-  }
+  for (let at = 16; at < copy.length; at += 32) change(copy.subarray(at, at + 32));
   copy.writeUInt32LE(crc32(copy.subarray(16)), 12);
   return copy;
 }
@@ -138,6 +150,9 @@ const GENRE_LIST: MockAnswer = {
   status: 200,
   body: { genres: GENRE_TABLE.map(([id, name]) => ({ id, name })) },
 };
+
+const wordsOf = (text: string): readonly string[] =>
+  /[\u0620-\u064A]/.test(text) ? text.split(/[\s:،-]+/) : foldWords(text);
 
 /** What it answers to an address, `/3/…`. */
 export function mockTmdb(all: readonly Invented[]): (address: string) => MockAnswer {
@@ -156,15 +171,19 @@ export function mockTmdb(all: readonly Invented[]): (address: string) => MockAns
   };
 
   const search = (path: string, params: URLSearchParams): MockAnswer => {
-    const words = foldWords(params.get('query') ?? '');
-    const year = params.get(path === 'movie' ? 'primary_release_year' : 'first_air_date_year');
+    const words = wordsOf(params.get('query') ?? '');
+    const first = params.get(path === 'movie' ? 'primary_release_year' : 'first_air_date_year');
+    const any = path === 'tv' ? params.get('year') : null;
     const found = all.filter(
-      ({ path: its = 'movie', original, titles = {}, date = '2021-05-04' }) =>
+      ({ path: its = 'movie', original, titles = {}, date = '2021-05-04', episodes = [] }) =>
         its === path &&
-        (year === null || date.startsWith(year)) &&
+        (first === null || date.startsWith(first)) &&
+        (any === null || date.startsWith(any) || episodes.includes(Number(any))) &&
         [original, ...Object.values(titles)].some((title) => {
-          const own = foldWords(title);
-          return words.every((word) => own.includes(word));
+          const own = wordsOf(title);
+          return words.every((word) =>
+            own.some((one) => (word.length < 3 ? one === word : one.startsWith(word))),
+          );
         }),
     );
     const language = params.get('language') ?? 'en-US';
