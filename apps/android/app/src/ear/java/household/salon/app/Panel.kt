@@ -53,19 +53,25 @@ internal class Panel(
     /** How often one came after another, with a look at the caller's own ports. */
     @Volatile private var looks = 0
 
-    /** How often the caller still had the line before it open then. */
-    @Volatile private var held = 0
+    /** The lines that the caller still had open then, each with the one that came: `old > new`. */
+    private val held = CopyOnWriteArrayList<String>()
+
+    /** Those of two streams. A playlist's own parts may come side by side: they are one load. */
+    val heldByTwo: List<String> get() = held.filterNot { pair -> pair.split(" > ").all { it.startsWith("hls/") } }
 
     /** How many had left when the next one came, and their goodbye hadn't arrived. */
     @Volatile private var lateGoodbyes = 0
-    private var lastPort = 0
+    private var last: Call? = null
 
     /** For the run's log. */
-    val story: String get() = "$looks times one line after another: the old one still held $held times, its goodbye late $lateGoodbyes times"
+    val story: String get() = "$looks times one line after another: the old one still held ${held.size} times $held, its goodbye late $lateGoodbyes times"
     private val cutOnce = CopyOnWriteArrayList<String>()
 
     private class Call(val socket: Socket) {
         @Volatile var asks = "nothing yet"
+
+        /** `<way>/<file>`, by either way in. */
+        val name: String get() = asks.substringBefore('?').replace(Regex("^/(t/)?([^/]+)(/SALONUSER/SALONPASS)?/"), "$2/")
 
         /** All is said, and we are closing it ourselves: nobody watches anything on it. */
         @Volatile var isAnswered = false
@@ -81,11 +87,9 @@ internal class Panel(
                 val ports = callersPorts?.invoke()
                 val before = seen.filter { ports == null || it.socket.port in ports }
                 lateGoodbyes += seen.size - before.size
-                if (ports != null && lastPort != 0) {
-                    looks += 1
-                    if (lastPort in ports) held += 1
-                }
-                lastPort = call.socket.port
+                val old = last
+                if (ports != null && old != null) looks += 1
+                last = call
                 most = maxOf(most, before.size + 1)
                 // Read before anyone looks at it: [isOver] is for what comes after a request.
                 val lines = try {
@@ -98,6 +102,7 @@ internal class Panel(
                 }
                 calls += call
                 call.asks = lines.first().substringAfter(' ').substringBefore(" HTTP")
+                if (ports != null && old != null && old.socket.port in ports) held += "${old.name} > ${call.name}"
                 if (before.isNotEmpty()) explain(call, before, came)
                 thread(isDaemon = true) {
                     try {

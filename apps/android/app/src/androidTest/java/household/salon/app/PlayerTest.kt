@@ -60,9 +60,11 @@ class PlayerTest : InTheApp() {
 
     @After
     fun closePanel() {
-        // In the run's output, green or not. The parts of a playlist may come side by side.
+        // In the run's output, green or not.
         InstrumentationRegistry.getInstrumentation().sendStatus(2, Bundle().apply { putString("lines", "${test.methodName}: ${panel.story}") })
         panel.close()
+        // Rule 4: a stream's line is closed before the next stream asks for one.
+        assertEquals(emptyList<String>(), panel.heldByTwo)
     }
 
     private fun load(seq: Int, way: String, mode: String = "vod", more: String = "") {
