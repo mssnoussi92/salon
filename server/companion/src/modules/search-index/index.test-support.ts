@@ -101,6 +101,22 @@ export function withList(path: string, name: string, list: Uint8Array): void {
   putTogether(path, later, content.subarray(0, at), member, content.subarray(at));
 }
 
+/** The file without these lists beside the facts, as a release that doesn't know them leaves it. */
+export function withoutLists(path: string, names: readonly string[]): void {
+  const { header, content } = takenApart(path);
+  let at = sumOf(header.matcher);
+  const kept = [content.subarray(0, at)];
+  const facts: Record<string, number> = {};
+  for (const [name, size] of Object.entries(header.facts ?? {})) {
+    if (!names.includes(name)) {
+      facts[name] = size;
+      kept.push(content.subarray(at, at + size));
+    }
+    at += size;
+  }
+  putTogether(path, { ...header, facts }, ...kept, content.subarray(at));
+}
+
 /**
  * The file without the day of the film database's facts in it: a companion where that is off takes the
  * others away, and one where it is on would write them again.

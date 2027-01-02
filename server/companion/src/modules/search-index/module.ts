@@ -49,8 +49,8 @@ const RETRY_AFTER_S = 15;
 export const SEARCH_BODY_LIMIT = 64 * 1024;
 /**
  * A device searches each of its accounts at each letter: this is 90 letters a minute in 20 of them,
- * faster than a person types one by one. All of it takes 9 s of the minute (DESIGN.md §12); a loop is
- * stopped.
+ * faster than a person types one by one. Measured with letters, all of it takes 9 s of the minute. A long
+ * text that is pasted takes some five times as long as a letter (DESIGN.md §12). A loop is stopped.
  */
 export const SEARCHES_PER_MINUTE = 1_800;
 /**

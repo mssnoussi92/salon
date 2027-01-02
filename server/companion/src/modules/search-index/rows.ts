@@ -64,6 +64,14 @@ export const FILLED = 'tmdbFilled';
  */
 export const ORIGINS = 'origins';
 export const SCORES = 'scores';
+/**
+ * And two of four bytes, from the same step (UI-23; title-film.ts). No open index keeps them: they are
+ * read when asked for. `FILMS`: TMDB's number of the film or the series that the title was found as, where
+ * `NUMBERS` has the provider's, which may be wrong; 0: nobody is sure. `IDS`: `idHash` of the provider's
+ * ID, to find one title without reading them all.
+ */
+export const FILMS = 'films';
+export const IDS = 'ids';
 /** Also a device's page of a category (`CMP-05`): one or two blocks where its titles stand together. */
 export const ITEMS_PER_BLOCK = 500;
 
@@ -75,8 +83,8 @@ export interface FileHeader extends IndexFile {
   readonly matcher: readonly number[];
   /**
    * The lists of facts by name, in the file's order: all of `FACT_LISTS`, then the film database's
-   * (`NUMBERS`, `FILLED`, `ORIGINS`, `SCORES`). One with another name is a later build's, and is
-   * passed over. Absent from format 1.
+   * (`NUMBERS`, `FILLED`, `ORIGINS`, `SCORES`, `FILMS`, `IDS`). One with another name is a later
+   * build's, and is passed over. Absent from format 1.
    */
   readonly facts?: Readonly<Record<string, number>>;
   readonly items: readonly number[];
