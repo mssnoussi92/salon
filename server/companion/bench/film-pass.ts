@@ -58,6 +58,7 @@ import {
   queriesFrom,
   RAILS,
   searchIndex,
+  someoneIn,
   titlesOf,
   type AskedRail,
 } from './index-driver.ts';
@@ -86,6 +87,9 @@ const GIVE_UP_MS = isHousehold ? 800_000 : 400_000;
 /** What the baseline takes, without the film database. */
 const ALONE_MS = 15_000;
 const SETTLE_MS = 3_000;
+
+/** Of the titles: some of them are in each account. */
+const FIRST_IDS = Array.from({ length: 2_000 }, (_, at) => String(at + 1));
 
 /** Of each kind in an account: as the names of lists say where their titles were made, or don't. */
 const LISTS = 200;
@@ -244,6 +248,8 @@ interface Used {
   readonly rails: number[];
   /** How many of those were of a sorted index. */
   readonly sorted: number;
+  /** Of an actor's films, in a sorted index (UI-23). */
+  readonly actors: number[];
   /** Of the companion's own line for each index that it opened. */
   readonly openings: number[];
   /** The line of the stretch, when there was one. */
@@ -269,6 +275,8 @@ async function useIt(
     const pages: number[] = [];
     const rails: number[] = [];
     let sorted = 0;
+    const actors: number[] = [];
+    let theirs: Awaited<ReturnType<typeof someoneIn>> | undefined;
     const openings: number[] = [];
     let stretch: Used['stretch'];
     let turns: (at: number) => Promise<void> = () => Promise.resolve();
@@ -306,7 +314,11 @@ async function useIt(
           {},
         );
         rails.push(railMs);
-        if (rail.isSorted) sorted += 1;
+        if (rail.isSorted) {
+          sorted += 1;
+          theirs ??= await someoneIn(running, id, FIRST_IDS);
+          actors.push((await askTitles(running, id, theirs, 0, {})).ms);
+        }
         const entries = openedOn((await askShelves(running, id, FILM_RAIL, {})).rail);
         const entry = entries[at % entries.length];
         if (entry === undefined) throw new Error('a rail without an entry to open');
@@ -329,7 +341,7 @@ async function useIt(
     };
     const measured = {
       ...{ searches: [...searches], pages: [...pages], openings: [...openings] },
-      ...{ rails: [...rails], sorted },
+      ...{ rails: [...rails], sorted, actors: [...actors] },
     };
     const buildMb = await peakDuring(running, Promise.all([building, beside()]));
     return { peakMb, afterMb, buildMb, ...measured, stretch };
@@ -343,10 +355,11 @@ const inMs = (values: readonly number[]): string =>
   `(${String(values.length)})`;
 const lineOf = (
   name: string,
-  { peakMb, afterMb, buildMb, searches, pages, rails, sorted, openings }: Used,
+  { peakMb, afterMb, buildMb, searches, pages, rails, sorted, actors, openings }: Used,
 ): string =>
   `${name}: ${peakMb.toFixed(0)} MB at the peak, ${afterMb.toFixed(0)} after it, ${buildMb.toFixed(0)} in a build that follows; searches ${inMs(searches)}; pages ${inMs(pages)}; ` +
   `rails ${inMs(rails)}, ${String(sorted)} of them sorted; ` +
+  (actors.length === 0 ? '' : `an actor’s films ${inMs(actors)}; `) +
   `indexes opened ${inMs(openings)}\n`;
 
 async function main(): Promise<number> {
@@ -401,6 +414,7 @@ async function main(): Promise<number> {
       Math.max(during.peakMb, during.buildMb) <= BUDGET.buildPeakMb &&
       percentile(during.searches, 0.95) <= BUDGET.searchP95Ms &&
       percentile(during.pages, 0.95) <= BUDGET.titlesP95Ms &&
+      percentile(during.actors, 0.95) <= BUDGET.titlesP95Ms &&
       [alone, during].every(({ rails }) => percentile(rails, 0.95) <= BUDGET.titlesP95Ms) &&
       Math.max(...during.openings) <= BUDGET.reloadMs;
     process.stdout.write(

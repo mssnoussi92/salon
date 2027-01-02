@@ -255,6 +255,18 @@ describe('A3 what is kept, and what is asked again', () => {
     expect(server.asked).toHaveLength(3);
   });
 
+  it('whatever else needs the memory has it, and what is asked after it is kept as ever', async () => {
+    const { people, server, clock } = await start();
+    await people.castOf('movie', 1);
+    people.makeRoom();
+    expect(people.bytes()).toBe(0);
+    clock.pass(GAP_MS);
+    await people.castOf('movie', 1);
+    clock.pass(KEEPS_MS - 1);
+    await people.castOf('movie', 1);
+    expect(server.asked).toHaveLength(2);
+  });
+
   it('one that comes after a build has started stays for a minute too', async () => {
     let answer = (): void => undefined;
     const { people, server, clock } = await start({

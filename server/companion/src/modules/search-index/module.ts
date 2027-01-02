@@ -105,6 +105,9 @@ export const index: CompanionModule = {
       files,
       clock: { ...systemClock, now },
       log: logOf('tmdb'),
+      makeRoom: () => {
+        people.makeRoom();
+      },
     });
     // A build and a stretch of the film database are never in memory together.
     const startBuild = startAfterPause(

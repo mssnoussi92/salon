@@ -11,7 +11,7 @@ import { item, putIndex } from '../search-index/index.test-support.ts';
 import { createIndexFiles } from '../search-index/index-files.ts';
 import type { BuildInput, IndexFiles, RunningBuild } from '../search-index/types.ts';
 import { createFilmDatabase, startAfterPause } from './index.ts';
-import type { StartStretch } from './run-stretch.ts';
+import type { createStartStretch, StartStretch } from './run-stretch.ts';
 import { testClock, TOKEN } from './tmdb.test-support.ts';
 
 const A = 'a'.repeat(32) as IndexId;
@@ -37,14 +37,22 @@ function setup({ isOn = true, hasNotice = true } = {}) {
     tokens.push(token);
     return { ended: Promise.resolve('broken-off'), stop: () => undefined };
   };
+  /** What its worker's messages go to. */
+  let told: Parameters<typeof createStartStretch>[0]['files'] = files;
   const warn = vi.fn();
+  const makeRoom = vi.fn();
   const films = createFilmDatabase({
     config: { index: { dir } as CompanionConfig['index'] },
     key: isOn ? createTmdbKey(keyFile) : undefined,
-    ...{ hasNotice, files, startStretch, clock: testClock() },
+    ...{ hasNotice, files, clock: testClock() },
+    stretchesOf: (deps) => {
+      told = deps.files;
+      return startStretch;
+    },
     log: { info: () => undefined, warn },
+    makeRoom,
   });
-  return { films, tokens, warn };
+  return { films, tokens, warn, makeRoom, told };
 }
 const tmdb = (...path: string[]) => join(base, 'tmdb', ...path);
 
@@ -55,6 +63,18 @@ describe('the film database', () => {
     await films.open();
     expect(existsSync(tmdb())).toBe(true);
     expect(tokens).toEqual([TOKEN]);
+    await films.close();
+  });
+
+  it('a stretch has the room of the actors’ pages as it starts, and at each file that it writes again', async () => {
+    await putIndex(files, A, [item('movie', '1', 'Fog')]);
+    const { films, makeRoom, told } = setup();
+    await films.open();
+    expect(makeRoom).toHaveBeenCalledTimes(1);
+    const fill = vi.spyOn(files, 'fill').mockResolvedValue();
+    await told.fill(A, { builtAt: 1, filledAt: 2 });
+    expect(makeRoom).toHaveBeenCalledTimes(2);
+    expect(fill).toHaveBeenCalledWith(A, { builtAt: 1, filledAt: 2 });
     await films.close();
   });
 

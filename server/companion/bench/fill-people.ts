@@ -4,6 +4,7 @@
 // pages. What is emptied later comes back at the real pace, 4 requests a second, as if somebody went from
 // page to page without a pause.
 import { Agent } from 'node:https';
+import { GAP_MS } from '../src/modules/tmdb/client.ts';
 import {
   createPeople as makePeople,
   KEEPS_BYTES,
@@ -22,7 +23,7 @@ declare const FILM_SERVER: {
   readonly port: number;
   readonly ca: string;
 };
-/** How much faster the time goes for them at first: 4 a second would take minutes. */
+/** How much faster the time goes between two questions at first: 4 a second would take minutes. */
 const FASTER = 500;
 const LOOK_MS = 250;
 
@@ -37,7 +38,11 @@ export function createPeople(deps: PeopleDeps): People {
   const monotonic = (): number => own + (clock.monotonic() - real) * speed;
   const people = makePeople({
     ...deps,
-    clock: { ...clock, monotonic, after: (ms, fn) => clock.after(ms / speed, fn) },
+    clock: {
+      ...clock,
+      monotonic,
+      after: (ms, fn) => clock.after(ms > GAP_MS ? ms : ms / speed, fn),
+    },
     agent: new Agent({ keepAlive: true, maxSockets: 1, ...FILM_SERVER }),
   });
   const fill = async (): Promise<void> => {

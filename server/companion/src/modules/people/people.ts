@@ -6,7 +6,8 @@
 // - Two who ask the same thing share one request. A question has 10 s in all, its wait included.
 // - Answers stay in this process's memory alone: 7 days, 4 MB. The start of a build empties it, and
 //   while one runs an answer stays for a minute, for the questions of the page that asked: the process
-//   has little room then (search-index/DESIGN.md §12). A failure is never kept, nor taken for "none".
+//   has little room then (search-index/DESIGN.md §12). So does each stretch of the passes, when it
+//   starts and at each index file that it writes again. A failure is never kept, nor taken for "none".
 // - Without the owner's key, or without the notice in About, nothing is asked and nothing stays.
 //
 // The log has numbers and codes, never whom or what somebody looked at.
@@ -14,6 +15,7 @@ import { Agent } from 'node:https';
 import type { PersonId, Result, SmartKind } from '@salon/core/domain';
 import type { CastMember, Clock, Logger } from '@salon/core/ports';
 import type { TmdbKey } from '../../tmdb-key.ts';
+import { giveMemoryBack } from '../search-index/collect-garbage.ts';
 import { createTmdbClient, type TmdbClient, type TmdbFailure } from '../tmdb/client.ts';
 import { playersOf, somebodyOf, type Player, type Somebody } from './credits.ts';
 import { createKept } from './kept.ts';
@@ -32,6 +34,8 @@ const MAX_ANSWER_BYTES = 2 * 1024 * 1024;
 const IDLE_MS = 15_000;
 /** As `CAST` has them: names and roles aren't translated there. */
 const IN_ENGLISH = { language: 'en-US' };
+/** Less than this isn't worth a collection, which stops the thread for some 20 ms. */
+const WORTH_BYTES = 1024 * 1024;
 
 /** No answer, or no key. `retryAfterMs`: the film database said for how long. */
 export interface Silence {
@@ -52,7 +56,9 @@ export interface People {
   /** `film`: the film database's number of the title. */
   castOf(kind: SmartKind, film: number): Promise<Result<readonly CastMember[], Silence>>;
   personOf(person: PersonId): Promise<Result<Somebody, Silence | Nobody>>;
-  /** An index is built from now on: what is kept goes. */
+  /** Something else needs the process's memory now: what is kept goes. */
+  makeRoom(): void;
+  /** An index is built from now on: what is kept goes too. */
   buildStarts(): void;
   buildEnds(): void;
   /** What is asked stops, and nothing is asked any more. */
@@ -99,6 +105,13 @@ export function createPeople(deps: PeopleDeps): People {
   let isBuilding = false;
   /** As it comes, and not as it was asked for: a build may have started meanwhile. */
   const keepsFor = (): number => (isBuilding ? KEEPS_IN_BUILD_MS : KEEPS_MS);
+
+  const makeRoom = (): void => {
+    const held = kept.bytes();
+    kept.clear();
+    // Left to itself, the engine would keep it: this thread does next to nothing meanwhile.
+    if (held >= WORTH_BYTES) giveMemoryBack();
+  };
 
   const isOn = (): boolean => hasNotice && key?.state() === 'present' && !closing.signal.aborted;
 
@@ -219,9 +232,10 @@ export function createPeople(deps: PeopleDeps): People {
       if (!somebody.ok) return somebody;
       return somebody.value === null ? nobody('nobody') : { ok: true, value: somebody.value };
     },
+    makeRoom,
     buildStarts() {
       isBuilding = true;
-      kept.clear();
+      makeRoom();
     },
     buildEnds() {
       isBuilding = false;

@@ -18,14 +18,33 @@ export interface FilmDatabaseDeps {
   readonly files: IndexFiles;
   readonly clock: Clock;
   readonly log: Pick<Logger, 'info' | 'warn'>;
-  readonly startStretch?: StartStretch;
+  /** A test's, which starts no worker. */
+  readonly stretchesOf?: typeof createStartStretch;
+  /**
+   * What the actors' pages have in memory goes (../people/): when a stretch starts, and at each index
+   * file that it writes again. All of them at once are the process's second peak, after a build's
+   * (search-index/DESIGN.md §12).
+   */
+  readonly makeRoom: () => void;
 }
 
 export type FilmDatabase = Omit<Passes, 'open'> & { readonly open: () => Promise<void> };
 
 export function createFilmDatabase(deps: FilmDatabaseDeps): FilmDatabase {
-  const { config, hasNotice, files, clock, log } = deps;
-  const { startStretch = createStartStretch({ clock, files }) } = deps;
+  const { config, hasNotice, files, clock, log, makeRoom } = deps;
+  const { stretchesOf = createStartStretch } = deps;
+  const written: Pick<IndexFiles, 'fill' | 'lost'> = {
+    fill(indexId, file) {
+      makeRoom();
+      return files.fill(indexId, file);
+    },
+    lost: (indexId, problem) => files.lost(indexId, problem),
+  };
+  const startOne = stretchesOf({ clock, files: written });
+  const startStretch: StartStretch = (input) => {
+    makeRoom();
+    return startOne(input);
+  };
   const folder = tmdbFolder(config);
   if (deps.key === undefined) {
     const done = Promise.resolve();
