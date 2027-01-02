@@ -1483,7 +1483,7 @@ Pictures: [the years, two filters on](design/tv-films-years.webp) · [the langua
 | **Best rated** | The same order as the Top 500, in this language. "All languages" doesn't have it: the Top 500 is it |
 | **2027 … 2020** | One row a year, from this year to 2020. A series is in the year it began |
 | **2010–2019, 2000–2009 …** | One row a decade, down to 1950–1959; then **Before 1950** and **Year not known** |
-| Ramadan, Platforms, Collections, 4K, Concerts, Sport, TV programmes | What no year and no genre says: the open language's lists of that name (US-72). Not in a country, and not while a filter is on, because a list's name is all that is known of them. Adult after them, when the household shows it |
+| Ramadan, Platforms, Collections, 4K, Concerts, Sport, TV programmes | What no year and no genre says: the open language's lists of that name (US-72), under the names that those themes have on today's rail. Not in a country, and not while a filter is on, because a list's name is all that is known of them. Adult after them, when the household shows it |
 | **Provider's categories** | Last, as today |
 
 - **A row without a title isn't there,** filters included. What the server sorts meanwhile changes the rail at its next opening.
@@ -1495,7 +1495,7 @@ Pictures: [the years, two filters on](design/tv-films-years.webp) · [the langua
 **The languages** (Left on the rail; the remote comes on the open one):
 - **Order:** All languages; Arabic, French and English in the household's order; Turkish, Asia, India, Spanish, Other languages; then Subtitled, Dubbed into Arabic, Language not said. One without a title isn't there.
 - **Right or OK opens the language** and brings the remote back to the rail, **on the same year** when it has it, else on All years. Back, or Up from the first row, closes the list.
-- **The countries stand in this list, under Arabic.** On the language that is open, Right goes back to the rail, as always; **OK, which has nothing else to do there, unfolds its countries** and puts the remote on the first. The chevron at the row's end and the wall say so ("OK: Egypt, Tunisia, Gulf, Syria and Lebanon"). Right or OK opens one; Left folds them. While a country is open the list opens unfolded, on it, and Arabic is a row like the others.
+- **The countries stand in this list, under Arabic.** On the language that is open, Right goes back to the rail, as always; **OK, which has nothing else to do there, unfolds its countries** and puts the remote on the first. The chevron at the row's end and the wall say so ("OK: Egypt, Tunisia, Gulf, Syria, Lebanon": with "and" the line is too long). Right or OK opens one; Left folds them. While a country is open the list opens unfolded, on it, and Arabic is a row like the others.
 - **A country has a rail of its own:** its years, its decades, its Best rated. So region, year and filters combine.
 - In Subtitled and in Dubbed into Arabic the years are asked for when one opens it. The sheet has no "Available in" there: the entry takes its place, and one that was on comes back with the next language.
 
@@ -1548,7 +1548,7 @@ Pictures: [the years, two filters on](design/tv-films-years.webp) · [the langua
 | The languages | All languages · Arabic · French · English · Turkish · Asia · India · Spanish · Other languages | Toutes les langues · Arabe · Français · Anglais · Turc · Asie · Inde · Espagnol · Autres langues |
 | The last three | Subtitled · Dubbed into Arabic · Language not said | Sous-titré · Doublés en arabe (séries : Doublées en arabe) · Langue non indiquée |
 | The countries | Egypt · Tunisia · Gulf (Khaliji) · Syria and Lebanon | Égypte · Tunisie · Golfe (khaliji) · Syrie et Liban |
-| The wall, on the open language · on a country | OK: Egypt, Tunisia, Gulf, Syria and Lebanon · OK opens its years | OK : Égypte, Tunisie, Golfe, Syrie et Liban · OK ouvre ses années |
+| The wall, on the open language · on a country | OK: Egypt, Tunisia, Gulf, Syria, Lebanon · OK opens its years | OK : Égypte, Tunisie, Golfe, Syrie, Liban · OK ouvre ses années |
 | The sheet | Filters · Clear the filters (phone: Clear) · Rating · Available in · Genre | Filtres · Effacer les filtres (téléphone : Effacer) · Note · Disponible en · Genre |
 | Its values | All · 7 and more · 8 and more · Arabic · French · All genres | Toutes · 7 et plus · 8 et plus · Arabe · Français · Tous les genres |
 | The genres | Action · Comedy · Drama · Crime · Horror · Science fiction · Children · Documentaries | Action · Comédie · Drame · Policier · Horreur · Science-fiction · Enfants · Documentaires |
