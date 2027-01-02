@@ -6,7 +6,7 @@
 
 ## Context
 - **Decided by the owner** (OD-32, OD-33): a public `https` address behind a login, without Tailscale; a new device is approved once; accounts, favourites and places kept on the server, encrypted, with a backup outside it; each device keeps its own copy. At home a stream comes straight from the provider, away it goes through home, and each account has a choice. With the server off, the Android app goes on alone.
-- **Today** the companion has no login, keeps a login in memory only (10 minutes, or one index build), and refuses any address outside the home. Favourites and places already carry the date of their last change and a deletion mark (ADR-0007 §5).
+- **Today** the companion has no login, keeps a login in memory only (10 minutes, or one index build), and refuses any address outside the LAN and the tailnet. Favourites and places already carry the date of their last change and a deletion mark (ADR-0007 §5).
 - **The hard fact:** the providers speak plain HTTP only. An `https` page may not call them nor play their streams (§3).
 
 ## In short
