@@ -612,6 +612,27 @@ describe('the number of films (B12)', () => {
     },
   );
 
+  it.each([
+    ['the Top 500', 'Top 500', 'up'],
+    ['a language’s best', 'Arabic · Best rated', 'down'],
+  ] as const)(
+    '%s ends at 500 cards: a total there, also while somebody hasn’t answered',
+    async (_, name, towards) => {
+      const fake = answered();
+      fake.isWhole = false;
+      const at = fake.id(towards === 'up' ? 'all' : 'ar', 'best');
+      const cards = filmsOf(MONDAY, 500).map((item) => cardFor(item));
+      fake.salon.setTitles(at, titlesOf(cards.slice(0, 499), { rest: 'coming' }));
+      const b = await start(fake);
+      await press(b, 'left', towards);
+      await rested(b);
+      expect(wall(b)).toEqual([name, '499 films and more']);
+      sync(() => fake.salon.setTitles(at, titlesOf(cards, { rest: 'coming' })));
+      await settle();
+      expect(wall(b)).toEqual([name, '500 films']);
+    },
+  );
+
   it('nothing before the first ones', async () => {
     const fake = answered({ start: '2026' });
     fake.salon.setTitles(fake.id('ar', '2026'), { s: 'loading' });
@@ -815,6 +836,35 @@ describe('leaving and coming back', () => {
     fake.set({ s: 'ready', rail: fakeOrigins({ start: '2026' }).rail() });
     await settle();
     expect([b.focused(), b.index(), b.heading()]).toEqual(at);
+  });
+
+  it('one account that has a film in HD and in 4K, one card: OK opens one of them, and Back finds the card', async () => {
+    const copy = (n: number, quality: string) =>
+      favourite(MONDAY, sharedFilm(MONDAY, n, { name: `Shared 90 (2021) ${quality}` }));
+    const twice = { key: 'twice', sources: [copy(90, 'HD'), copy(91, '4K')] } as const;
+    const open = vi.fn<ItemOpener['open']>((pages) => pages.navigate('/settings/languages'));
+    const { fake, b: starting } = startAlone({ start: 'best' }, { details: { open } });
+    const others = filmsOf(MONDAY, 20).map((item) => cardFor(item));
+    fake.salon.setTitles(
+      fake.id('ar', 'best'),
+      titlesOf([...others.slice(0, 8), twice, ...others.slice(8)]),
+    );
+    const b = await starting;
+    await press(b, 'down', 'right', 'right');
+    expect(b.index()).toBe(8);
+    await press(b, 'ok');
+    expect(open).toHaveBeenCalledOnce();
+    const [, item, , list] = open.mock.lastCall ?? [];
+    expect(item?.name).toBe('Shared 90 (2021) 4K');
+    // Previous and Next film go by the cards: this one is there once.
+    expect([list?.index, list?.entries.length]).toEqual([8, 21]);
+    sync(() => void b.shell.context.navigation.back());
+    await settle();
+    expect([isOnPoster(b), b.index(), b.heading()]).toEqual([
+      true,
+      8,
+      'Arabic · Best rated · 21 films',
+    ]);
   });
 
   it('from a favourite: Favourites again, and the language that was behind them', async () => {

@@ -20,6 +20,9 @@ import { createOriginNames, type OriginNames } from './origins-words.ts';
 import { createSalonModel, type SalonModelDeps } from './salon-model.ts';
 import type { BrowseSection, BrowseShared, OriginLists } from './types.ts';
 
+/** The Top 500 and Best rated end there (05 §4.7.1): a better title that comes takes another's place. */
+const TOP_CARDS = 500;
+
 const railOf = (visit: OriginRailVisit): OriginRail | null => {
   const now = visit.state.get();
   return now.s === 'ready' ? now.rail : null;
@@ -156,10 +159,10 @@ function readings(
     const now = railOf(visit);
     if (titles.s !== 'ready' || now === null) return null;
     if (last?.of !== titles || last.in !== now) {
-      const { isWhole } = cardsOf(titles, now);
+      const { count, isWhole } = cardsOf(titles, now);
       const is = {
         ...titles.reading,
-        isWhole,
+        isWhole: isWhole || (now.open.row.by === 'best' && count >= TOP_CARDS),
         over: now.open.row.by === 'all' ? older : undefined,
       };
       last = { of: titles, in: now, is };
