@@ -87,7 +87,7 @@ export const playerFr = {
   'player.sources.offer': (nickname: string) => `Lire depuis «\u00a0${isolate(nickname)}\u00a0»`,
   'player.sources.label.year': 'Année inconnue',
   'player.sources.label.language': 'Langue non précisée',
-  'player.sources.label.country': 'Pays non précisé',
+  'player.sources.label.channel': 'Peut-être une autre chaîne',
   'player.sources.label.version': 'Autre version linguistique',
   'player.sources.none': 'Introuvable dans vos autres comptes',
   'player.sources.partly':

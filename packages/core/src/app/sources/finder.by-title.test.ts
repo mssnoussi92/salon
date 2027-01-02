@@ -939,10 +939,23 @@ describe('a channel is asked of the indexes too (CORE-21c)', () => {
       ['FR • SPORT', 'FR: Channel A', '|FR| SPORTS', 'CHANNEL A FHD', 'exact'],
       ['AR | MAROC', 'Channel A', 'MAROC HD', 'AR: Channel A', 'exact'],
       ['AR | SPORT', 'MA: Channel A', 'MAROC', 'Channel A', 'exact'],
+      // A country's word that is a part of the name is in both, and says nothing.
+      ['UK | SPORT', 'UK: Channel USA', 'UK | SPORT', 'Channel USA HD', 'exact'],
+      ['UK | SPORT', 'Channel USA HD', 'UK | SPORT', 'UK: Channel USA', 'exact'],
+      ['UK | SPORT', 'UK: Channel USA', 'UK | NEWS', 'Channel USA HD', 'exact'],
+      ['AR | SPORT', 'KSA: Channel Egypt', 'AR | NEWS', 'AR: Channel Egypt', 'likely'],
       // One of them says no language, or no country.
       ['FR • SPORT', 'FR: Channel A', 'SPORTS', 'Channel A', 'likely'],
       ['SPORT', 'Channel A', 'SPORTS', 'Channel A', 'likely'],
       ['AR | MAROC', 'Channel A', 'AR | NEWS', 'Channel A', 'likely'],
+      // Two countries, by the lists: that is where a provider files it, not whose channel it is.
+      ['AR | MAROC', 'Channel A', 'AR | TUNISIE', 'Channel A', 'likely'],
+      ['AR | MAROC', 'AR: Channel A', 'AR | MAGHREB', 'AR: Channel A HD', 'likely'],
+      ['ARAB | GULF', 'AR: Channel A', 'QATAR', 'AR: Channel A HD', 'likely'],
+      ['QATAR SPORTS', 'AR: Channel A 1', 'SAUDI ARABIA', 'AR: Channel A 1 HD', 'likely'],
+      ['FR | LIGA ESPAGNE', 'FR: Channel A', 'FR | SERIE A ITALIE', 'FR: Channel A HD', 'likely'],
+      ['UK | SPORT', 'Channel A', 'USA SPORTS', 'Channel A', 'likely'],
+      ['AR | MAROC', 'MA: Channel A', 'AR | TUNISIE', 'Channel A', 'likely'],
       // Another language, as for a film.
       ['FR • SPORT', 'FR: Channel A', 'AR | SPORT', 'AR: Channel A', 'differs'],
     ])('%s / %s, and %s / %s: %s', async (on, name, theirs, copy, level) => {
@@ -951,9 +964,9 @@ describe('a channel is asked of the indexes too (CORE-21c)', () => {
     });
 
     it.each([
-      ['AR | MAROC', 'Channel A', 'AR | TUNISIE', 'Channel A'],
       ['AR | SPORT', 'MA: Channel A', 'AR | NEWS', 'TN: Channel A'],
-      ['UK | SPORT', 'Channel A', 'USA SPORTS', 'Channel A'],
+      ['AR | SPORT', '|MA| Channel A HD', 'AR | SPORT', 'TN - Channel A'],
+      ['UK | SPORT', 'UK: Channel USA', 'UK | NEWS', 'US: Channel USA'],
     ])('%s / %s is another channel than %s / %s', async (on, name, theirs, copy) => {
       const found = await inAccount2(shelf(on, channel(name)), shelf(theirs, channel(copy)));
       // Its index has answered for the whole account.
@@ -966,6 +979,35 @@ describe('a channel is asked of the indexes too (CORE-21c)', () => {
     });
   });
 
+  it.each([
+    ['FR: Channel A+', 'FR | GENERAL', ['Channel A+ HD (exact)', 'Channel A (likely)']],
+    ['FR: Channel A', 'FR | GENERAL', ['Channel A FHD+ (exact)', 'Channel A⁺ (likely)']],
+    ['FR: Channel A +1', 'FR | GENERAL', ['Channel A+1 HD (exact)', 'Channel A 1 (likely)']],
+    // In a list of the same name too: it is another channel there as well.
+    ['FR: Channel A+', 'FR | SPORT', ['Channel A + HD (exact)', 'Channel A (likely)']],
+  ])('a `+` that one name alone has: %s, and %s', async (name, theirs, copies) => {
+    const names = copies.map((copy) => channel(copy.replace(/ \(.*$/, '')));
+    const found = await inAccount2(
+      shelf('FR | SPORT', channel(name)),
+      shelf(theirs, ...names.reverse()),
+    );
+    expect(found).toEqual([`2: ${copies.join(' + ')}`]);
+  });
+
+  it.each([
+    ['FR | EVENTS', 'FR: Event 1', 'FR | PPV', 'likely'],
+    ['FR | SPORT', 'FR: Channel 1', 'FR | PAY PER VIEW', 'likely'],
+    ['FR | ÉVÉNEMENTS', 'FR: Channel 1', 'FR | SPORT', 'likely'],
+    ['AR | المناسبات', 'AR: Channel 1', 'AR | SPORT', 'likely'],
+    // Nobody's list says so, and the name does.
+    ['FR | SPORT', 'FR: Event 1', 'FR | GENERAL', 'likely'],
+    ['FR | EVENTS', 'FR: Event 1', 'FR • EVENTS', 'exact'],
+    ['FR | SPORT', 'FR: Channel 1', 'FR | GENERAL', 'exact'],
+  ])('each provider numbers its events: %s / %s, and %s: %s', async (on, name, theirs, level) => {
+    const found = await inAccount2(shelf(on, channel(name)), shelf(theirs, channel(`${name} HD`)));
+    expect(found).toEqual([`2: ${name} HD (${level})`]);
+  });
+
   it('an account’s copies are six at most, the surest first', async () => {
     const unsure = Array.from({ length: 8 }, () => channel('Channel A'));
     const found = await inAccount2(
@@ -975,6 +1017,16 @@ describe('a channel is asked of the indexes too (CORE-21c)', () => {
     );
     const five = Array<string>(5).fill('Channel A (likely)');
     expect(found).toEqual([`2: ${[`${FHD.name} (exact)`, ...five].join(' + ')}`]);
+  });
+
+  it('but those of a list of the same name all stay, as before the indexes were asked', async () => {
+    const eight = Array.from({ length: 8 }, () => channel('FR: Channel A'));
+    const found = await inAccount2(
+      shelf('FR • SPORT', channel('FR: Channel A')),
+      shelf('SPORTS', channel('Channel A')),
+      shelf('FR • SPORT', ...eight),
+    );
+    expect(found).toEqual([`2: ${Array<string>(8).fill('FR: Channel A (exact)').join(' + ')}`]);
   });
 
   it('over twenty-two accounts: one question each, and nobody’s catalogue', async () => {

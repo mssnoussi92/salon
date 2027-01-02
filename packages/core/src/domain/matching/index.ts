@@ -11,7 +11,7 @@ export {
   type CardMatch,
 } from './card.ts';
 export { compareEpisodeCopies, compareItems, rankCandidates, sayTheSame } from './compare.ts';
-export { compareCountries, countriesOf } from './countries.ts';
+export { channelFactsOf, compareChannels, type ChannelFacts } from './channels.ts';
 export { itemFactsOf } from './item-facts.ts';
 export { MATCHING_RULES } from './all-rules.ts';
 export { ITEM_MATCHING_RULES, MATCH_RULES } from './rules.ts';

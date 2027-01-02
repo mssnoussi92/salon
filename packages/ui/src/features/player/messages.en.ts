@@ -130,7 +130,7 @@ export const playerEn = {
   'player.sources.offer': (nickname: string) => `Play from “${isolate(nickname)}”`,
   'player.sources.label.year': 'Year unknown',
   'player.sources.label.language': 'Language not stated',
-  'player.sources.label.country': 'Country not stated',
+  'player.sources.label.channel': 'May be another channel',
   'player.sources.label.version': 'Other language version',
   'player.sources.none': 'Not in your other accounts',
   /** CORE-21: the same would say too much: an account not searched whole, or a copy that isn't sure. */

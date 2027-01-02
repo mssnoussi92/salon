@@ -289,7 +289,10 @@ export interface SourceFinder {
 /** ADR-0020 §2.4, §2.5. */
 export interface FinderLimits {
   readonly maxCategoriesPerAccount: number;
-  /** A channel's copies in one account, the surest first: a whole account may have dozens of its name. */
+  /**
+   * A channel's copies in one account, the surest first: a whole account may have dozens of its name. More
+   * only from a list of the same name.
+   */
   readonly maxChannelCopies: number;
   /** Servers asked side by side by all its lookups, one account at a time on each; fewer beside a picture. */
   readonly servers: number;

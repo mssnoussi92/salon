@@ -60,7 +60,7 @@
 // - Logs carry kinds, modes, counts and codes: never an AccountId, a nickname, a host or a name.
 import {
   categoryKeyOf,
-  countriesOf,
+  channelFactsOf,
   fail,
   foldWords,
   itemFactsOf,
@@ -398,15 +398,15 @@ export function createSourceFinder(deps: SourceFinderDeps): SourceFinder {
     return keys;
   }
 
-  /** A channel's countries, by its name or its lists; none for a film, which needs none. */
-  const countriesOfChannel = (item: ItemSummary, lists: readonly Category[]): readonly string[] =>
+  /** What a channel says beside its key, by its name and its lists; a film needs none of it. */
+  const channelOf = (item: ItemSummary, lists: readonly Category[]): OriginFacts['channel'] =>
     item.kind === 'live'
-      ? countriesOf(
+      ? channelFactsOf(
           item.name,
           lists.map(({ name }) => name),
           rules,
         )
-      : [];
+      : null;
 
   /** The origin's keys and facts, from its account's cached lists (and its series' detail). */
   async function readOrigin(
@@ -426,7 +426,7 @@ export function createSourceFinder(deps: SourceFinderDeps): SourceFinder {
             keys: new Set(),
             facts: null,
             title: null,
-            countries: [],
+            channel: null,
             written: [],
             adult: false,
           };
@@ -450,7 +450,7 @@ export function createSourceFinder(deps: SourceFinderDeps): SourceFinder {
         keys: originKeys,
         facts: itemFactsOf(item, tags, rules),
         title: kind === 'live' ? null : titleFactsOf(item, tags, rules),
-        countries: countriesOfChannel(item, own),
+        channel: channelOf(item, own),
         written: writtenOf(item),
         adult: item.adult === true || own.some(isAdult),
       };
@@ -641,15 +641,15 @@ export function createSourceFinder(deps: SourceFinderDeps): SourceFinder {
       if (account === undefined) throw fail('UNKNOWN', 'load-categories');
       const choices = terms.get(id)?.choices ?? null;
 
+      const isAlike = ({ categoryIds }: ItemSummary): boolean =>
+        categoryIds.some((categoryId) => {
+          const key = keysOf(id, kind, list).get(categoryId);
+          return key !== undefined && key !== null && wanted.keys.has(key);
+        });
       let found: readonly Match[] | null = null;
       let isWhole = false;
       const known = titles.get(id);
       if (known !== undefined && choices !== null) {
-        const isAlike = ({ categoryIds }: ItemSummary): boolean =>
-          categoryIds.some((categoryId) => {
-            const key = keysOf(id, kind, list).get(categoryId);
-            return key !== undefined && key !== null && wanted.keys.has(key);
-          });
         const question = { account, kind, wanted, choices, rules };
         const answer = matchesIn(question, known, list.data, isAlike);
         found = answer.matches;
@@ -670,7 +670,11 @@ export function createSourceFinder(deps: SourceFinderDeps): SourceFinder {
       const { libraryKey } = account;
       // Best level first, then the order they came in, across both categories (a stable sort).
       const sorted = [...found].sort((a, b) => levelOf(a) - levelOf(b));
-      const best = kind === 'live' ? sorted.slice(0, limits.maxChannelCopies) : sorted;
+      // Those of a list of the same name all stay, as before the indexes were asked.
+      const best =
+        kind === 'live'
+          ? sorted.filter((match, at) => at < limits.maxChannelCopies || isAlike(match.item))
+          : sorted;
       const candidates =
         origin.episode === undefined
           ? best.map((match): SourceCandidate => ({
@@ -857,7 +861,7 @@ export function createSourceFinder(deps: SourceFinderDeps): SourceFinder {
           keys: new Set(),
           facts: itemFactsOf(item, [], rules),
           title: kind === 'live' ? null : titleFactsOf(item, [], rules),
-          countries: countriesOfChannel(item, []),
+          channel: channelOf(item, []),
           written: writtenOf(item),
           adult: item.adult === true,
         };

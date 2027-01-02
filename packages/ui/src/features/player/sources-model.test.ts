@@ -118,10 +118,10 @@ describe('copyLabel: why a copy is not a sure match (05 §4.11.7 "The labels")',
     expect(copyLabel(inTwo, { item: FILM, langHint: ['fr'] })).toBe('language');
   });
 
-  it('a channel has no year: "Country not stated" when both name one language, else the language (CORE-21c)', () => {
+  it('a channel has no year: "May be another channel" when both name one language, else the language (CORE-21c)', () => {
     const channel = { kind: 'live' as const, name: 'AR: Channel 1' };
     const inList = yearless(copy(B, 'likely', channel, ['ar']));
-    expect(copyLabel(inList, { item: inList.item })).toBe('country');
+    expect(copyLabel(inList, { item: inList.item })).toBe('channel');
     const unstated = yearless(copy(B, 'likely', { ...channel, name: 'Channel 1' }, []));
     expect(copyLabel(unstated, { item: inList.item })).toBe('language');
     expect(copyLabel(unstated, { item: unstated.item })).toBe('language');

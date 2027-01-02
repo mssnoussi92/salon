@@ -16,8 +16,8 @@
 //
 // Never logged: the words, the titles, whose index it is (rule 12).
 import {
-  compareCountries,
-  countriesOf,
+  channelFactsOf,
+  compareChannels,
   isCategoryVisible,
   itemFactsOf,
   MATCH_LEVELS,
@@ -28,6 +28,7 @@ import {
   type CatalogueKind,
   type Category,
   type CategoryMatchKey,
+  type ChannelFacts,
   type ItemMatchFacts,
   type ItemSummary,
   type LangTag,
@@ -50,8 +51,8 @@ export interface OriginFacts {
   readonly facts: ItemMatchFacts | null;
   /** The same of a film or a series as a card reads it; null for a channel. */
   readonly title: ItemMatchFacts | null;
-  /** A channel's countries, when its name or its lists say one (`countriesOf`). */
-  readonly countries: readonly string[];
+  /** What a channel's name and lists say beside its key; null for a film or a series. */
+  readonly channel: ChannelFacts | null;
   /** The words of its name and its title as the index has them: `⁴ᴷ` stays as it is written. */
   readonly written: readonly string[];
   /** It is marked adult, or one of its categories is. */
@@ -70,7 +71,7 @@ export interface Match {
 interface Lists {
   /** One of them is named as one of the origin's. */
   readonly isAlike: (item: ItemSummary) => boolean;
-  /** Their names, for a channel's countries. */
+  /** Their names, for what a channel's say. */
   readonly namesOf: (item: ItemSummary) => readonly string[];
 }
 
@@ -80,11 +81,12 @@ const NO_LISTS: Lists = { isAlike: () => false, namesOf: () => [] };
 /**
  * The items that are the origin's, by their raw names, then as a card reads the others. In no category
  * named as one of the origin's, two are `exact` only when both name the same languages and give the
- * year, else `likely`. A channel is, when both name the same country, or neither one and the same
- * languages; two of two countries are two channels (ADR-0020 §2.3).
+ * year, else `likely`. A channel is, when both say the same country, or neither one and the same
+ * languages, and nothing else is in doubt; two names with two countries' codes are two channels
+ * (ADR-0020 §2.3).
  */
 export function ranked(
-  { facts, title, countries }: OriginFacts,
+  { facts, title, channel }: OriginFacts,
   items: readonly ItemSummary[],
   tagsOf: (item: ItemSummary) => readonly LangTag[],
   rules: MatchingRules,
@@ -103,19 +105,18 @@ export function ranked(
     list.flatMap(({ candidate, level }) => {
       const match = { item: candidate, level, langHint: tagsOf(candidate) };
       if (level === 'differs') return [match];
-      const isChannel = origin.kind === 'live';
-      const where = isChannel
-        ? compareCountries(countries, countriesOf(candidate.name, namesOf(candidate), rules))
-        : 'unsaid';
-      if (where === 'another') return [];
+      const said =
+        channel === null
+          ? 'unsaid'
+          : compareChannels(channel, channelFactsOf(candidate.name, namesOf(candidate), rules));
+      if (said === 'another') return [];
       const isStated = (): boolean => {
-        if (where !== 'unsaid') return where === 'same';
+        if (said !== 'unsaid') return said === 'same';
         const theirs = factsOf(candidate);
-        return (
-          (isChannel || origin.year !== undefined) && theirs !== null && sayTheSame(origin, theirs)
-        );
+        const isDated = channel !== null || origin.year !== undefined;
+        return isDated && theirs !== null && sayTheSame(origin, theirs);
       };
-      const isSure = level !== 'exact' || isAlike(candidate) || isStated();
+      const isSure = level !== 'exact' || (said !== 'unsure' && (isAlike(candidate) || isStated()));
       return [isSure ? match : { ...match, level: 'likely' }];
     });
   // The second reading costs as much again: for the names that hold the title's first word.
@@ -179,8 +180,9 @@ const PLAIN_START = /^[a-z0-9\u0600-\u06ff]/;
 /**
  * What the index is asked. It keeps the names as they are written, and a key is plain: `Larkhollow³` has
  * the key `larkhollow 3`, and no word `3` there. So only the words of the key that the name has as
- * written, whole or with a raised sign behind: what comes back is more, and the match rules choose. A name with none of them, all in letters
- * of another style, is asked plain, as others write it: `isWhole` false, one written alike isn't found.
+ * written, whole or with a raised sign behind: what comes back is more, and the match rules choose. A
+ * name with none of them, all in letters of another style, is asked plain, as others write it: `isWhole`
+ * false, one written alike isn't found.
  */
 function questionOf({
   facts,
@@ -218,8 +220,8 @@ function itemsOf(
 }
 
 /**
- * The titles that the account's index has for the film's, or the channel's; null: it gave no answer. What it says once
- * `signal` has aborted means nothing.
+ * The titles that the account's index has for the film's, or the channel's; null: it gave no answer.
+ * What it says once `signal` has aborted means nothing.
  */
 export async function askIndex(
   question: TitleQuestion,

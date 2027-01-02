@@ -31,23 +31,23 @@ The owner asked why Sources says "Not looked at entirely" beside their accounts.
 6. Never a whole catalogue on the device; one question an account at most; budgets unchanged.
 
 ## 3. Contracts and types
-None of `core/ports` changes. L3's own: `FinderLimits.maxChannelCopies` (6), `countriesOf` and `compareCountries` (`core/domain/matching`). L6's own: the label `country`.
+None of `core/ports` changes. L3's own: `FinderLimits.maxChannelCopies` (6), `channelFactsOf` and `compareChannels` (`core/domain/matching`). L6's own: the label `channel`.
 
 ## 4. Decisions, each with its reason
-1. **The country takes the place of the year** (ADR-0020 §2.3). `exact` from an index: a category of the same key, the same country, or no country on either side and the same language. A country said by one side only, or no language: `likely`. Two countries: two channels, so no copy. Another language stays `differs`, as for a film: a match in German is better than none, and the list says it.
-2. **The list says why:** "Country not stated" where a film would say "Year unknown".
-3. **Six copies an account at most,** the surest first: a name without a language may be there in fifty lists.
-4. **An answer that was cut, or an old index,** sends the finder to the categories of the same name when it gave no sure copy. A film goes there only when it gave none at all: a channel's name is short, and a full answer may leave the right one out. What was found before this item is still found.
+1. **The country takes the place of the year** (ADR-0020 §2.3). `exact` from an index: a category of the same key, the same country, or no country on either side and the same language. Another language stays `differs`, as for a film: a match in German is better than none, and the list says it.
+2. **In doubt, the copy is in the list and never plays by itself; it is dropped only when the names themselves say that it's another channel** (the orchestrator's decisions after the first review). `likely`: a country or a language that one side alone says; two countries by the lists' names, which say where a provider files a channel; a `+` that one name alone has, in a list of the same name too; events, which each provider numbers in its own way. Dropped: two countries' codes in front of the names (`MA:`, `TN:`). A country's word inside the name is a part of the name. The list says "May be another channel" where a film would say "Year unknown".
+3. **Six copies an account at most,** the surest first: a name without a language may be there in fifty lists. Those of a list of the same name all stay, as before.
+4. **An answer that was cut, or an old index,** sends the finder to the categories of the same name when it gave no sure copy. A film goes there only when it gave none at all: a channel's name is short, and a full answer may leave the right one out. What was found before this item is still found (`by-title.test.ts` runs a table of names through both rules; two countries' codes are the one exception).
 5. **A grouped row:** its sources first, at once. Then the finder is asked for the accounts that it is without: after a failure, in the player's list, and in the row's sheet once it opens (it did so for a favourite only, `US-72`). The rows of Live TV don't change.
 
 ## 5. Files and lane
-`core/domain/matching/{countries,index}.ts`; `core/app/sources/{by-title,finder,limits,types}.ts`; `core/app/playback/other-sources.ts`; `ui/features/player/{sources-model,guide-model,messages.*}.ts`; `ui/features/live/{grouped-rows,elsewhere,live-view}.ts`.
+`core/domain/matching/{channels,index}.ts`; `core/app/sources/{by-title,finder,limits,types}.ts`; `core/app/playback/other-sources.ts`; `ui/features/player/{sources-model,guide-model,messages.*}.ts`; `ui/features/live/{grouped-rows,elsewhere,live-view}.ts`.
 
 ## 6. Dependencies
 `CHORE-NAMES-21` (the name without its quality).
 
 ## 7. Test plan
-- **Unit:** `finder.by-title.test.ts` (the real data runtime, the home server's own matcher; 22 accounts, one question each), `other-sources.test.ts`, `sources-model.test.ts`, `grouped.test.tsx`, `guide-model.test.ts`.
+- **Unit:** `channels.test.ts`, `by-title.test.ts`, `finder.by-title.test.ts` (the real data runtime, the home server's own matcher; 22 accounts, one question each), `other-sources.test.ts`, `sources-model.test.ts`, `grouped.test.tsx`, `guide-model.test.ts`.
 - **Layout, in Chromium:** `player-sources-layout.browser.test.tsx`, the words at 344 × 882, 882 × 344, on a laptop and on the TV, in both languages.
 - **Device check:** a channel that fails, on the TV, with accounts of two providers whose indexes are ready.
 
