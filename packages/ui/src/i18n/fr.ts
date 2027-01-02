@@ -15,6 +15,7 @@ import { languagesFr } from '../features/languages/messages.fr.ts';
 import { liveFr } from '../features/live/messages.fr.ts';
 import { movieFr } from '../features/movie-detail/messages.fr.ts';
 import { onboardingFr } from '../features/onboarding/messages.fr.ts';
+import { playerAppFr } from '../features/player/app-messages.fr.ts';
 import { playerFr } from '../features/player/messages.fr.ts';
 import { searchFr } from '../features/search/messages.fr.ts';
 import { showFr } from '../features/series-detail/messages.fr.ts';
@@ -50,8 +51,9 @@ export const fr = combine(
   handoffSendFr,
   searchFr,
   // As in en.ts.
-  ...((import.meta.env.SALON_ANDROID ? [homeServerFr, hereFr] : []) as [
+  ...((import.meta.env.SALON_ANDROID ? [homeServerFr, playerAppFr, hereFr] : []) as [
     typeof homeServerFr,
+    typeof playerAppFr,
     typeof hereFr,
   ]),
 ) satisfies Messages;

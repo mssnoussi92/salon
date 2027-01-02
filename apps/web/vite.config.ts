@@ -137,7 +137,7 @@ export function appConfig(variant: Variant, { command }: ConfigEnv): UserConfig 
               },
               {
                 name: 'small',
-                test: /\/core\/src\/(?:domain\/(?:catalogue|errors|language-prefs|library|ids\/ids|language\/visibility|progress\/progress|text\/(?:channel-name|marks|normalise))|ports\/(?:capabilities|logger|player|store)|data\/upgrade|app\/(?:diagnostics\/redactor|library\/(?:library-db|records|storage-abort)|playback\/types)|sources\/xtream\/server-url)\.ts$|\/ui\/src\/(?:features\/accounts\/(?:status-path|usable)|i18n\/(?:bidi|provider-text|use-translator)|shell\/(?:header\/sections|lazy-part|nicknames|screen|stage\/use-stage|touch-layout)|styles\/classes)\.tsx?$/,
+                test: /\/core\/src\/(?:domain\/(?:adult\/(?:match|rules)|catalogue|errors|language-prefs|library|ids\/ids|language\/(?:plain-letters|visibility)|progress\/progress|text\/(?:channel-name|marks|normalise))|ports\/(?:capabilities|logger|player|store)|data\/upgrade|app\/(?:diagnostics\/redactor|library\/(?:library-db|records|snapshot|storage-abort)|playback\/(?:types|zap))|sources\/xtream\/server-url)\.ts$|\/ui\/src\/(?:features\/accounts\/(?:status-path|usable)|i18n\/(?:bidi|provider-text|use-translator)|shell\/(?:header\/sections|lazy-part|nicknames|screen|stage\/use-stage|touch-layout)|styles\/classes)\.tsx?$/,
               },
             ],
           },

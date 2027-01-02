@@ -42,11 +42,18 @@ import type { AccountCategories } from '../sources/grouping.ts';
 import { isAdult } from '../sources/shown.ts';
 import type { AccountsView, GroupedListsDeps } from '../sources/types.ts';
 import type { SalonChoicesSetting } from './choices.ts';
-import { arrangeRail, entriesOf, placedBySignal, type SalonAccount } from './entries.ts';
+import {
+  arrangeRail,
+  entriesOf,
+  entriesSaying,
+  placedBySignal,
+  type SalonAccount,
+} from './entries.ts';
 import { SALON_READING } from './limits.ts';
 import type {
   IndexEntries,
   ReadingLimits,
+  SalonEntry,
   SalonRail,
   SalonRails,
   SalonRailState,
@@ -71,6 +78,9 @@ export interface SalonRailsDeps extends Pick<
 const MAY_ANSWER_LATER: readonly ErrorCode[] = ['PROVIDER_UNREACHABLE', 'PROVIDER_DOWN'];
 
 const NO_CATEGORIES: readonly Category[] = [];
+const NO_ENTRIES: ReturnType<typeof arrangeRail> = {
+  ...{ blocks: [], yearsByLanguage: [], adult: null, late: [] },
+};
 
 /** A visit, and what it does when something changes behind it. */
 interface Visit extends SalonRailVisit {
@@ -265,6 +275,23 @@ export function createSalonRails(kind: CatalogueKind, deps: SalonRailsDeps): Sal
     follow();
   }
 
+  /** What the lists were last found to say, as long as the accounts' are the same. */
+  const saidOf = new Map<
+    string,
+    { readonly of: readonly SalonAccount[]; readonly entries: readonly SalonEntry[] }
+  >();
+  const saying: SalonRails['saying'] = (group, themes) => {
+    const accounts = asked.get().flatMap((id) => known(id) ?? []);
+    const key = `${group} ${themes.join()}`;
+    const before = saidOf.get(key);
+    const isSame =
+      before?.of.length === accounts.length && accounts.every((one, at) => one === before.of[at]);
+    if (isSame && before !== undefined) return before.entries;
+    const entries = entriesSaying(accounts, { kind, year: deps.year() }, group, themes);
+    saidOf.set(key, { of: accounts, entries });
+    return entries;
+  };
+
   const own: Pick<SalonRails, 'categories' | 'placed'> = {
     categories: (id) =>
       readFrom.get(id) === serverOf(id) ? (lists.last(id)?.data ?? NO_CATEGORIES) : NO_CATEGORIES,
@@ -276,7 +303,7 @@ export function createSalonRails(kind: CatalogueKind, deps: SalonRailsDeps): Sal
   const byIndex = deps.byIndex?.(own);
 
   // --- One visit --------------------------------------------------------------------------------
-  function visitOf(opened: SalonCategoryId | null): Visit {
+  function visitOf(opened: SalonCategoryId | null, isBehind: boolean): Visit {
     const state = writable<SalonRailState>({ s: 'loading' });
     const year = deps.year();
     let open = opened;
@@ -323,20 +350,23 @@ export function createSalonRails(kind: CatalogueKind, deps: SalonRailsDeps): Sal
         else if (state.get().s !== 'loading') state.set({ s: 'loading' });
         return;
       }
-      const { late, ...entries } = arrangeRail(accounts, {
-        kind,
-        choices: choices.value.get(),
-        year,
-        open,
-        before: rail && { ...rail, adult: rail.adult ?? adult },
-        isSettled,
-        ...(byIndex === undefined ? {} : { byIndex: byIndex.now() }),
-      });
+      // Nobody sees the entries of one that is behind: 20 accounts' take a laptop 80 ms.
+      const { late, ...entries } = isBehind
+        ? NO_ENTRIES
+        : arrangeRail(accounts, {
+            kind,
+            choices: choices.value.get(),
+            year,
+            open,
+            before: rail && { ...rail, adult: rail.adult ?? adult },
+            isSettled,
+            ...(byIndex === undefined ? {} : { byIndex: byIndex.now() }),
+          });
       adult = entries.adult ?? adult;
       if (!isSettled) {
         if (isAllIn(ids)) settle();
         // While there is no entry nothing can move: it takes the first ones, however late.
-        else if (stopSettling.length === 0 && entriesOf(entries).length > 0) {
+        else if (stopSettling.length === 0 && (isBehind || entriesOf(entries).length > 0)) {
           stopSettling = [
             clock.after(limits.railSettlesAfterMs, () => {
               isDue = true;
@@ -357,10 +387,11 @@ export function createSalonRails(kind: CatalogueKind, deps: SalonRailsDeps): Sal
         }),
         waiting: ids.filter((id) => late.includes(id) || (!isKnown(id) && !failed.has(id))),
       };
-      if (rail !== undefined && isSameRail(rail, next)) return;
+      // Behind another rail, what its lists' names say counts too, which this one may not show.
+      if (rail !== undefined && !isBehind && isSameRail(rail, next)) return;
       rail = next;
       state.set({ s: 'ready', rail });
-      if (isSettled && !hasAsked) askIndexes(rail);
+      if (isSettled && !hasAsked && !isBehind) askIndexes(rail);
     }
 
     /** Once the rail is settled: what they find is there at the next opening. */
@@ -397,7 +428,7 @@ export function createSalonRails(kind: CatalogueKind, deps: SalonRailsDeps): Sal
       // What has answered since the last drawing is in it.
       draw();
       if (isSettled) return;
-      if (rail === undefined || entriesOf(rail).length === 0) {
+      if (rail === undefined || (!isBehind && entriesOf(rail).length === 0)) {
         // The household has hidden what there was: the time starts again with the next entry.
         forgetTimers();
         return;
@@ -500,8 +531,9 @@ export function createSalonRails(kind: CatalogueKind, deps: SalonRailsDeps): Sal
 
   return {
     kind,
-    open: (open = null) => visitOf(open),
+    open: (open = null, { isBehind = false } = {}) => visitOf(open, isBehind),
     ...own,
+    saying,
     dispose() {
       for (const visit of [...visits]) visit.close();
     },

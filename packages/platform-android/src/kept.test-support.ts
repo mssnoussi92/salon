@@ -29,7 +29,7 @@ export const TWO: AccountId = made(parseAccountId('ffeeddccbbaa99887766554433221
 /** One that is typed again: a new id. */
 export const NEW: AccountId = made(parseAccountId('0123456789abcdef0123456789abcdef'));
 export const LOGIN = { username: 'USER', password: 'PASS' } as const;
-export const SERVER = made(parseSourceKey('xtream:http://provider.example:8080'));
+const SERVER = made(parseSourceKey('xtream:http://provider.example:8080'));
 export const LIBRARY = libraryKeyOf(SERVER);
 
 /** An account's record as CORE-11a stores it: no login in it. */

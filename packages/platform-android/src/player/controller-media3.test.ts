@@ -143,6 +143,44 @@ describe('a start', () => {
     expect(log.text()).not.toMatch(SECRETS);
   });
 
+  it('its sounds and subtitles are the lists’, and a choice reaches the app (AND-05b)', async () => {
+    const { app, pc, play } = await setup({
+      tracks: {
+        audio: [
+          { id: 'audio:0', lang: 'fre', isDefault: true },
+          { id: 'audio:1', lang: 'ara' },
+          { id: 'audio:2', lang: 'eng', label: 'DTS', playable: false },
+        ],
+        text: [{ id: 'text:0', lang: 'ara' }],
+      },
+    });
+    await play(film());
+    expect(pc.tracks.get()).toMatchObject({ audioId: 'audio:0', textId: null });
+    expect(pc.tracks.get().audio.map(({ id }) => id)).toEqual(['audio:0', 'audio:1']);
+    expect(pc.tracks.get()).not.toHaveProperty('soundLost');
+    pc.selectAudio('audio:1');
+    pc.selectText('text:0');
+    pc.selectText(null);
+    const chosen = app.heard.filter(({ type }) => type.startsWith('player.select'));
+    expect(chosen.map(({ type, ...at }) => [type, 'track' in at && at.track])).toEqual([
+      ['player.selectAudio', 'audio:1'],
+      ['player.selectText', 'text:0'],
+      ['player.selectText', null],
+    ]);
+    expect(app.refused).toEqual([]);
+  });
+
+  it('a film that none of its sounds plays here says so for as long as it plays (AND-05b)', async () => {
+    const { pc, play } = await setup({
+      tracks: { audio: [{ id: 'audio:0', lang: 'eng', playable: false }], text: [] },
+    });
+    await play(film());
+    expect(pc.state.get()).toMatchObject({ s: 'playing' });
+    expect(pc.tracks.get()).toMatchObject({ audio: [], soundLost: true });
+    await pc.stop('back');
+    expect(pc.tracks.get()).not.toHaveProperty('soundLost');
+  });
+
   it('the lease waits for the app: nothing is free before the connection is closed', async () => {
     const { pc, play, lease, player } = await setup({ closes: false });
     await play(film());

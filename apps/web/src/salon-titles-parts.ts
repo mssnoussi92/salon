@@ -3,11 +3,15 @@
 // accounts. It shares each library's choices and the accounts' turns with what the accounts have together,
 // and every account's index with Search. Nothing is asked of a provider or of the home server before a
 // screen opens a rail.
+// - Films and series by language and by year (US-74): the same lists and cards, behind another rail. It is
+//   there with one saved account too, for the screen that asks for it (./grouped-live.ts).
 // - Movies or Series open: the home server may prepare an index of its own accord, once nothing plays
 //   (core/app/salon/section-builds.ts).
 // - One grid of cards on the device: an entry of a provider's lets Salon's go, and the other way round.
 import {
+  cardsOf,
   createIndexEntries,
+  createOriginRails,
   createSalonEntryTitles,
   createSalonRails,
   createSectionBuilds,
@@ -15,6 +19,8 @@ import {
   entryIn,
   maxCopiesOf,
   type IndexEntriesDeps,
+  type OriginRails,
+  type OriginRailsDeps,
   type SalonChoicesSetting,
   type SalonEntryTitlesDeps,
   type SalonEntryVisit,
@@ -22,20 +28,23 @@ import {
   type SectionBuildsDeps,
   type TitleKind,
 } from '@salon/core/app';
-import type { SalonTitleLists } from '@salon/ui';
+import type { SalonTitleLists, TogetherLists } from '@salon/ui';
+import type { AccountId } from '@salon/core/domain';
 import type { GroupedParts, GroupedPartsDeps } from './grouped-live-parts.ts';
 
 /** The home server: the search's indexes, one instance. */
 export type SalonIndexes = Pick<IndexEntriesDeps, 'index' | 'capabilities'> &
+  Pick<OriginRailsDeps, 'index'> &
   Pick<SectionBuildsDeps, 'indexes'> & {
     /** Asks what it offers, when nobody knows. */
-    readonly askCapabilities: () => unknown;
+    readonly askCapabilities: () => Promise<unknown>;
   };
 
 export interface SalonTitlesPartsDeps
   extends
     Pick<GroupedPartsDeps, 'pool' | 'data' | 'accounts' | 'view' | 'account' | 'clock' | 'log'>,
     Pick<SalonEntryTitlesDeps, 'replacedSince'>,
+    Pick<OriginRailsDeps, 'hadYears'>,
     Pick<SectionBuildsDeps, 'playback' | 'lifecycle'> {
   readonly choices: Pick<SalonChoicesSetting, 'value' | 'hide'>;
   /** The device's byte guard for one list (`CapabilityProfile.limits`): it bounds an entry too. */
@@ -43,14 +52,26 @@ export interface SalonTitlesPartsDeps
 }
 
 export interface SalonTitlesParts extends SalonTitleLists {
+  /** Films and series by language and by year (US-74), over `rails`, which each opens behind it. */
+  readonly origins: {
+    readonly rails: Readonly<Record<TitleKind, Pick<OriginRails, 'open'>>>;
+    /** How many cards there are, and whether they are all. */
+    readonly cardsOf: typeof cardsOf;
+  };
+  /**
+   * The parts that these share: `AppServices.across`'s own. With one saved account that one has none, and
+   * the grid's cards have these.
+   */
+  readonly across: TogetherLists;
   dispose(): void;
 }
 
 export function createSalonTitlesParts(
   deps: SalonTitlesPartsDeps,
-  { languages, turns, shareCards }: Pick<GroupedParts, 'languages' | 'turns' | 'shareCards'>,
+  grouped: GroupedParts,
   home: SalonIndexes,
 ): SalonTitlesParts {
+  const { languages, turns } = grouped;
   const { choices, clock, maxCategoryBytes } = deps;
   const { capabilities } = home;
   const shared = { ...deps, ...home, languages, turns };
@@ -68,6 +89,18 @@ export function createSalonTitlesParts(
       },
     });
   const rails = { movie: railsOf('movie'), series: railsOf('series') };
+  const haveSameLists = (a: AccountId, b: AccountId): boolean =>
+    known.some((entries) => entries.haveSameLists(a, b));
+  const originsOf = (kind: TitleKind): OriginRails =>
+    createOriginRails(kind, {
+      ...shared,
+      rail: rails[kind],
+      year: year.get,
+      haveSameLists,
+      // 20 KB, for an account that no index answers for.
+      readNames: () => import('./list-names.ts').then(({ readOrigin }) => readOrigin),
+    });
+  const origins = { movie: originsOf('movie'), series: originsOf('series') };
   const titles = createSalonEntryTitles({
     ...shared,
     rails,
@@ -76,14 +109,14 @@ export function createSalonTitlesParts(
   // Opening a section may prepare an index, later, once a day a server (OD-30 item 2).
   const builds = createSectionBuilds({
     ...shared,
-    haveSameLists: (a, b) => known.some((entries) => entries.haveSameLists(a, b)),
+    haveSameLists,
   });
   let last: SalonEntryVisit | undefined;
   const forget = (): void => {
     last = undefined;
     titles.forget();
   };
-  const cards = shareCards({
+  const cards = grouped.shareCards({
     held() {
       const state = last?.state.get();
       return state?.s === 'ready' ? state.rows : [];
@@ -94,19 +127,23 @@ export function createSalonTitlesParts(
     rails,
     titles: {
       open(entry, row) {
-        if (capabilities.get() === null) home.askCapabilities();
+        if (capabilities.get() === null) void home.askCapabilities();
         cards.taken();
         last = titles.open(entry, row);
         return last;
       },
     },
     entryIn,
+    origins: { rails: origins, cardsOf },
+    across: grouped,
     opened: () => builds.open(),
     view: () => choices.value.get().view,
     hide: (id) => choices.hide(id),
     dispose() {
       forget();
       builds.dispose();
+      origins.movie.dispose();
+      origins.series.dispose();
       rails.movie.dispose();
       rails.series.dispose();
       year.stop();

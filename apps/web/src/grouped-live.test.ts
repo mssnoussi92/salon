@@ -113,7 +113,11 @@ function deps(count: number) {
       showAdult: writable(false),
     },
     records: {},
-    salon: { db: settingsDb(), home: vi.fn(() => Promise.resolve(HOME)) },
+    salon: {
+      db: settingsDb(),
+      home: vi.fn(() => Promise.resolve(HOME)),
+      offersOrigins: vi.fn(() => false),
+    },
     lastChannel: writable(null),
     playback: writable({ s: 'idle' }),
     device: {
@@ -219,6 +223,52 @@ describe('the slot in the first download', () => {
     slot.dispose();
     expect(stop).toHaveBeenCalledOnce();
     expect(await slot.salonTitles()).toBeNull();
+  });
+
+  it('films by language and by year, with one saved account (US-74): for the screen that asks, and no other', async () => {
+    const { given, accounts } = deps(1);
+    const loader = fakeLoader();
+    const titles = { dispose: vi.fn() } as unknown as SalonTitlesParts;
+    const createSalonTitlesParts = vi.fn(() => titles);
+    const loadTitles: LoadSalonTitles = () => Promise.resolve({ createSalonTitlesParts });
+    const slot = createGroupedLiveSlot(given, loader.load, undefined, undefined, loadTitles);
+    // The home server doesn't know where films were made, and didn't the last time.
+    expect(await slot.salonTitles(true)).toBeNull();
+    expect(loader.load).not.toHaveBeenCalled();
+    vi.mocked(given.salon.offersOrigins).mockReturnValue(true);
+    expect(await slot.salonTitles()).toBeNull();
+    expect(await slot.salonTitles(true)).toBe(titles);
+    // Everybody else has one account's screens, as before.
+    expect(await slot.salonTitles()).toBeNull();
+    expect([await slot.across.load(), slot.across.loaded(), slot.loaded()]).toEqual([
+      null,
+      null,
+      null,
+    ]);
+    expect([await slot.live.lists(), await slot.live.salon?.(), await slot.languages()]).toEqual([
+      ...[null, null, null],
+    ]);
+    expect(await slot.choices.get()).toBeNull();
+    expect(slot.across.missing()).toBe(false);
+    // A second one saved: the same parts, for all.
+    accounts.set([view(A, 1), view(B, 2)]);
+    expect(slot.across.loaded()).toBe(loader.parts);
+    expect(await slot.across.load()).toBe(loader.parts);
+    expect(await slot.salonTitles()).toBe(titles);
+    expect(loader.load).toHaveBeenCalledOnce();
+    expect(createSalonTitlesParts).toHaveBeenCalledOnce();
+    slot.dispose();
+  });
+
+  it('films by language and by year: with one account and a server that is away, when this device had them', async () => {
+    const { given } = deps(1);
+    await given.salon.db?.put('settings', { key: 'salon.years', value: true, updatedAt: 0 });
+    const titles = { dispose: vi.fn() } as unknown as SalonTitlesParts;
+    const loadTitles: LoadSalonTitles = () =>
+      Promise.resolve({ createSalonTitlesParts: () => titles });
+    const slot = createGroupedLiveSlot(given, fakeLoader().load, undefined, undefined, loadTitles);
+    expect(await slot.salonTitles(true)).toBe(titles);
+    slot.dispose();
   });
 
   it('Salon’s own did not load: null, a warning with no detail, and the next opening tries again', async () => {

@@ -713,6 +713,7 @@ export async function startApp(browser: Browser, parts: AppParts): Promise<App |
         maxCategoryBytes: profile.limits.maxCategoryBytes,
         lifecycle,
         home: () => search?.home() ?? Promise.reject(new Error('no search')),
+        offersOrigins: () => companion.capabilities.get()?.features.titleOrigins === true,
       },
       clock,
       log,

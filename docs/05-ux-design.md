@@ -16,6 +16,7 @@
 - Placeholders only: `http://provider.example:8080`, `USER`, `PASS`. Names such as "Trial Monday", "Channel A", "FR | News" and "The Long Film Title" are invented examples.
 - The product is called **Salon** (OD-04). The wordmark in the frames is the plain word "Salon".
 - **What changed on 2027-01-02 (`AND-03e`):** in the Android app a phone and a tablet receive accounts too, **Receive from another device** (§4.1, §4.2, §4.3, §4.4): the same S04 in a touch layout, with the words of this device (§4.3.1). S05 keeps its name, **Send to TV**, and says "the other device" of the one that receives (§4.3.2).
+- **What changed on 2027-01-02 (`AND-05b`; [ADR-0021](adr/0021-android-app.md) §4):** in the Android app, the subtitles' look and the size of their letters (§4.11.1), and the words of a film or a channel whose sound this device can't play (§4.18).
 - **What changed on 2027-01-01 (`UI-22`; US-74, OD-34):** films and series by the language they were made in and by year, with one sheet of filters, designed for the TV first: §4.7.1, and its rows in §2.10, §4.15.2, §5.4 and §5.9.
 - **What changed on 2027-01-01 (`AND-03`; [ADR-0021](adr/0021-android-app.md) §3.4):** in the Android app, **Home server**, where its address is typed (§4.12.5), and the ways to it: Receive from my phone (§4.1, §4.3), Search (§4.10). There too, Back on Home leaves without a question, as J5 said (§5.2 row 10), and no sentence names a browser (§7.6).
 - **What changed on 2027-01-01 (`US-34b`, the owner's remark on the real app):** the seasons and the episodes while one plays, by a key in sight, **Episodes** (§4.11.1, §4.11.4, path 6b of §5.9); **See the series** on a begun episode's card (§4.5); OK held on a card of Continue, on the TV (§6.3).
@@ -1506,7 +1507,7 @@ Pictures: [the years, two filters on](design/tv-films-years.webp) · [the langua
 | **Best rated** | The same order as the Top 500, in this language. "All languages" doesn't have it: the Top 500 is it |
 | **2027 … 2020** | One row a year, from this year to 2020. A series is in the year it began |
 | **2010–2019, 2000–2009 …** | One row a decade, down to 1950–1959; then **Before 1950** and **Year not known** |
-| Ramadan, Platforms, Collections, 4K, Concerts, Sport, TV programmes | What no year and no genre says: the open language's lists of that name (US-72). Not in a country, and not while a filter is on, because a list's name is all that is known of them. Adult after them, when the household shows it |
+| Ramadan, Platforms, Collections, 4K, Concerts, Sport, TV programmes | What no year and no genre says: the open language's lists of that name (US-72), under the names that those themes have on today's rail. Not in a country, and not while a filter is on, because a list's name is all that is known of them. Adult after them, when the household shows it |
 | **Provider's categories** | Last, as today |
 
 - **A row without a title isn't there,** filters included. What the server sorts meanwhile changes the rail at its next opening.
@@ -1518,7 +1519,7 @@ Pictures: [the years, two filters on](design/tv-films-years.webp) · [the langua
 **The languages** (Left on the rail; the remote comes on the open one):
 - **Order:** All languages; Arabic, French and English in the household's order; Turkish, Asia, India, Spanish, Other languages; then Subtitled, Dubbed into Arabic, Language not said. One without a title isn't there.
 - **Right or OK opens the language** and brings the remote back to the rail, **on the same year** when it has it, else on All years. Back, or Up from the first row, closes the list.
-- **The countries stand in this list, under Arabic.** On the language that is open, Right goes back to the rail, as always; **OK, which has nothing else to do there, unfolds its countries** and puts the remote on the first. The chevron at the row's end and the wall say so ("OK: Egypt, Tunisia, Gulf, Syria and Lebanon"). Right or OK opens one; Left folds them. While a country is open the list opens unfolded, on it, and Arabic is a row like the others.
+- **The countries stand in this list, under Arabic.** On the language that is open, Right goes back to the rail, as always; **OK, which has nothing else to do there, unfolds its countries** and puts the remote on the first. The chevron at the row's end and the wall say so ("OK: Egypt, Tunisia, Gulf, Syria, Lebanon": with "and" the line is too long). Right or OK opens one; Left folds them. While a country is open the list opens unfolded, on it, and Arabic is a row like the others.
 - **A country has a rail of its own:** its years, its decades, its Best rated. So region, year and filters combine.
 - In Subtitled and in Dubbed into Arabic the years are asked for when one opens it. The sheet has no "Available in" there: the entry takes its place, and one that was on comes back with the next language.
 
@@ -1571,7 +1572,7 @@ Pictures: [the years, two filters on](design/tv-films-years.webp) · [the langua
 | The languages | All languages · Arabic · French · English · Turkish · Asia · India · Spanish · Other languages | Toutes les langues · Arabe · Français · Anglais · Turc · Asie · Inde · Espagnol · Autres langues |
 | The last three | Subtitled · Dubbed into Arabic · Language not said | Sous-titré · Doublés en arabe (séries : Doublées en arabe) · Langue non indiquée |
 | The countries | Egypt · Tunisia · Gulf (Khaliji) · Syria and Lebanon | Égypte · Tunisie · Golfe (khaliji) · Syrie et Liban |
-| The wall, on the open language · on a country | OK: Egypt, Tunisia, Gulf, Syria and Lebanon · OK opens its years | OK : Égypte, Tunisie, Golfe, Syrie et Liban · OK ouvre ses années |
+| The wall, on the open language · on a country | OK: Egypt, Tunisia, Gulf, Syria, Lebanon · OK opens its years | OK : Égypte, Tunisie, Golfe, Syrie, Liban · OK ouvre ses années |
 | The sheet | Filters · Clear the filters (phone: Clear) · Rating · Available in · Genre | Filtres · Effacer les filtres (téléphone : Effacer) · Note · Disponible en · Genre |
 | Its values | All · 7 and more · 8 and more · Arabic · French · All genres | Toutes · 7 et plus · 8 et plus · Arabe · Français · Tous les genres |
 | The genres | Action · Comedy · Drama · Crime · Horror · Science fiction · Children · Documentaries | Action · Comédie · Drame · Policier · Horreur · Science-fiction · Enfants · Documentaires |
@@ -1837,7 +1838,7 @@ One player is reused for every play (US-42 AC6). Overlays live inside the safe a
   | Subtitles too early: +0.5 s. Too late: −0.5 s. | Sous-titres en avance : +0,5 s. En retard : −0,5 s. |
   | Part of Salon didn’t load. Check this device’s connection to the home server, then choose the file again. (a message for 8 s, when what reads the file didn’t load; the film plays on, `CHORE-SIZE-17`) | Une partie de Salon ne s’est pas chargée. Vérifiez la connexion de cet appareil au serveur de la maison, puis choisissez de nouveau le fichier. |
 
-- **Subtitles the app draws** stand 34 TV px above whatever covers the foot of the picture, and centre in the width a side sheet leaves.
+- **Subtitles the app draws** stand 34 TV px above whatever covers the foot of the picture, and centre in the width a side sheet leaves (that second part: with the Android app's protocol 2, `AND-05b`). Everywhere they are light words (`color-text-primary`) on a band of `color-veil-mid`, without an edge. In the Android app their letters are 5.33 % of the height of a 16:9 picture in the same place (58 TV px), whatever the film's own shape, and never under 16 px: an upright phone's picture is small.
 
 ```text
 ┌─ TV · Player: film or episode (controls shown, focus on the seek bar) ───────────────────────────┐
@@ -3214,6 +3215,11 @@ Arabic text in these frames may shift the right border in some viewers; the layo
 - In the **Audio** and **Subtitles** menus, the automatic choice carries "(automatic)" until the user picks something; a pick is remembered for that item and wins next time (US-44 AC7).
 - Tracks are listed by language name: Français, العربية and English in their own language; other languages by name from a small built-in list in the interface language (`Intl.DisplayNames` needs Chromium 81, above the TV floor), otherwise "Track 3". **Subtitles** starts with **Off**.
 - When the engine exposes no tracks, both menus are hidden, never shown empty (US-44 AC3).
+- **A sound that this device can't play** *(2027-01-02, `AND-05b`; the Android app, the only player that can tell)*. Another sound of the film is taken when there is one. When there is none the picture plays in silence, and one line says so at the top in the middle, where the state is said: for 8 s from the picture, then each time the controls show. It never takes the focus, and the automatic choice isn't said beside it.
+
+  | English | Français |
+  |---|---|
+  | No sound: this device can’t play this film’s sound. (this episode’s, this channel’s) | Pas de son : cet appareil ne peut pas lire celui de ce film. (de cet épisode, de cette chaîne) |
 
 ```text
 ┌─ TV · Player: Subtitles menu (opened from the button row) ───────────────────────────────────────┐

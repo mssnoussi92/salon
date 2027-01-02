@@ -34,7 +34,7 @@ import {
   createShell as createPageShell,
   type HomeServerAddress,
 } from '@salon/ui';
-import { createUnderlay } from '@salon/ui/underlay';
+import { createUnderlay, type Underlay } from '@salon/ui/underlay';
 import { webDevice as deviceOfPage } from '../platform/device.ts';
 import type * as Web from '../platform/index.ts';
 
@@ -154,9 +154,12 @@ export const keyMapFor: typeof Web.keyMapFor = (device, table = KEY_MAP_TABLE) =
 export const createFetchTransport: typeof Web.createFetchTransport = ({ clock, isOnline }) =>
   transport(clock, isOnline);
 
+/** What the app holds of the film: its engine says it, and the page's picture has it for the seek bar. */
+let hold: Underlay['hold'] | undefined;
+
 /** Not the web's two engines: every stream in the app goes through its one player (ADR-0021 §4). */
 export const createHtml5EngineFactory: typeof Web.createHtml5EngineFactory = ({ clock }) =>
-  createMedia3EngineFactory({ bridge: app().bridge, clock });
+  createMedia3EngineFactory({ bridge: app().bridge, clock, loaded: (range) => hold?.(range) });
 /** There is no second one: no row of the app's table names it. */
 export const createHlsjsEngineFactory: typeof Web.createHlsjsEngineFactory =
   (): PlayerEngineFactory => ({
@@ -200,12 +203,14 @@ export const createShell: typeof Web.createShell = (options) => {
     (layout) => void bridge.tell({ type: 'player.layout', ...layout }),
   );
   const deaf = bridge.on('insets', (edges) => underlay.cover(edges));
+  hold = (range) => underlay.hold(range);
   const shell = createPageShell({ ...options, video: underlay.video });
   return {
     ...shell,
     unmount() {
       shell.unmount();
       deaf();
+      hold = undefined;
       underlay.dispose();
     },
   };

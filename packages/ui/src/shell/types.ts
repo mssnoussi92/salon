@@ -241,6 +241,8 @@ export interface VideoSlot {
 
 /** The Android app's picture, seen through the page (ADR-0021 §4); `@salon/ui/underlay` makes it. */
 export interface PictureUnder {
+  /** What the app holds of the film, as the `<video>` says its own (AND-05b). */
+  readonly buffered: Pick<TimeRanges, 'length' | 'start' | 'end'>;
   /**
    * After each render of the player's screen: `stage` is the picture's place in `screen`. The page is
    * clear there while something plays, and nowhere else or later. Null: the screen has gone.

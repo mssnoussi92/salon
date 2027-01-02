@@ -118,10 +118,11 @@ export async function setupTitles(
     },
   });
   const setting = createSmartSetting({ db: t.library.db, clock: t.clock, log: t.library.log });
+  const choices = createSalonChoices(setting);
   const railsOf = (kind: TitleKind) =>
     createSalonRails(kind, {
       ...t.deps,
-      choices: createSalonChoices(setting),
+      choices,
       year: () => 2026,
       ...(byIndex === undefined ? {} : { byIndex: (rail) => byIndex(kind, t, rail) }),
     });
@@ -159,7 +160,7 @@ export async function setupTitles(
     if (found === null) throw new Error(`${id} has no list`);
     return found;
   }
-  return { t, panels: now, playback, together, titles, rails, entry, lists };
+  return { t, panels: now, playback, together, titles, rails, choices, entry, lists };
 }
 
 /** `ms` go by, a little at a time, as the answers come. */

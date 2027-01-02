@@ -141,6 +141,8 @@ export function createSalonEntryTitles(deps: SalonEntryTitlesDeps): SalonEntryTi
     const startedAt = clock.monotonic();
     const state = writable<SalonTitlesState>(LOADING);
     let what: AsksWhat;
+    /** Its lists aren't known yet: nothing is asked. */
+    let awaits: SalonEntry['awaits'];
     let phase: Phase = 'asking';
     /** The person is among the first so many. */
     let held = 0;
@@ -346,7 +348,8 @@ export function createSalonEntryTitles(deps: SalonEntryTitlesDeps): SalonEntryTi
     function draw(): void {
       if (current === null) return;
       let next: SalonTitlesState;
-      if (phase === 'asking' || !mayShow()) next = LOADING;
+      if (awaits !== undefined) next = awaits === 'lists' ? LOADING : { s: 'failed', ...awaits };
+      else if (phase === 'asking' || !mayShow()) next = LOADING;
       else if (tail !== undefined) next = orOver(tail.state.get());
       else if (phase === 'lists') {
         // No index answers, and no name says it.
@@ -560,9 +563,13 @@ export function createSalonEntryTitles(deps: SalonEntryTitlesDeps): SalonEntryTi
         const visit = {};
         if (current !== null) close();
         current = visit;
+        awaits = entry.awaits;
         what = askedBy(entry, row);
         stops = [languages.onChanged(changed), deps.capabilities.subscribe(askGenres)];
-        if (!goOnByLists()) ask();
+        if (awaits !== undefined) {
+          phase = 'asking';
+          draw();
+        } else if (!goOnByLists()) ask();
         const whileOpen =
           <A extends readonly unknown[]>(act: (...args: A) => void) =>
           (...args: A): void => {
@@ -571,8 +578,12 @@ export function createSalonEntryTitles(deps: SalonEntryTitlesDeps): SalonEntryTi
         return {
           state: { get: () => state.get(), subscribe: (listener) => state.subscribe(listener) },
           update: whileOpen((next: SalonEntry, nextRow: SalonRow | null = null) => {
+            const isKnownNow = awaits !== undefined && next.awaits === undefined;
+            awaits = next.awaits;
             what = askedBy(next, nextRow);
-            changed();
+            if (awaits === undefined && !isKnownNow) changed();
+            else draw();
+            if (isKnownNow) ask();
           }),
           hold: whileOpen((count: number) => {
             held = count;
@@ -590,6 +601,7 @@ export function createSalonEntryTitles(deps: SalonEntryTitlesDeps): SalonEntryTi
             index?.settle();
           }),
           retry: whileOpen(() => {
+            if (awaits !== undefined) return;
             if (tail !== undefined) tail.retry();
             else if (index === undefined) ask();
             else {

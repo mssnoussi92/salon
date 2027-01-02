@@ -1,6 +1,7 @@
 package household.salon.app
 
 import android.graphics.Bitmap
+import android.graphics.Canvas
 import android.graphics.Color
 import android.os.ParcelFileDescriptor
 import android.os.SystemClock
@@ -8,10 +9,13 @@ import android.system.ErrnoException
 import android.system.Os
 import android.util.Log
 import android.view.View
+import android.view.View.MeasureSpec.EXACTLY
+import android.view.View.MeasureSpec.makeMeasureSpec
 import android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.lifecycle.Lifecycle
+import androidx.media3.common.text.Cue
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import java.io.File
@@ -361,6 +365,27 @@ class PlayerTest : InTheApp() {
         load(2, "movie/vod.mp4")
         playing(2)
         assertEquals(0, look { it.stage.indexOfChild(it.stage.surface) })
+    }
+
+    @Test
+    fun theSubtitlesAreLightWordsOnABandOfTheNight() {
+        val (w, h) = 1280 to 720
+        val drawn = look { activity ->
+            val stage = Stage(activity)
+            stage.arrange(Place(size = 300))
+            stage.say(listOf(Cue.Builder().setText("MMMM").build()))
+            stage.measure(makeMeasureSpec(w, EXACTLY), makeMeasureSpec(h, EXACTLY))
+            stage.layout(0, 0, w, h)
+            Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888).also { stage.draw(Canvas(it)) }
+        }
+        val colors = IntArray(w * h).also { drawn.getPixels(it, 0, w, 0, 0, w, h) }.groupBy { it }.mapValues { it.value.size }
+        val (words, band) = look { it.getColor(R.color.words) to it.getColor(R.color.band) }
+        assertTrue("words: ${colors[words]}", (colors[words] ?: 0) > 1000)
+        // On the stage's black: what shows through the band.
+        fun through(part: Int) = part * Color.alpha(band) / 255
+        val (r, g, b) = listOf(through(Color.red(band)), through(Color.green(band)), through(Color.blue(band)))
+        val under = colors.filterKeys { abs(Color.red(it) - r) <= 2 && abs(Color.green(it) - g) <= 2 && abs(Color.blue(it) - b) <= 2 }
+        assertTrue("band: $under", under.values.sum() > 1000)
     }
 
     @Test

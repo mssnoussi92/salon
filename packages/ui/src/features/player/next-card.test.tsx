@@ -346,7 +346,8 @@ describe('"Still watching?" after three episodes that started by themselves (AC3
   });
 
   it('so does the Back that leaves the full screen of the Android app (AND-05a)', async () => {
-    const slot = { element: null, under: { show: () => undefined } };
+    const buffered = { length: 0, start: () => 0, end: () => 0 };
+    const slot = { element: null, under: { buffered, show: () => undefined } };
     const p = await watching(1, { uiMode: 'touch', slot });
     const layout = () =>
       p.host.querySelector<HTMLElement>('section[data-layout]')?.dataset['layout'];

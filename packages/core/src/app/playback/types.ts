@@ -149,7 +149,8 @@ export interface SoundAlone extends EngineError {
 /**
  * What an engine's tracks say beside the lists when the stream has a sound and this device plays none of
  * them (AND-04): the picture plays, in silence. Not part of the frozen `EngineTracks`, as
- * {@link SoundAlone}; the `media3` engine alone says it. AND-05b puts it in words on the screen.
+ * {@link SoundAlone}; the `media3` engine alone says it. The controller's `tracks` keep it for as long as
+ * the engine says so, and the player puts it in words (AND-05b; features/player/sound-line.tsx).
  */
 export interface SoundLost extends EngineTracks {
   readonly soundLost: true;
