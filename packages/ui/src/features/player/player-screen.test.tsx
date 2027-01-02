@@ -241,6 +241,26 @@ describe('the sound after a muted start (US-20b)', () => {
   });
 });
 
+describe('a channel the platform paused, whose line breaks (AND-04)', () => {
+  it.each(['tv', 'desktop', 'touch'] as const)(
+    '%s: its Play stays while it reconnects, and goes once pressed',
+    async (uiMode) => {
+      const p = await startPlayer({ uiMode });
+      const ctx = contextOf(CHANNEL);
+      await p.open(CHANNEL);
+      p.act(() => p.playback.playing({ paused: true }));
+      const play = () => p.host.querySelector(`[aria-label="${playerEn['player.play']}"]`);
+      expect(play()).not.toBeNull();
+      p.act(() => p.playback.state.set({ s: 'recovering', ctx, attempt: 1 }));
+      expect(play()).not.toBeNull();
+      p.act(() => p.button(playerEn['player.play']).click());
+      expect(p.playback.togglePause).toHaveBeenCalledOnce();
+      expect(play()).toBeNull();
+      expect(p.text()).toContain('Reconnecting');
+    },
+  );
+});
+
 describe('the mouse (desktop) and the LG pointer', () => {
   it('moving shows the controls; a click on the picture shows or hides them (05 §5.6)', async () => {
     const p = await playingFilm('desktop');

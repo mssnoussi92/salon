@@ -154,7 +154,15 @@ export type PlayerView =
        */
       readonly buffering?: true;
     }
-  | { readonly s: 'recovering'; readonly attempt: 1 | 2 | 3 }
+  | {
+      readonly s: 'recovering';
+      readonly attempt: 1 | 2 | 3;
+      /**
+       * It was paused as its line broke: whether it opens paused again, as asked last (AND-04).
+       * Absent: it played, and nobody pressed Pause since.
+       */
+      readonly paused?: boolean;
+    }
   | {
       readonly s: 'failed';
       readonly error: AppError;
@@ -424,6 +432,10 @@ const ENDED: PlayerView = { s: 'stopped', ended: true };
 /** A panel is on screen, a failure's or a stop's: nothing plays, nothing is on its way. */
 export const panelUp = (view: PlayerView): boolean => view.s === 'failed' || view.s === 'stopped';
 
+/** It is paused, or opens so once it has reconnected. */
+export const isPaused = (view: PlayerView): boolean =>
+  (view.s === 'playing' || view.s === 'recovering') && view.paused === true;
+
 /**
  * The controller keeps `failed` through another app or a copied link (BUG-PLY-12; its
  * `openExternally`): its state is that item's failure, the same account and key. Otherwise (a copy
@@ -458,6 +470,15 @@ const playedBefore = (view: PlayerView): boolean =>
   view.s === 'recovering' ||
   (view.s === 'failed' && view.afterPlay === true);
 
+const reconnecting = (attempt: 1 | 2 | 3, paused: boolean | undefined): PlayerView =>
+  paused === undefined ? { s: 'recovering', attempt } : { s: 'recovering', attempt, paused };
+
+/** The pause that a stream whose line broke opens with again. */
+const pauseKept = (before: PlayerView): boolean | undefined => {
+  if (before.s === 'recovering') return before.paused;
+  return before.s === 'playing' && before.paused ? true : undefined;
+};
+
 /**
  * The controller's state as this screen's item sees it: another item's state is still "starting".
  * A copy from another account (`ctx.origin`, US-65) is its origin's item.
@@ -481,7 +502,7 @@ export function viewOf(
       if (!isOurs(state.ctx, mine) || before.s !== 'playing') return STARTING;
       return before.buffering === true ? before : { ...before, buffering: true };
     case 'recovering':
-      return isOurs(state.ctx, mine) ? { s: 'recovering', attempt: state.attempt } : STARTING;
+      return isOurs(state.ctx, mine) ? reconnecting(state.attempt, pauseKept(before)) : STARTING;
     case 'failed': {
       if (!isOurs(state.ctx, mine)) return STARTING;
       const external = state.external.length === 0 ? {} : { external: state.external };
@@ -529,7 +550,7 @@ export function sameView(a: PlayerView, b: PlayerView): boolean {
         a.buffering === b.buffering
       );
     case 'recovering':
-      return b.s === 'recovering' && a.attempt === b.attempt;
+      return b.s === 'recovering' && a.attempt === b.attempt && a.paused === b.paused;
     case 'failed':
       return b.s === 'failed' && a.error === b.error && a.afterPlay === b.afterPlay;
     case 'stopped':
@@ -748,9 +769,9 @@ export function createPlayerModel(
   // The item that failed here: Copy stream link resolves its link, again on the dialog's Try again.
   let failedOn: PlayContext | null = null;
   // Play/Pause on a film asks for a state the controller's may not show yet (CHORE-UI-9): while the
-  // stream opens again at a place (a far seek, the long pause), its `starting` has no pause, and
-  // the reopen ends paused or playing as asked last. The button shows the ask at once; the ask
-  // ends once the controller's state shows it, at a seek, and at a start.
+  // stream opens again at a place (a far seek, the long pause), its `starting` has no pause, nor has
+  // `recovering`, and it ends paused or playing as asked last. The button shows the ask at once; the
+  // ask ends once the controller's state shows it, at a seek, and at a start.
   let asked: boolean | null = null;
   const asking = writable(0);
   // The item this screen is on is the last zap's target; while the controller's banner names one,
@@ -774,6 +795,7 @@ export function createPlayerModel(
         return shown;
       }
       shown = viewOf(state, mine, done && !zapping.aiming(banner), shown);
+      if (shown.s === 'recovering' && asked !== null) shown = reconnecting(shown.attempt, asked);
       if (shown.s !== 'playing' || shown.paused === asked) asked = null;
       else if (asked !== null && shown.buffering === true) shown = { ...shown, paused: asked };
       failedOn = shown.s === 'failed' && state.s === 'failed' ? state.ctx : null;
@@ -781,10 +803,10 @@ export function createPlayerModel(
     },
     sameView,
   );
-  /** Play/Pause on a film playing or buffering: the controller's, and the ask shown at once. */
+  /** Play/Pause on what `pausable` says: the controller's, and the ask shown at once. */
   const togglePlayback = (now: { readonly paused: boolean }): void => {
     playback.togglePause();
-    if (live) return;
+    if (live && view.get().s !== 'recovering') return;
     asked = !now.paused;
     asking.set(asking.get() + 1);
   };
@@ -1340,6 +1362,18 @@ export function createPlayerModel(
     const now = view.get();
     return now.s === 'playing' ? now : null;
   };
+  /**
+   * What Play and Pause act on, or null: what plays, or reconnects. A person can't pause a channel
+   * (LIVE-20 is Later): there, it is the platform's pause alone, which Play takes away, and which
+   * Pause gives back while the channel still reconnects.
+   */
+  const pausable = (): { readonly paused: boolean } | null => {
+    const now = view.get();
+    if (now.s === 'recovering') {
+      return live && now.paused === undefined ? null : { paused: now.paused === true };
+    }
+    return now.s === 'playing' && (!live || now.paused) ? now : null;
+  };
   const openGuide = (): void => {
     if (guide === null || left) return;
     hide();
@@ -1514,24 +1548,23 @@ export function createPlayerModel(
       pickTrack(playback, track);
     },
     press() {
-      const now = playingNow();
+      const isMuted = playingNow()?.muted === true;
+      const now = pausable();
       // A live channel playing, or on its way: the list over it (a muted start or a platform pause
       // takes OK first, as before).
-      if (guide !== null && !panelUp(view.get()) && now?.muted !== true && now?.paused !== true) {
+      if (guide !== null && !panelUp(view.get()) && !isMuted && now?.paused !== true) {
         openGuide();
         return;
       }
       show();
-      if (now === null) return;
       // Inside the press's user gesture, as the browser asks for sound (US-20b).
-      if (now.muted) playback.unmute();
-      else if (!live || now.paused) togglePlayback(now);
+      if (isMuted) playback.unmute();
+      else if (now !== null && (!live || now.paused)) togglePlayback(now);
     },
     tap,
     togglePause() {
-      const now = playingNow();
-      // No pause on live (LIVE-20 is Later): the banner, unless the platform paused it.
-      if (live && now?.paused !== true) {
+      const now = pausable();
+      if (live && now === null) {
         zapping.show();
         return;
       }
@@ -1539,7 +1572,7 @@ export function createPlayerModel(
       if (now !== null) togglePlayback(now);
     },
     play() {
-      const now = playingNow();
+      const now = pausable();
       if (live && now?.paused !== true) {
         zapping.show();
         return;
@@ -1548,12 +1581,12 @@ export function createPlayerModel(
       if (now?.paused === true) togglePlayback(now);
     },
     pause() {
-      if (live) {
+      const now = pausable();
+      if (live && now?.paused !== false) {
         zapping.show();
         return;
       }
       show();
-      const now = playingNow();
       if (now?.paused === false) togglePlayback(now);
     },
     seekKey(direction, event) {

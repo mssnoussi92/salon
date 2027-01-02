@@ -328,7 +328,26 @@ describe('one table from the start of a film to its play', () => {
         p.act(() => p.playback.playing({ paused: true }));
         await atRest();
         expect(places()).toEqual(starting);
+        /** −10 s, play or pause, +10 s: those there are, and where the middle one is. */
+        const keys = () => {
+          const all = ['player.back10', 'player.play', 'player.pause', 'player.forward10'] as const;
+          const there = all.filter((id) => p.host.querySelector(`[aria-label="${playerFr[id]}"]`));
+          const middle = p.host.querySelector(
+            `[aria-label="${playerFr['player.play']}"], [aria-label="${playerFr['player.pause']}"]`,
+          );
+          return { there, at: middle === null ? null : Math.round(box(middle).left) };
+        };
+        const paused = keys();
         p.act(() => p.playback.state.set({ s: 'recovering', ctx, attempt: 2 }));
+        await atRest();
+        expect(places()).toEqual(starting);
+        // Play alone stays, at its place, and says what was pressed (AND-04). The TV has none (J7).
+        expect(paused.there).toHaveLength(mode === 'tv' ? 0 : 3);
+        expect(keys()).toEqual({ there: mode === 'tv' ? [] : ['player.play'], at: paused.at });
+        p.act(() =>
+          p.host.querySelector<HTMLElement>(`[aria-label="${playerFr['player.play']}"]`)?.click(),
+        );
+        expect(keys()).toEqual({ there: mode === 'tv' ? [] : ['player.pause'], at: paused.at });
         await atRest();
         expect(places()).toEqual(starting);
       },
