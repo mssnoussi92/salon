@@ -19,7 +19,7 @@ import {
   type IndexId,
 } from '../domain/index.ts';
 import type { IndexStatus, Shelf } from '../ports/index.ts';
-import { RailWhereSchema, SMART_LANGUAGES, SmartWhereSchema } from './smart.ts';
+import { PersonIdSchema, RailWhereSchema, SMART_LANGUAGES, SmartWhereSchema } from './smart.ts';
 
 /**
  * `GET /api/v1/capabilities` → ServerCapabilities (CORE-12; in v0.1 a 404 means no companion).
@@ -37,6 +37,7 @@ export const ServerCapabilitiesSchema = v.object({
     titles: v.exactOptional(v.boolean(), false),
     salonTitles: v.exactOptional(v.boolean(), false),
     titleOrigins: v.exactOptional(v.boolean(), false),
+    people: v.exactOptional(v.boolean(), false),
     relay: v.boolean(),
     sync: v.boolean(),
     catalogueCache: v.boolean(),
@@ -195,8 +196,8 @@ const MOST_ALSO_IN = 1_000;
  * `POST /api/v1/index/<indexId>/titles` (US-64, US-72). Strict, as the filter is: a condition that this
  * companion doesn't know is refused, not passed over, or its answer would be another filter's. The
  * number of hidden categories has no limit of its own, as in a search. Whether this companion answers
- * what Salon's categories ask is `features.salonTitles`' to say, and `features.titleOrigins`', not the
- * schema's.
+ * what Salon's categories ask is `features.salonTitles`' to say, `features.titleOrigins`' and
+ * `features.people`'s, not the schema's.
  */
 export const TitlesRequestSchema = v.strictObject({
   kind: v.picklist(['movie', 'series']),
@@ -205,7 +206,7 @@ export const TitlesRequestSchema = v.strictObject({
   alsoMarkedAdult: v.exactOptional(v.literal(true)),
   unsaid: v.exactOptional(v.literal(true)),
   countGenres: v.exactOptional(v.boolean()),
-  order: v.exactOptional(v.literal('top')),
+  order: v.exactOptional(v.picklist(['top', 'year'])),
   excludeCategoryIds: CategoryIdsSchema,
   includeAdultItems: v.boolean(),
   offset: v.pipe(v.number(), v.integer(), v.minValue(0)),
@@ -269,6 +270,7 @@ export const TitlesPageSchema = v.pipe(
     filledAt: v.exactOptional(v.number()),
     genres: v.exactOptional(v.object(v.entriesFromList(GENRE_IDS, v.exactOptional(v.number())))),
     scores: v.exactOptional(v.array(v.number())),
+    isSorted: v.exactOptional(v.literal(false)),
   }),
   v.forward(
     v.check(({ items, scores }) => scores === undefined || scores.length === items.length),
@@ -302,4 +304,38 @@ export const ShelvesSchema = v.object({
   ),
   languages: v.object(v.entriesFromList(SMART_LANGUAGES, v.exactOptional(v.number()))),
   markedAdult: v.exactOptional(v.number()),
+});
+
+/** `POST /api/v1/index/<indexId>/cast` (US-75). Strict, as every question to an index. */
+export const CastRequestSchema = v.strictObject({
+  kind: v.picklist(['movie', 'series']),
+  itemId: v.pipe(textOf(64), v.minLength(1)),
+});
+
+/** Who plays in a title (US-75). Unknown keys are dropped. */
+export const CastSchema = v.object({
+  people: v.array(
+    v.object({
+      person: PersonIdSchema,
+      name: v.string(),
+      role: v.exactOptional(v.string()),
+      hasPhoto: v.boolean(),
+    }),
+  ),
+  isSorted: v.exactOptional(v.literal(false)),
+});
+
+/** One actor (US-75). */
+export const PersonSchema = v.object({ name: v.string(), hasPhoto: v.boolean() });
+
+/** The query of `GET /api/v1/people/<person>/photo`. */
+export const PhotoQuerySchema = v.object({ size: v.picklist(['row', 'window']) });
+
+/**
+ * A photo (US-75). It becomes the address of an image, `data:` and the rest, so nothing but a picture and
+ * the letters of base64 get through.
+ */
+export const PersonPhotoSchema = v.object({
+  type: v.literal('image/jpeg'),
+  data: v.pipe(v.string(), v.regex(/^[A-Za-z0-9+/]+={0,2}$/)),
 });

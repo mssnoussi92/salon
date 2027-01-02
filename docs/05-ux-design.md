@@ -1779,6 +1779,7 @@ Pictures: [TV, a film](design/tv-film-actors.webp) · [TV, a series](design/tv-s
 | An account has no index, or its index hasn't met the film database yet | The others' films, and **still sorting** in place of the number. Nobody has anything yet: "Nothing with ‹name› for now. Your home server is still sorting." |
 | An account's index can't be made (its build was refused or failed) | The others' films, without a number and **without the word:** nothing is being sorted. Nobody has anything: "Nothing with ‹name› for now." alone |
 | Every account has answered, and nobody here has anything (an address opened by hand) | "None of your accounts has a film or a series with ‹name›." and **Back** |
+| The actor can't be found: the address is nobody's, or the film database has them no more | "None of your accounts has a film or a series with this person." (« Aucun de vos comptes n’a de film ni de série avec cette personne. ») and **Back.** No account is asked |
 
 One account or twenty: the same page. Each index is asked once for films and once for series.
 

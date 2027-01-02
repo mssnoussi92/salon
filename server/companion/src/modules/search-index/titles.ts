@@ -10,6 +10,15 @@ import { knownOf, pickTitles } from './pick-titles.ts';
 import { ANSWER_BYTES } from './search.ts';
 import type { ReadProblem } from './types.ts';
 
+/**
+ * The parts of a request that an actor's page asks (US-75), by name: the schema knows them, and no answer
+ * here holds them before UI-23's PR 4a. `features.people` is false until then.
+ */
+export const notAnsweredIn = ({ where, order }: TitlesRequest): readonly string[] => [
+  ...(where?.person === undefined ? [] : ['where.person']),
+  ...(order === 'year' ? ['order'] : []),
+];
+
 /** undefined: a file of format 1, which has nothing to filter on. It is no index here, and stays. */
 export async function titlesIn(
   index: Pick<TitlesIndex, 'header' | 'rows' | 'facts' | 'rail' | 'itemsAt' | 'langTagsOf'>,

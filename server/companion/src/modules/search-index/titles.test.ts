@@ -6,7 +6,7 @@
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import type { Category, IndexId, ItemSummary } from '@salon/core/domain';
+import type { Category, IndexId, ItemSummary, PersonId } from '@salon/core/domain';
 import type {
   CategoryItemsPage,
   SearchResults,
@@ -303,6 +303,19 @@ describe('P5 what it refuses', () => {
       400,
       { error: 'invalid-body', fields: [field] },
     ]);
+  });
+
+  it('400 for what only an actor’s page asks (US-75), which no answer here can hold yet: the capabilities say so', async () => {
+    await put([item('movie', '1', 'Phare Un')]);
+    await start();
+    const person = '0123456789abcdef0123456789abcdef' as PersonId;
+    const answer = await ask100({ ...filmsWhere({ person }), order: 'year' });
+    expect([answer.statusCode, answer.json()]).toEqual([
+      400,
+      { error: 'invalid-body', fields: ['where.person', 'order'] },
+    ]);
+    const said = await ask(test.app, { url: '/api/v1/capabilities' });
+    expect(said.json()).toMatchObject({ features: { titleOrigins: true, people: false } });
   });
 
   it('the largest request of 22 accounts at once is answered, each from its own index', async () => {
