@@ -642,6 +642,17 @@ const GENRES = [
   'Children',
   'Documentaries',
 ];
+/** OK down for 2 s, as a remote says it: it repeats, and what it does shows meanwhile. */
+const held = async (b: Browse): Promise<void> => {
+  b.press('ok');
+  for (let n = 0; n < 20; n += 1) {
+    sync(() => b.clock.advance(100));
+    b.press('ok', 'repeat');
+    await settle();
+  }
+  b.press('ok', 'up');
+  await settle();
+};
 /** From the first poster of a year to the sheet: the row stands over All years. */
 const toFilters = (rows: number): Key[] => ['left', ...times(rows, 'up'), 'ok'];
 
@@ -709,9 +720,9 @@ describe('the filters (B5 to B7)', () => {
     b.press('back');
     await settle();
     expect(sheet()).toEqual([]);
-    expect([b.focused(), onRow(b)]).toEqual(['rail', '20268 and more +1']);
-    expect(label(b, 1)).toBe('Filters: 8 and more, in Arabic');
-    expect(wall(b)).toEqual(['Arabic · 2026', '8 and more, in Arabic · 5 films']);
+    expect([b.focused(), onRow(b)]).toEqual(['rail', '20262 filters']);
+    expect([written(b)[1], label(b, 1)]).toEqual(['2 filters', 'Filters: rated 8+, in Arabic']);
+    expect(wall(b)).toEqual(['Arabic · 2026', 'Rated 8+, in Arabic · 5 films']);
   });
 
   it('each goes round: 7, 8, all; Arabic, French, all', async () => {
@@ -743,7 +754,7 @@ describe('the filters (B5 to B7)', () => {
     b.press('back');
     await settle();
     expect(onRow(b)).toBe('2026Comedy +1');
-    expect(wall(b)).toEqual(['Arabic · 2026', 'Comedy, 7 and more · 12 films']);
+    expect(wall(b)).toEqual(['Arabic · 2026', 'Comedy, rated 7+ · 12 films']);
     await press(b, ...times(4, 'up'), 'ok');
     await whole(11);
     await press(b, ...times(4, 'up'), 'ok');
@@ -796,12 +807,19 @@ describe('the filters (B5 to B7)', () => {
   });
 
   it('too long for the wall beside the number: said there as on the rail, and the number is whole', async () => {
-    const fake = answered({ start: '2026', facts: { filters: of(['comedy'], 7, 'ar') } });
-    leaves(fake, fake.id('ar', '2026'), 'comedy 7 ar', 38);
+    const fake = answered({ start: '2026', facts: { filters: of(['kids'], 7, 'ar') } });
     const b = await start(fake);
-    await press(b, 'left');
-    expect(wall(b)).toEqual(['Arabic · 2026', 'Comedy +2 · 38 films']);
-    expect(label(b, 1)).toBe('Filters: comedy, 7 and more, in Arabic');
+    for (const [films, said] of [
+      [8, 'Children, rated 7+, in Arabic · 8 films'],
+      [38, 'Children +2 · 38 films'],
+    ] as const) {
+      leaves(fake, fake.id('ar', '2026'), 'kids 7 ar', films);
+      await settle();
+      await press(b, 'left');
+      expect(wall(b)).toEqual(['Arabic · 2026', said]);
+      await press(b, 'right');
+    }
+    expect(label(b, 1)).toBe('Filters: children, rated 7+, in Arabic');
   });
 
   it('they stay from year to year and from language to language', async () => {
@@ -834,6 +852,23 @@ describe('the filters (B5 to B7)', () => {
     expect(onRow(b)).toBe('Top 500Comedy +1');
     expect(written(b)).toContain('ArabicAll years');
   });
+
+  it.each([
+    ['ar', of(['science-fiction'], 7, 'fr'), 'Arabic · 3 filters'],
+    ['ar', of(['science-fiction']), 'Arabic · 1 filter'],
+    ['ar', of([], 7), 'Arabic · Rated 7+'],
+    ['ar', of([], 7, 'fr'), 'Arabic · 2 filters'],
+    // A country gives up its language first.
+    ['ar/egypt', of(['comedy'], 7), 'Egypt · Comedy +1'],
+    ['ar/gulf', of(['drama']), 'Gulf · Drama'],
+    ['all', of(['drama']), 'All languages · 1 filter'],
+  ] as const)(
+    'beside the name of %s no filter is cut: a number instead (%o)',
+    async (place, filters, said) => {
+      const b = await start(answered({ place, facts: { filters } }));
+      expect(written(b)[2]).toBe(`${said}All years`);
+    },
+  );
 
   it('a genre from a row that the lists’ names make: all the years of the language', async () => {
     const fake = answered({ start: 'ramadan' });
@@ -923,8 +958,86 @@ describe('the filters (B5 to B7)', () => {
     ]);
     await press(b, ...times(4, 'down'), 'ok');
     expect(onRow(b)).toBe('2026Comédie +2');
-    expect(wall(b)).toEqual(['Arabe · 2026', 'Comédie, 7 et plus, en arabe · 2 séries']);
-    expect(label(b, 1)).toBe('Filtres\u202f: comédie, 7 et plus, en arabe');
+    expect(wall(b)).toEqual(['Arabe · 2026', 'Comédie, note 7+, en arabe · 2 séries']);
+    expect(label(b, 1)).toBe('Filtres\u202f: comédie, note 7+, en arabe');
+  });
+
+  it('Movies and Series have their own, kept from one to the other; a new start has none', async () => {
+    const fake = answered({ start: '2026' });
+    const series = fakeOrigins({ kind: 'series', start: '2026' });
+    leaves(fake, fake.id('ar', '2026'), 'comedy', 38);
+    fake.salon.setTitles(series.id('ar', '2026'), titlesOf(FILMS.slice(0, 9)));
+    leaves(fake, series.id('ar', '2026'), '7', 3);
+    const rails = {
+      movie: fake.salon.origins?.rails.movie,
+      series: series.salon.origins?.rails.series,
+    };
+    Object.assign(fake.salon.origins ?? {}, { rails });
+    const stored = JSON.stringify({ ...localStorage });
+    const b = await start(fake, { sections: [MOVIES, SERIES] });
+    await press(b, ...toFilters(4), 'down', 'down', 'ok');
+    expect(wall(b)).toEqual(['Arabic · 2026', 'Comedy · 38 films']);
+    await b.open('/series');
+    expect([written(b)[1], b.heading()]).toEqual(['Filters', 'Arabic · 2026 · 9 series']);
+    await press(b, ...toFilters(4), 'up', 'ok');
+    b.press('back');
+    await settle();
+    expect(wall(b)).toEqual(['Arabic · 2026', 'Rated 7+ · 3 series']);
+    await b.open('/movies');
+    expect([written(b)[1], b.heading()]).toEqual(['Comedy', 'Arabic · 2026 · 38 films']);
+    await b.open('/series');
+    expect([written(b)[1], b.heading()]).toEqual(['Rated 7+', 'Arabic · 2026 · 3 series']);
+    expect([fake.filtered, series.filtered]).toEqual([[of(['comedy'])], [of([], 7)]]);
+    // Only the service keeps them, in memory: a new start of Salon is a new service.
+    expect(JSON.stringify({ ...localStorage })).toBe(stored);
+  });
+
+  it('an account joins, then leaves, while one is on: the films follow, and the remote doesn’t move', async () => {
+    const fake = answered({ start: '2026', facts: { filters: of(['comedy']) } });
+    const list = fake.id('ar', '2026');
+    leaves(fake, list, 'comedy', 38);
+    const b = await start(fake);
+    await press(b, 'down', 'right');
+    const asked = fake.salon.asked.length;
+    for (const [films, byNames] of [
+      [60, [BACKUP.id]],
+      [60, []],
+      [38, []],
+    ] as const) {
+      fake.takePart({ byNames });
+      leaves(fake, list, 'comedy', films);
+      await settle();
+      expect([isOnPoster(b), b.index()]).toEqual([true, 7]);
+      expect(b.heading()).toBe(`Arabic · 2026 · ${String(films)} films`);
+      expect([written(b)[1], written(b)[5]]).toEqual(['Comedy', '2026Comedy']);
+    }
+    expect(fake.salon.updated).toEqual(Array(3).fill(`${list} comedy`));
+    expect(fake.salon.asked).toHaveLength(asked);
+    // The same with the sheet open.
+    await press(b, 'left', ...toFilters(4));
+    await whole(11);
+    const said = sheet();
+    fake.takePart({ byNames: [BACKUP.id] });
+    await settle();
+    expect([sheet(), inSheet()]).toEqual([said, 'Comedy']);
+  });
+
+  it('OK held is one press in the sheet: a rating moves once, and “Clear the filters” doesn’t open it again', async () => {
+    const fake = answered({ start: '2026', facts: { filters: of(['comedy']) } });
+    leaves(fake, fake.id('ar', '2026'), 'comedy', 38);
+    leaves(fake, fake.id('ar', '2026'), 'comedy 7', 12);
+    const b = await start(fake);
+    await press(b, ...toFilters(4));
+    await whole(11);
+    await press(b, 'up', 'up', 'up');
+    await held(b);
+    expect([inSheet(), fake.filtered]).toEqual(['Rating7 and more', [of(['comedy'], 7)]]);
+    await press(b, 'up');
+    expect(inSheet()).toBe('Clear the filters');
+    await held(b);
+    expect(fake.filtered.slice(1)).toEqual([of([])]);
+    expect([sheet(), b.focused(), onRow(b)]).toEqual([[], 'rail', '2026']);
+    expect(wall(b)).toEqual(['Arabic · 2026', '80 films']);
   });
 
   it('Back from a film finds the list with its filters, and the poster', async () => {
@@ -947,25 +1060,18 @@ describe('the filters (B5 to B7)', () => {
     const fake = answered({ start: '2026' });
     leaves(fake, fake.id('ar', '2024'), 'action', 4);
     const b = await start(fake, {}, all);
-    const hold = async (): Promise<void> => {
-      b.press('ok');
-      sync(() => b.clock.advance(500));
-      b.press('ok', 'repeat');
-      b.press('ok', 'up');
-      await settle();
-    };
     await press(b, 'left', 'down');
     b.clock.advance(600);
     // At this pace a row waits longer than OK is held, before it opens.
     await press(b, 'down');
-    await hold();
+    await held(b);
     expect(fake.held).toEqual([fake.id('ar', '2025'), fake.id('ar', '2024')]);
     expect(inSheet()).toBe('All genres');
     await press(b, 'down', 'ok');
     expect([onRow(b), b.heading()]).toEqual(['2024Action', 'Arabic · 2024 · 4 films']);
     await press(b, ...times(8, 'up'));
     expect(onRow(b)).toBe('Favourites');
-    await hold();
+    await held(b);
     expect(sheet()).toEqual([]);
   });
 });
@@ -990,7 +1096,7 @@ describe('nothing with the filters (B9)', () => {
       expect(b.focused()).toBe('retry');
       await press(b, 'left');
       expect(onRow(b)).toBe('2026Horror +1');
-      expect(wall(b)).toEqual(['Arabic · 2026', 'Horror, 8 and more · 0 films']);
+      expect(wall(b)).toEqual(['Arabic · 2026', 'Horror, rated 8+ · 0 films']);
       await press(b, 'right');
       expect(b.focused()).toBe('retry');
       expect(plain(b.host.querySelector('main .is-focused')?.textContent)).toBe(
@@ -1005,6 +1111,13 @@ describe('nothing with the filters (B9)', () => {
       ]);
     },
   );
+
+  it('OK held on that key clears them once, and the sheet doesn’t open', async () => {
+    const { fake, b } = await empty();
+    await held(b);
+    expect(fake.filtered).toEqual([of([])]);
+    expect([sheet(), b.focused(), onRow(b)]).toEqual([[], 'rail', '2026']);
+  });
 
   it('the films come later than the press: the remote is on the open entry all the same', async () => {
     const { fake, b } = await empty();

@@ -88,9 +88,9 @@ function categoryTile(model: BrowseModel) {
       <CategoryRow
         control={control}
         {...words}
+        {...(isOpen ? item.salon?.whileOpen?.(t) : undefined)}
         {...(isFavourites(item) ? { icon: 'star-filled' as const } : {})}
         sign={item.salon?.sign}
-        line={isOpen ? item.salon?.line?.(t) : undefined}
         selected={isOpen}
         under={item.salon?.isUnder === true}
         onSelect={() => model.select(item.id)}

@@ -43,6 +43,10 @@ interface Words {
   readonly clear: string;
   readonly rating: string;
   readonly ratingFrom: (least: number) => string;
+  /** The same away from the word "Rating": "7" alone could be a number of films. */
+  readonly rated: (least: number) => string;
+  /** How many are on, where their names have no room. */
+  readonly count: (filters: number) => string;
   readonly available: string;
   /** Any rating, any language. */
   readonly any: string;
@@ -90,6 +94,8 @@ const EN: Words = {
   clear: 'Clear the filters',
   rating: 'Rating',
   ratingFrom: (least) => `${String(least)} and more`,
+  rated: (least) => `Rated ${String(least)}+`,
+  count: (filters) => (filters === 1 ? '1 filter' : `${String(filters)} filters`),
   available: 'Available in',
   any: 'All',
   genre: 'Genre',
@@ -134,6 +140,8 @@ const FR: Words = {
   clear: 'Effacer les filtres',
   rating: 'Note',
   ratingFrom: (least) => `${String(least)} et plus`,
+  rated: (least) => `Note ${String(least)}+`,
+  count: (filters) => (filters === 1 ? '1 filtre' : `${String(filters)} filtres`),
   available: 'Disponible en',
   any: 'Toutes',
   genre: 'Genre',
@@ -146,8 +154,10 @@ const FR: Words = {
 export interface FilterWords {
   /** On the rail: the first of them, and how many more, "Comedy +1". */
   readonly short: string;
-  /** On the wall: "Comedy, 7 and more, in Arabic". */
+  /** On the wall: "Comedy, rated 7+, in Arabic". */
   readonly whole: string;
+  /** Where the rail has no room for a name: "2 filters". */
+  readonly count: string;
 }
 
 /** As it stands after another word: "Comedy, in Arabic". */
@@ -170,6 +180,8 @@ export interface OriginNames {
   readonly place: (place: OriginPlace, t: Translator['t']) => string;
   /** "Arabic · Egypt": over the rows of its rail, and on the wall. */
   readonly whole: (place: OriginPlace, t: Translator['t']) => string;
+  /** The same where the filters stand beside it: a country without its language, as short as it has. */
+  readonly beside: (place: OriginPlace, t: Translator['t']) => string;
   /** An entry among the rows of its place: "All years", "2010–2019". */
   readonly row: (entry: OriginEntry, t: Translator['t']) => string;
   /** The entry by itself, without what says "all": "Arabic", "Arabic · Egypt · 1990–1999", "Top 500". */
@@ -212,6 +224,10 @@ export function createOriginNames(
   };
   const whole: OriginNames['whole'] = (of, t) =>
     isCountry(of) ? `${place('ar', t)} · ${place(of, t)}` : place(of, t);
+  const beside: OriginNames['beside'] = (of, t) => {
+    if (of === 'ar/gulf') return t('live.salon.country.gulf');
+    return of === 'ar/levant' ? say().levant : place(of, t);
+  };
   const row: OriginNames['row'] = ({ place: of, row: what, opens }, t) => {
     const words = say();
     switch (what.by) {
@@ -235,29 +251,29 @@ export function createOriginNames(
     say,
     place,
     whole,
+    beside,
     row,
     entry(of, t) {
       if (of.row.by === 'all') return whole(of.place, t);
       return of.place === 'all' ? row(of, t) : `${whole(of.place, t)} · ${row(of, t)}`;
     },
     unfolds(countries, t) {
-      const words = say();
-      const short = (of: OriginPlace): string => {
-        if (of === 'ar/gulf') return t('live.salon.country.gulf');
-        return of === 'ar/levant' ? words.levant : place(of, t);
-      };
-      return words.unfolds(countries.map(short).join(', '));
+      return say().unfolds(countries.map((of) => beside(of, t)).join(', '));
     },
     filters({ genres, ratingMin, availableIn }, of, t) {
       const words = say();
       const on = genres.map((genre) => themeName(t, kind, genre));
-      if (ratingMin !== null) on.push(words.ratingFrom(ratingMin));
+      if (ratingMin !== null) on.push(words.rated(ratingMin));
       if (availableIn !== null && !isByLanguage(of)) on.push(words.availableIn[availableIn]);
       const [first, ...others] = on;
       if (first === undefined) return null;
+      const count = words.count(on.length);
+      // "Rated 7+ +1" reads as a sum.
+      const more = genres.length === 0 ? count : `${first} +${String(others.length)}`;
       return {
-        short: others.length === 0 ? first : `${first} +${String(others.length)}`,
+        short: others.length === 0 ? first : more,
         whole: [first, ...others.map(inside)].join(', '),
+        count,
       };
     },
     filtersRow(on, inRail) {

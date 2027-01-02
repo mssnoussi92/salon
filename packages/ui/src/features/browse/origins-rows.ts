@@ -23,6 +23,9 @@ const sharedIn = (place: OriginPlace): readonly LangTag[] =>
 /** The row that opens the filters. Never an entry's ID. */
 export const FILTERS_ID = ':filters';
 
+/** The name of a place and the filters beside it have room for so many letters in the rail. */
+const HEAD_LETTERS = 20;
+
 /** What the filters make of an entry's list: its place is kept apart from the one without them. */
 const keyOf = ({ genres, ratingMin, availableIn }: OriginFilters): string =>
   [...genres, ratingMin, availableIn].filter((each) => each !== null).join('+');
@@ -68,7 +71,14 @@ export function createOriginRows(names: OriginNames): OriginRows {
       name: '',
       salon: {
         name: (t, inRail) => (inRail ? names.row(entry, t) : names.entry(entry, t)),
-        line: (t) => names.filters(of, entry.place, t)?.short,
+        whileOpen(t) {
+          const on = names.filters(of, entry.place, t);
+          if (on === null) return undefined;
+          if (!isFirst) return { line: on.short };
+          const head = names.beside(entry.place, t);
+          const isLong = `${head} · ${on.short}`.length > HEAD_LETTERS;
+          return { head, line: isLong ? on.count : on.short };
+        },
         ...(isFirst
           ? { head: (t: Parameters<OriginNames['whole']>[1]) => names.whole(entry.place, t) }
           : isAdult

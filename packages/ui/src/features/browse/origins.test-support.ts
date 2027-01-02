@@ -91,6 +91,11 @@ export interface FakeOrigins {
   readonly rail: () => OriginRail;
   /** The service says something else: another state, or other facts of the same rail. */
   set(state: OriginRailState | Partial<OriginRail>): void;
+  /** Somebody joins or leaves: every entry is made anew, over the same filters. */
+  takePart(facts?: Partial<OriginRail>): void;
+  /** As the screen asks for them, without its presses. */
+  choose(filters: OriginFilters): void;
+  enter(place: OriginPlace): void;
   /** From now on a place has these rows. */
   give(place: OriginPlace, rows: readonly OriginRow[]): void;
   /** Where each visit was opened, in turn, and how many are open. */
@@ -109,7 +114,8 @@ export function fakeOrigins(
   o: {
     readonly kind?: BrowseKind;
     readonly places?: readonly OriginPlace[];
-    /** The row of Arabic that is open at the first opening; All years by default, as the service has it. */
+    /** What is open at the first opening: All years of Arabic by default, as the service has it. */
+    readonly place?: OriginPlace;
     readonly start?: string;
     /** What the service says first; the rail at once when it is absent. */
     readonly first?: OriginRailState;
@@ -177,7 +183,7 @@ export function fakeOrigins(
   };
 
   const ready = (at: string | null): OriginRailState => {
-    const [, , ...rest] = (at ?? id('ar', o.start ?? 'all')).split('/');
+    const [, , ...rest] = (at ?? id(o.place ?? 'ar', o.start ?? 'all')).split('/');
     const row = rest.pop() ?? 'all';
     const place = PLACES.find((each) => each === rest.join('/')) ?? 'ar';
     const isTop = at === top.id;
@@ -197,6 +203,20 @@ export function fakeOrigins(
     return now.rail;
   };
 
+  const enter = (place: OriginPlace): void => {
+    const rail = railNow();
+    state.set({ s: 'ready', rail: open(place, keyOf(rail.open.row), rail) });
+  };
+  const filter = (next: OriginFilters): void => {
+    filtered.push(next);
+    filters = byThem(next) === '' ? NO_FILTERS : next;
+    known = new Map();
+    const rail = railNow();
+    const best = entry('all', { by: 'best' });
+    const now = open(rail.place, keyOf(rail.open.row), { ...rail, top: best });
+    state.set({ s: 'ready', rail: rail.open.id === top.id ? { ...now, open: best } : now });
+  };
+
   const visitOf = (at: string | null): OriginRailVisit => {
     opened.push(at);
     visits.now += 1;
@@ -209,19 +229,8 @@ export function fakeOrigins(
         const found = [rail.top ?? top, ...rail.entries].find((each) => each.id === of);
         if (found !== undefined) state.set({ s: 'ready', rail: { ...rail, open: found } });
       },
-      enter(place) {
-        const rail = railNow();
-        state.set({ s: 'ready', rail: open(place, keyOf(rail.open.row), rail) });
-      },
-      filter(next) {
-        filtered.push(next);
-        filters = byThem(next) === '' ? NO_FILTERS : next;
-        known = new Map();
-        const rail = railNow();
-        const best = entry('all', { by: 'best' });
-        const now = open(rail.place, keyOf(rail.open.row), { ...rail, top: best });
-        state.set({ s: 'ready', rail: rail.open.id === top.id ? { ...now, open: best } : now });
-      },
+      enter,
+      filter,
       retry: () => void (retried.times += 1),
       close: () => void (visits.now -= 1),
     };
@@ -244,6 +253,14 @@ export function fakeOrigins(
     rail: railNow,
     set: (next) =>
       sync(() => state.set('s' in next ? next : { s: 'ready', rail: { ...railNow(), ...next } })),
+    takePart(facts) {
+      known = new Map();
+      const now = railNow();
+      const top = entry('all', { by: 'best' });
+      fake.set({ ...open(now.place, keyOf(now.open.row), { ...now, top }), ...facts });
+    },
+    choose: (next) => sync(() => filter(next)),
+    enter: (place) => sync(() => enter(place)),
     give(place, rows) {
       given.set(place, rows);
       const now = state.get();

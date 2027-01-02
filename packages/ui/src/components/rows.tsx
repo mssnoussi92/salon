@@ -111,7 +111,8 @@ export interface CategoryRowProps {
   readonly icon?: IconName;
   /** What stands where the others have their dot; lit, and the words semibold, while it is on (UI-22). */
   readonly sign?: { readonly icon: IconName; readonly isOn: boolean } | undefined;
-  /** Under the name, in the row's own height; of the first of a group, beside the group's name (UI-22). */
+  /** Under the name, in the row's own height; of the first of a group, beside the group's name, which
+      gives way to it (UI-22). */
   readonly line?: string | undefined;
   /** The open category: the lamp's dot and `aria-current` (05 §2.8). */
   readonly selected?: boolean;
@@ -163,7 +164,8 @@ export function CategoryRow(props: CategoryRowProps) {
       <span class={styles.words}>
         {isHeaded && (
           <span class={styles.head}>
-            <span class={truncate}>{line === undefined ? head : `${head} · ${line}`}</span>
+            <span class={truncate}>{head}</span>
+            {line !== undefined && <span class={styles.beside}>{` · ${line}`}</span>}
           </span>
         )}
         <ProviderText text={props.name} as="span" class={cx(styles.line, truncate)} />

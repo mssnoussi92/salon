@@ -58,8 +58,11 @@ export interface LiveEntry {
     readonly short?: (t: Translator['t']) => string;
     /** What stands where the others have their dot, lit while it is on: the row of the filters (UI-22). */
     readonly sign?: { readonly icon: IconName; readonly isOn: boolean };
-    /** Under its name while it is the open one: the filters that are on (UI-22). */
-    readonly line?: (t: Translator['t']) => string | undefined;
+    /** What it says more while it is the open one: the filters that are on, under its name or beside the
+        language's, which is then as short as it can be (UI-22). */
+    readonly whileOpen?: (
+      t: Translator['t'],
+    ) => { readonly line: string; readonly head?: string } | undefined;
     /** The first row of a language, whose name stands over it; null: of none, so a line alone. */
     readonly head?: SalonLanguage | ((t: Translator['t']) => string) | null;
   };

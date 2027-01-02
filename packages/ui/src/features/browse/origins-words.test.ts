@@ -1,6 +1,6 @@
 // What the places and the rows of the rail by language and by year are called (UI-22; 05 §4.7.1's table of
 // words), in both languages: among the others, by themselves, and on the wall.
-import type { OriginEntry, OriginPlace, OriginRow } from '@salon/core/app';
+import type { OriginEntry, OriginFilters, OriginPlace, OriginRow } from '@salon/core/app';
 import { salonCategoryOf } from '@salon/core/domain';
 import { describe, expect, it } from 'vitest';
 import { createI18n } from '../../i18n/create-i18n.ts';
@@ -74,5 +74,39 @@ describe('the rows', () => {
     expect(names.entry(entry('all', nineties), t)).toBe('1990–1999');
     expect(names.entry(entry('all', { by: 'all' }), t)).toBe('All languages');
     expect(names.entry(entry('all', { by: 'best' }), t)).toBe('Top 500');
+  });
+});
+
+describe('the filters that are on', () => {
+  const on = (
+    genres: OriginFilters['genres'],
+    ratingMin: OriginFilters['ratingMin'] = null,
+    availableIn: OriginFilters['availableIn'] = null,
+  ): OriginFilters => ({ genres, ratingMin, availableIn });
+
+  it.each([
+    ['en-GB', on(['comedy']), 'Comedy', 'Comedy', '1 filter'],
+    ['en-GB', on(['comedy'], 7), 'Comedy +1', 'Comedy, rated 7+', '2 filters'],
+    ['en-GB', on([], 8), 'Rated 8+', 'Rated 8+', '1 filter'],
+    ['en-GB', on([], 7, 'fr'), '2 filters', 'Rated 7+, in French', '2 filters'],
+    ['fr-FR', on(['comedy'], 7, 'ar'), 'Comédie +2', 'Comédie, note 7+, en arabe', '3 filtres'],
+    ['fr-FR', on([], 7), 'Note 7+', 'Note 7+', '1 filtre'],
+    ['fr-FR', on([], 7, 'ar'), '2 filtres', 'Note 7+, en arabe', '2 filtres'],
+    ['fr-FR', on(['comedy', 'drama']), 'Comédie +1', 'Comédie, drame', '2 filtres'],
+  ] as const)('%s, %o', async (language, filters, short, whole, count) => {
+    const { names, t } = await inLanguage(language);
+    expect(names.filters(filters, 'ar', t)).toEqual({ short, whole, count });
+  });
+
+  it.each([
+    ['en-GB', 'All languages, Arabic, Egypt, Tunisia, Gulf, Syria, Lebanon'],
+    ['fr-FR', 'Toutes les langues, Arabe, Égypte, Tunisie, Golfe, Syrie, Liban'],
+  ])('%s: a country beside them is said without its language', async (language, said) => {
+    const { names, t } = await inLanguage(language);
+    expect(
+      PLACES.slice(0, 6)
+        .map((place) => names.beside(place, t))
+        .join(', '),
+    ).toBe(said);
   });
 });

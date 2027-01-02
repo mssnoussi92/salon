@@ -3,13 +3,13 @@
 // while one says what is on, and nothing that the rail, the sheet and the wall say of them is cut. happy-dom
 // lays nothing out: what is written, and every key, is origins.test.tsx's. Placeholders only: every title is
 // made up.
-import type { OriginFilters } from '@salon/core/app';
+import { ORIGIN_GENRES, type OriginFilters } from '@salon/core/app';
 import { afterEach, beforeAll, expect, it } from 'vitest';
 import { page } from 'vitest/browser';
 import { addGlobalStyles } from '../../components/press.test-support.ts';
 import { atRest } from '../../shell/test-support.tsx';
 import { filmsOf, MONDAY, together } from './grouped.test-support.ts';
-import { fakeOrigins, type FakeOrigins } from './origins.test-support.ts';
+import { fakeOrigins, PLACES, type FakeOrigins } from './origins.test-support.ts';
 import { cardFor, titlesOf } from './salon.test-support.ts';
 import { plain, settle, startBrowse, stopBrowses, type Browse } from './test-support.tsx';
 
@@ -33,7 +33,7 @@ type Each = (typeof EACH)[number];
 /** All three, and the longest genre of the rail. */
 const ALL: OriginFilters = { genres: ['science-fiction'], ratingMin: 7, availableIn: 'fr' };
 const TWO: OriginFilters = { ...ALL, genres: ['comedy'], availableIn: null };
-/** As many letters as the wall takes, with four figures. */
+/** As many letters as the wall takes: with three figures, and not one more. */
 const LONGEST: OriginFilters = { ...TWO, genres: ['documentary'] };
 const NONE: OriginFilters = { genres: [], ratingMin: null, availableIn: null };
 
@@ -115,9 +115,10 @@ it.each(EACH)('$width, $locale: a row that says a filter is as high as without',
     expect(rows(b).slice(0, 7).map(heightOf)).toEqual(heights);
     expect(plain(filtersRow(b).textContent)).toBe(words);
     expectWhole(filtersRow(b));
-    expect(plain(openRow(b).textContent)).toContain(words);
-    // Beside the language's name there is no room for the longest: it ends there, inside the row.
-    if (start === '2026') expectWhole(openRow(b));
+    // Beside the language's name there is no room for the longest: how many, then.
+    const open = start === '2026' ? words : o.locale === 'en' ? ' · 3 filters' : ' · 3 filtres';
+    expect(plain(openRow(b).textContent)).toContain(open);
+    expectWhole(openRow(b));
     stopBrowses();
   }
 });
@@ -128,6 +129,40 @@ it.each(EACH)('$width, $locale: beside the name of a language, whole', async (o)
   expectWhole(openRow(b));
 });
 
+it.each(EACH)(
+  '$width, $locale: beside any place, a filter’s name is whole or a number is said',
+  async (o) => {
+    const { b, fake } = await opened(o, 'all', NONE);
+    const filters: readonly OriginFilters[] = [
+      ...ORIGIN_GENRES.flatMap((genre) => [
+        { ...NONE, genres: [genre] },
+        { ...ALL, genres: [genre] },
+      ]),
+      { ...NONE, ratingMin: 8 },
+      { ...NONE, availableIn: 'fr' },
+      { ...NONE, ratingMin: 7, availableIn: 'ar' },
+    ];
+    const cut = new Set<string>();
+    for (const each of filters) {
+      fake.choose(each);
+      for (const place of PLACES) {
+        fake.enter(place);
+        await settle();
+        const [name, beside] = openRow(b).querySelectorAll('span > span > span');
+        if (name === undefined || beside === undefined) throw new Error('nothing beside it');
+        const row = openRow(b).getBoundingClientRect();
+        expect(beside.getBoundingClientRect().right).toBeLessThanOrEqual(row.right);
+        expect(beside.scrollWidth).toBeLessThanOrEqual(
+          Math.ceil(beside.getBoundingClientRect().width),
+        );
+        if (name.scrollWidth > name.clientWidth) cut.add(plain(name.textContent));
+      }
+    }
+    // A place gives way, never a filter: the wall says it whole.
+    expect([...cut]).toEqual([]);
+  },
+);
+
 it.each(EACH)('$width, $locale: “available in” alone is whole on both rows', async (o) => {
   const { b } = await opened(o, '2026', { ...NONE, availableIn: 'fr' });
   expectWhole(filtersRow(b));
@@ -137,7 +172,7 @@ it.each(EACH)('$width, $locale: “available in” alone is whole on both rows',
 it.each(
   EACH.flatMap((o) => [
     { ...o, filters: ALL, en: 'Science fiction +2', fr: 'Science-fiction +2' },
-    { ...o, filters: LONGEST, en: 'Documentaries, 7 and more', fr: 'Documentaires, 7 et plus' },
+    { ...o, filters: LONGEST, en: 'Documentaries, rated 7+', fr: 'Documentaires, note 7+' },
   ]),
 )('$width, $locale: on the wall “$en”, and the number whole', async (o) => {
   const { b } = await opened(o, '2026', o.filters);
