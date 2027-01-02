@@ -70,7 +70,7 @@ From an `https` page, browsers block `http` calls, and turn `http` pictures and 
 
 | Device | At home | Away | Server off |
 |---|---|---|---|
-| **The Android app** (phone, TV) | Direct | **Automatic:** through home. **Direct everywhere:** direct. **Always through home:** through home | **Direct, everywhere,** with its own copy. No search, no sharing |
+| **The Android app** (phone, TV) | Direct, whatever the choice: the exit is the same | **Automatic:** through home. **Direct everywhere:** direct. **Always through home:** through home | **Direct, everywhere,** with its own copy. No search, no sharing |
 | **A browser at the LAN address** (LG, a fixed computer) | Direct, as today | Doesn't open | Doesn't open. A page already open plays on |
 | **A browser at the public address** (iPhone, laptop) | **Through home,** whatever the account's choice; the home's upload isn't used | Through home | Doesn't open. An open page stops |
 
@@ -87,8 +87,8 @@ From an `https` page, browsers block `http` calls, and turn `http` pictures and 
 | **b. A key file on the server (recommended)** | Everything | **Everything** | **Nothing** | Everything |
 | c. A password typed at each start | Everything, once typed | Nothing | Nothing | Everything |
 
-- **Why b.** (a) is possible: a device could hand over the login at each play, as it does today for an index. But it needs cryptography in pages that have none (ADR-0013) and a key carried from device to device, rules out index builds at night, and protects passwords that cross the internet in clear at every call anyway. (c) leaves the household without Salon after each power cut until someone types. **b's limit is plain: who takes the machine has the accounts.** The machine's security chip could hold the key later, against a stolen disk alone (UNVERIFIED in a container).
-- **How.** One SQLite file (`node:sqlite`, a release candidate in Node 26 [13]), written by the companion alone. Each record is sealed with AES-256-GCM by Node's own `crypto`, so no new dependency (ADR-0010 §6 named libsodium). A record's name is an HMAC, because it holds the provider's address. In clear: counts, dates, which device. 10,000 made-up places: 5 MB, 20 MB of memory, 1.1 s to write (this laptop).
+- **Why b.** (a) is possible: a device could hand over the login at each play, as it does today for an index. But it needs cryptography in pages that have none (ADR-0013) and a key carried from device to device, rules out index builds at night, and protects passwords that cross the internet in clear at every call anyway. (c) leaves the household without sharing, and without anything away, after each power cut until someone types. **b's limit is plain: who takes the machine has the accounts.** The machine's security chip could hold the key later, against a stolen disk alone (UNVERIFIED in a container).
+- **How.** One SQLite file (`node:sqlite`, a release candidate in Node 26 [13]), written by the companion alone. Each record is sealed with AES-256-GCM by Node's own `crypto`, so no new dependency (ADR-0010 §6 named libsodium). A record's name is an HMAC, because it holds the provider's address. In clear: counts, dates, which device. Measured with 10,000 made-up places: 5 MB on disk, 20 MB of memory.
 - **The key file** is made once, readable by the production companion only, and left out of the nightly container backup (06 §3.8 already says so).
 - **The backup outside the server (O-26):** each week the sealed file, without its key, is copied out; 5 to 10 MB. **The recovery sheet,** a page printed once, holds the key and the recovery code. File and sheet together give everything back; one alone gives nothing. If both are lost little is lost: every device has its copy, and the first one fills a new server.
 - **Staging** has no library of the household's and is never public.
@@ -108,7 +108,7 @@ From an `https` page, browsers block `http` calls, and turn `http` pictures and 
 - **A device that was off,** a month or a year: it sends what it changed since its last exchange, then takes the server's list; what the server no longer has, and the device hasn't touched, goes.
 - **The first joining:** the first device fills the empty server. For the next ones **nothing disappears:** both lists are added up, and for the same item the newest wins. It is the import's rule, already written (`backup-merge.ts`). Of two passwords for one account, the one that last worked.
 - **Removing an account** asks: here only, or everywhere.
-- **When:** at the start, when Salon is shown, 30 s after a change, and when playback stops. One call, `POST /api/v1/sync`, by cursor; no open connection. A film left on the TV is at the same minute on the phone a few seconds later.
+- **When:** at the start, when Salon is shown, 30 s after a change, and when playback stops. One call, `POST /api/v1/sync`, by cursor; no open connection. A film left on the TV is at the same minute on the phone a few seconds later. On the LAN all of it travels in clear, logins included, as the phone-to-TV code's accounts do today.
 
 ### 6. The relay
 **It plays an item, never an address.** A device asks for "account, kind, number"; the companion builds the address with the same code as a device and gives back a ticket: 128 random bits, in memory, for that device, until playback ends. The stream is at `/relay/<ticket>/…`. So nobody can send it anywhere else. Provider calls follow the same rule: account, one of the calls we know, its parameters.
@@ -120,10 +120,10 @@ From an `https` page, browsers block `http` calls, and turn `http` pictures and 
 | **A process of its own, `salon-relay`** | 74 to 92 MB measured | Streams only; it has neither the key nor the library | **Yes** |
 | The container for conversions (`INF-5`) | More | Best isolated | Later, if that one is made |
 
-- **Measured** with Node 26 on this laptop, made-up bytes, over the loopback: 61 MB idle; 3 streams of 8 Mbit/s 78 MB and 8 % of a core; 3 of 25 Mbit/s 87 MB and 10 %; readers slower than the source 92 MB, no growth. `MemoryMax=160M`, and the container from 1,536 to 2,048 MB. Caddy's TLS isn't measured, nor the real server.
+- **Measured** with Node 26 on a small laptop, made-up bytes: 61 MB idle; 3 streams of 8 Mbit/s 78 MB and 8 % of a core; 3 of 25 Mbit/s 87 MB and 10 %; with readers slower than the source, 92 MB. Proposed: `MemoryMax=160M`, and the container from 1,536 to 2,048 MB. Not measured: Caddy's TLS, the real server.
 - **HLS:** playlists are rewritten, always: a line that names the provider would be blocked. Each address becomes a number in the ticket; keys and tokens pass untouched. **Live `.ts` and films** pass byte for byte, with `Range`. Nothing is converted and nothing is written to disk.
 - **Redirects** are followed on the server by the index builds' guard: public addresses only, checked at every step, never from `https` to `http`.
-- **One stream for each account.** The relay opens one at most. A second device is told "another screen is watching with this account", with **Watch here instead**. A seek closes the old connection before the new one; a reader that is gone, or silent for 15 s, closes it. The page's lease and the app's lock stay (ADR-0005, 0021 §4). **Not covered:** a screen at home that plays directly isn't seen by the relay; then the provider's refusal says it, as today, until the screens tell the server what they play (07 §6.5 row 1).
+- **One stream for each account.** The relay opens one at most. A second device is told "another screen is watching with this account", with **Watch here instead**. A seek closes the old connection before the new one. A reader that is gone closes it, and so does one that reads nothing for 60 s; a paused film then opens again where it was (UNVERIFIED in each player). The page's lease and the app's lock stay (ADR-0005, 0021 §4). **Not covered:** a screen at home that plays directly isn't seen by the relay; then the provider's refusal says it, as today, until the screens tell the server what they play (07 §6.5 row 1).
 - **No address and no ticket in a log:** Caddy skips `/relay/*`; the relay writes a kind, a count, a status.
 
 **The home's upload decides.** At our guess of 8 Mbit/s for 1080p and 25 for 4K, keeping 20 % free:
@@ -135,7 +135,7 @@ From an `https` page, browsers block `http` calls, and turn `http` pictures and 
 
 Three streams in all at once to start with, a setting.
 
-**PRD §7 L4 and ADR-0001.** The rule forbids "getting around geographic blocks" and "credential sharing". The relay has one exit, the household's own line, for the household's own devices and accounts; no country or exit can be chosen, and no token is changed. That is the same subscription, used from where it is paid for. **But it does make work, away, an account whose provider answers only at home; a provider may forbid that and close the account.** It is the owner's to accept (§10, question 3). Wording proposed for L4: "The relay goes out by the household's own connection only, and never offers another." For ADR-0001's "never a public relay": the door gives nothing to a device that isn't approved.
+**PRD §7 L4 and ADR-0001.** The rule forbids "getting around geographic blocks" and "credential sharing". The relay has one exit, the household's own line, for the household's own devices and accounts; no country or exit can be chosen, and no token is changed. **But it does make an account work away whose provider answers only at home; a provider may forbid that and close the account.** It is the owner's to accept (§10, question 3). Wording proposed for L4: "The relay goes out by the household's own connection only, and never offers another." For ADR-0001's "never a public relay": the door gives nothing to a device that isn't approved.
 
 ### 7. What the internet reaches
 - **Before the login: one small page,** which asks for a code, and its two calls. Everything else, the app's own files included, gets the same neutral refusal: Caddy asks the companion first (`forward_auth` [14]), and if the companion is down nobody comes in. Staging, health, diagnostics and the LAN's rules aren't on that site.
@@ -185,11 +185,11 @@ Sizes in agent-days, with tests and review: **UNVERIFIED**. The owner gets them 
 | 9 | Browsers at the public address: calls, streams and pictures through home | L2, L7 | 4 | Opens the iPhone at the new address, adds it to the Home Screen again | **iPhone and laptop away, without Tailscale** |
 | 10 | Messages to the owner, the runbook for a break-in | L4, L1 | 1.5 | | |
 
-About 14.5 days for part 1 and 15 for part 2. Part 1 is useful for good, whatever the answer about the door.
+About 14.5 days for part 1 and 15 for part 2. Rows 1 to 4 make one delivery; after them each row is one. Part 1 is useful for good, whatever the answer about the door.
 
 ## 10. The owner's questions
 1. **The door: may we open one port of your router to Salon, under a name that you buy?** *Recommended: yes, if your router is in case 1 (§1).* Costs €15 to 20 a year; in case 2 or 3 and without help from your internet provider, about €85 more. Exposes: an address that the whole internet can see, with a page that asks for a code. We also need your **case number** and your **upload speed**.
-2. **May the server open your accounts by itself, without a password typed at each start?** *Recommended: yes.* Otherwise nothing works after a power cut until someone types it. Exposes: who steals the machine has the accounts.
+2. **May the server open your accounts by itself, without a password typed at each start?** *Recommended: yes.* Otherwise, after each power cut, nothing is shared and nothing works away until someone types it. Exposes: who steals the machine has the accounts.
 3. **May an account that answers only from home be watched away, through home?** *Recommended: yes, for your own devices only.* The risk is yours: a provider can forbid it and close the account. The relay can't tell such an account from another, so a no means no relay: away, only the Android app works, with the accounts that answer anywhere.
 4. **Where does the copy outside the server go?** *Recommended: to your laptop, each week when it is on, with the recovery sheet printed and put away.* Free. A USB disk beside the server protects less: not from a theft or a fire.
 5. **Part 1 first, and the door only after you have used it?** *Recommended: yes.* About half of the work, nothing open, and the door gets its own yes. The price: watching away comes later.
@@ -201,7 +201,6 @@ About 14.5 days for part 1 and 15 for part 2. Part 1 is useful for good, whateve
 ## Alternatives considered
 - **Tailscale on each device, as now:** works today and opens nothing. OD-33 wants to do without. It may stay for the laptop that deploys.
 - **A public address without TLS,** so that a browser could be direct: everything, keys included, in clear on any Wi-Fi.
-- **The browser's permission for local addresses** (Chrome only): it covers the home's addresses, not a provider's.
 - **A client certificate on each device:** awkward on an iPhone, impossible on a TV's browser.
 - **Merging two changes field by field, or a log of every change:** much code for a case that a household meets rarely.
 - **A second container for the door:** better isolated, and a second machine to keep. Taken up with `INF-5` if it is built.
