@@ -1,7 +1,7 @@
-// The actors (US-75, UI-23; ADR-0024 §9.2): the composition root's part, a lazy chunk that the slot
-// (./grouped-live.ts) loads with the first page that asks who plays in a title or what there is with
-// somebody, with one saved account too. It shares each library's choices and the accounts' turns with what
-// the accounts have together, and every account's index with Search. Nothing is asked before a page asks.
+// The actors (US-75, UI-23; ADR-0024 §9.2): the composition root's part, a lazy chunk that what
+// the accounts have together (./grouped-live-parts.ts) loads with the first page that asks who plays in a
+// title, or what there is with somebody: with one saved account too. It shares each library's choices and
+// the accounts' turns with them, and every account's index with Search. Nothing is asked before a page asks.
 // Nothing of it is kept but in this app's memory, and nothing here logs whom it is about.
 import {
   createPeople,

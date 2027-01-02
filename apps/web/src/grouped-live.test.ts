@@ -22,12 +22,11 @@ import {
   type WritableStore,
 } from '@salon/core/ports';
 import { describe, expect, it, vi } from 'vitest';
-import { createGroupedParts, type GroupedParts } from './grouped-live-parts.ts';
+import { createGroupedParts, type GroupedParts, type LoadPeople } from './grouped-live-parts.ts';
 import {
   createGroupedLiveSlot,
   type GroupedLiveDeps,
   type LoadGroupedParts,
-  type LoadPeople,
   type LoadSalonChoices,
   type LoadSalonLive,
   type LoadSalonTitles,
@@ -283,37 +282,24 @@ describe('the slot in the first download', () => {
       .mockImplementationOnce(() => Promise.reject(new TypeError('offline')));
     const slot = createGroupedLiveSlot(deps(2).given, fakeLoader().load, loadSalon);
     expect(await slot.live.salon?.()).toBeNull();
-    expect(warnings).toEqual(['grouped live: a part of Salon’s did not load']);
+    expect(warnings).toEqual(['grouped live: Salon’s categories did not load']);
     expect(await slot.live.salon?.()).toBe(live);
   });
 
-  it('the actors (US-75): over the same parts and the search’s indexes, with one saved account too, made once', async () => {
-    const { given, accounts } = deps(1);
-    const loader = fakeLoader();
-    const stop = vi.fn();
-    const people = { dispose: stop } as unknown as People;
-    const createPeoplePart = vi.fn(() => people);
-    const loadPeople = vi
-      .fn<LoadPeople>(() => Promise.resolve({ createPeoplePart }))
-      .mockImplementationOnce(() => Promise.reject(new TypeError('offline')));
-    const slot = createGroupedLiveSlot(
-      ...([given, loader.load, undefined, undefined, undefined, loadPeople] as const),
+  it('the actors (US-75): the parts’ own, with one saved account too, and no other screen changes', async () => {
+    const { given } = deps(1);
+    const actors = { dispose: vi.fn() } as unknown as People;
+    const people = vi.fn(() => Promise.resolve(actors));
+    const parts = { live: {}, languages: {}, people, dispose: vi.fn() } as unknown as GroupedParts;
+    const load = vi.fn<LoadGroupedParts>(() =>
+      Promise.resolve({ createGroupedParts: () => parts }),
     );
-    expect(loadPeople).not.toHaveBeenCalled();
-    warnings.length = 0;
-    expect(await slot.people()).toBeNull();
-    expect(warnings).toEqual(['grouped live: a part of Salon’s did not load']);
-    // The next page asks again, and two of them have the same.
-    expect(await Promise.all([slot.people(), slot.people()])).toEqual([people, people]);
-    expect(createPeoplePart).toHaveBeenCalledExactlyOnceWith(expect.anything(), loader.parts, HOME);
-    // Everybody else has one account's screens, as before, until a second one is saved.
+    const slot = createGroupedLiveSlot(given, load);
+    expect(load).not.toHaveBeenCalled();
+    expect(await slot.people()).toBe(actors);
+    expect(people).toHaveBeenCalledExactlyOnceWith(given.salon.home);
     expect([slot.across.loaded(), await slot.live.lists()]).toEqual([null, null]);
-    accounts.set([view(A, 1), view(B, 2)]);
-    expect(slot.across.loaded()).toBe(loader.parts);
-    expect(await slot.people()).toBe(people);
-    expect(loader.load).toHaveBeenCalledOnce();
     slot.dispose();
-    expect(stop).toHaveBeenCalledOnce();
     expect(await slot.people()).toBeNull();
   });
 
@@ -361,6 +347,32 @@ describe('the slot in the first download', () => {
 });
 
 describe('the parts', () => {
+  it('load the actors when a page asks (US-75): over the same choices and turns, made once', async () => {
+    const { given } = deps(1);
+    const stop = vi.fn();
+    const actors = { dispose: stop } as unknown as People;
+    const createPeoplePart = vi.fn(() => actors);
+    const load = vi
+      .fn<LoadPeople>(() => Promise.resolve({ createPeoplePart }))
+      .mockImplementationOnce(() => Promise.reject(new TypeError('offline')));
+    const parts = createGroupedParts(given, load);
+    expect(load).not.toHaveBeenCalled();
+    warnings.length = 0;
+    expect(await parts.people(given.salon.home)).toBeNull();
+    expect(warnings).toEqual(['the actors did not load']);
+    const both = [parts.people(given.salon.home), parts.people(given.salon.home)];
+    expect(await Promise.all(both)).toEqual([actors, actors]);
+    const { languages, turns } = parts;
+    expect(createPeoplePart).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ maxCategoryBytes: given.device.profile.limits.maxCategoryBytes }),
+      { languages, turns },
+      HOME,
+    );
+    parts.dispose();
+    expect(stop).toHaveBeenCalledOnce();
+    expect(await parts.people(given.salon.home)).toBeNull();
+  });
+
   it('make the lists and the library over every library’s choices, and ask nothing by themselves', () => {
     const { given } = deps(2);
     const parts = createGroupedParts(given);
