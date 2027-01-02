@@ -110,7 +110,7 @@ describe('a list (K9)', () => {
     ...['DOUBLAGE', 'Films Doublés', 'مدبلج', 'مدبلجة', 'المدبلجة', 'دبلجة', 'أفلام مدبلجة'],
     ...['Sub', 'Subtitle', 'Subtitled', 'Subtitles', 'Sous-titré', 'SOUS TITRES', 'Sous-titrées'],
     ...['VOSTAR', 'Soustitré', 'SOUSTITRES', 'Soustitrées', 'Soustitrage'],
-    ...['مترجم', 'مترجمة', 'ترجمة', 'ترجمات', 'الترجمات', 'دوبلاج'],
+    ...['مترجم', 'مترجمة', 'ترجمة', 'ترجمات', 'الترجمات', 'دوبلاج', 'دوبلة', 'الدوبلة', 'دوبله'],
   ];
   const between = (sign: string) => (one: string, two: string) => `${one}${sign}${two}`;
   const WRITTEN: readonly (readonly [string, (one: string, two: string) => string])[] = [
@@ -136,6 +136,10 @@ describe('a list (K9)', () => {
     expect(withAnother).toEqual([]);
   });
 
+  /** Without the word for "dubbed" or "subtitled" each of these gives its group. */
+  const countriesIn = (names: object) =>
+    Object.keys(names).flatMap((name) => /^[A-Za-z]+(?= \|)/.exec(name) ?? []);
+
   it('isn’t of the language that it is dubbed into, in that language’s own word for it', () => {
     const names = {
       'TR | Dublaj': '',
@@ -158,6 +162,7 @@ describe('a list (K9)', () => {
       'RU | Дубляж': '',
       'GR | ΜΕΤΑΓΛΩΤΤΙΣΜΕΝΑ': '',
       'IR | دوبله فارسی': '',
+      'IR | فیلم دوبله شده': '',
       'Israel | מדובבים': '',
       // The people still says where they were made.
       'TR | Korean Dublaj': 'asian',
@@ -167,12 +172,70 @@ describe('a list (K9)', () => {
       'AR | Turkish Dubbed': 'turkish',
       'AR | Italian Dubbing': 'other',
       'TR | Doublé': 'turkish',
+      // The same word as in Persian, once its last letter is plain.
+      'AR | Italian دوبلة': 'other',
+      'AR | مسلسلات تركية دوبلة': 'turkish',
+      'AR | دوبلة مصرية': '',
+      // "Other" is many languages: dubbed into one of them, it may be of another.
+      'GERMANY | Italian Synchronisiert': 'other',
     };
     expect(read(names)).toEqual(names);
-    // Without that word, each of these countries gives its group.
-    const countries = Object.keys(names).flatMap((name) => /^[A-Za-z]+(?= \|)/.exec(name) ?? []);
-    expect(countries.filter((name) => read({ [name]: '' })[name] === '')).toEqual(['DUBLAJLI']);
+    expect(countriesIn(names).filter((name) => said(name) === '')).toEqual(['DUBLAJLI']);
     const lists = ['TR | Dublaj', 'TR | ACTION'].map((name) => originOfList(name, 'movie'));
+    expect(originAmong(lists, ['other']).groups).toEqual([]);
+  });
+
+  it('isn’t of the language that it has subtitles in, in that language’s own word for it', () => {
+    const names = {
+      'TR | Altyazılı': '',
+      'TR | ALTYAZILI FILMLER': '',
+      'TR | Türkçe Altyazı': '',
+      'TR | Alt Yazılı': '',
+      'TR | Alt Yazı': '',
+      // Capitals without their dots, and a keyboard without the dotless one.
+      'TR | ALTYAZI': '',
+      'TR | Altyazili': '',
+      'TR | ALT YAZI': '',
+      'TR | ALT YAZILI': '',
+      'AR | Altyazılı': '',
+      'FR | Altyazılı': '',
+      'Spain | Subtituladas': '',
+      'LAT | Películas con subtítulos': '',
+      'Spain | VOSE': '',
+      'GERMANY | Untertitel': '',
+      'GERMANY | OmU': '',
+      'NL | Ondertiteld': '',
+      'Italy | Sottotitolati': '',
+      'PT | Legendado': '',
+      'RO | Subtitrate': '',
+      'Albania | Filma me titra': '',
+      'Poland | Z napisami': '',
+      'CZ | S titulky': '',
+      'HU | Feliratos': '',
+      'SERBIA | Titlovano': '',
+      'Croatia | Filmovi s prijevodom': '',
+      'Sweden | Textade': '',
+      'RU | С субтитрами': '',
+      'GR | ΥΠΟΤΙΤΛΙΣΜΕΝΑ': '',
+      'IR | زیرنویس فارسی': '',
+      'Israel | כתוביות': '',
+      // The people still says where they were made.
+      'TR | Korean Altyazılı': 'asian',
+      'AR | Turkish Subtitled': 'turkish',
+      'GERMANY | Korean Untertitel': 'asian',
+      // "Other" is many languages: with subtitles in one of them, it may be of another.
+      'GERMANY | Italian OmU': 'other',
+      'NL | Italian Ondertiteld': 'other',
+      'Italian Napisy': 'other',
+      // One people is like another here, the subtitles' own too.
+      'Poland | Polish Napisy': 'other',
+      // Of one that says no language, nothing says who reads it.
+      'TR | Subtitled': 'turkish',
+    };
+    expect(read(names)).toEqual(names);
+    expect(countriesIn(names).filter((name) => said(name) === '')).toEqual([]);
+    // Another list of the title doesn't bring it back.
+    const lists = ['TR | Altyazılı', 'TR | ACTION'].map((name) => originOfList(name, 'movie'));
     expect(originAmong(lists, ['other']).groups).toEqual([]);
   });
 
@@ -267,6 +330,15 @@ describe('the lists of a title, and its own name (K9)', () => {
     expect(among([])).toBe('');
   });
 
+  it('a list with subtitles, or dubbed, in one language of “other” leaves it the others', () => {
+    for (const name of ['PL | Napisy', 'GERMANY | Synchronisiert', 'IR | دوبله فارسی']) {
+      expect(among([name])).toBe('');
+      expect(among([name, 'IT | Film'])).toBe('other');
+      expect(among([name, 'FR | Italian'], 'sub')).toBe('other');
+      expect(among([name, 'AR | ACTION'], 'ar')).toBe('');
+    }
+  });
+
   it('one list that says subtitled, dubbed or foreign, or its name, keeps it out of Arabic', () => {
     expect(among(['AR | Egyptian', 'AR | Subtitled'], 'ar', 'sub')).toBe('');
     expect(among(['AR | ACTION'], 'ar', 'dub-ar')).toBe('');
@@ -319,6 +391,11 @@ describe('whether the lists of a title may hold a film made there (K15)', () => 
     expect(held('FR | VOSTFR')).toEqual(['en', 'tr', 'sv']);
     expect(held('أفلام أجنبية')).toEqual(['fr', 'en', 'tr', 'sv']);
     expect(held('AR | مسلسلات تركية مدبلجة')).toEqual(['tr']);
+    // In one language of "other", and so of any other of them.
+    expect(held('PL | Napisy')).toEqual(['en', 'tr', 'sv']);
+    expect(held('GERMANY | Synchronisiert')).toEqual(['fr', 'en', 'tr', 'sv']);
+    expect(held('GERMANY | Italian OmU')).toEqual(['sv']);
+    expect(held('TR | ALTYAZI')).toEqual(['en', 'sv']);
   });
 
   it('nobody can say when the lists say nothing, or TMDB no language', () => {
