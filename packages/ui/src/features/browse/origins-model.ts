@@ -31,6 +31,7 @@ import {
   isFiltered,
   isTop,
   NO_FILTERS,
+  originOf,
   type OriginNames,
 } from './origins-words.ts';
 import { createSalonModel, type SalonModelDeps } from './salon-model.ts';
@@ -218,7 +219,7 @@ function sayOf(
   poster?: number,
 ) => typeof words {
   return (words, poster) => {
-    const origin = (model.selected.get() as SalonRailEntry | null)?.origin?.entry;
+    const origin = originOf(model.selected.get());
     const now = railOf(visit);
     if (origin === undefined || now === null) return words;
     const { t, format } = ctx.i18n.translator.get();
@@ -305,6 +306,9 @@ export function createOriginsModel(
   });
   const say = sayOf(names, model, visit, ctx);
   const openId = (): string | undefined => railOf(visit)?.open.id;
+  /** The rail, while what is open is of it: what it says of its open entry says nothing of Favourites. */
+  const ruling = (): OriginRail | null =>
+    originOf(model.selected.get()) === undefined ? null : railOf(visit);
   return {
     ...model,
     // Under Favourites too: Back finds the language that was open behind them.
@@ -318,19 +322,19 @@ export function createOriginsModel(
       hold(id) {
         const rows = model.rail.get();
         const row = rows.s === 'ready' ? rows.shown.find((each) => each.id === id) : undefined;
-        if ((row as SalonRailEntry | undefined)?.origin === undefined) return false;
+        if (originOf(row) === undefined) return false;
         if (model.selected.get()?.id !== id) model.select(id);
         filter();
         return true;
       },
       sorting() {
-        const now = railOf(visit);
+        const now = ruling();
         return now !== null && isBeingSorted(now) ? names.say().sorting : null;
       },
       ...(page && { page }),
       away: () => names.say().away,
       empty() {
-        const now = railOf(visit);
+        const now = ruling();
         if (now === null) return null;
         const words = names.say();
         const { t } = ctx.i18n.translator.get();

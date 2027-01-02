@@ -19,7 +19,14 @@ import frame from '../live/frame.module.css';
 import { themeName } from '../live/salon-words.ts';
 import type { PageHost } from './origins-model.ts';
 import styles from './origins-page.module.css';
-import { isByLanguage, isCountry, isFiltered, NO_FILTERS, RATINGS } from './origins-words.ts';
+import {
+  isByLanguage,
+  isCountry,
+  isFiltered,
+  NO_FILTERS,
+  originOf,
+  RATINGS,
+} from './origins-words.ts';
 import { isWhole, useReading } from './rules.tsx';
 
 const KEY = [FOCUS_RING_CLASSES.ring, INTERACTION_CLASSES.control];
@@ -192,13 +199,14 @@ function Choices(props: {
   );
 }
 
-/** "See the 38 films", once that is a total; it closes the sheet. */
+/** "See the 38 films", once that is a total of what the filters give; it closes the sheet. */
 function SeeKey({ model, names, close }: PageHost & { readonly close: () => void }) {
   const { format } = useTranslator();
   const list = useStore(model.list);
   const { length } = useStore(model.items);
   useReading(model);
-  const isTotal = list.s === 'ready' && length > 0 && isWhole(model);
+  const isRuled = originOf(useStore(model.selected)) !== undefined;
+  const isTotal = isRuled && list.s === 'ready' && length > 0 && isWhole(model);
   return (
     <Button
       id={`${FILTERS}.see`}

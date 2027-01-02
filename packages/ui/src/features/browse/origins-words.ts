@@ -4,12 +4,17 @@
 // are called is here too, whole and as the rail shortens it.
 import type { OriginEntry, OriginFilters, OriginPlace } from '@salon/core/app';
 import type { I18n, Translator } from '../../i18n/types.ts';
+import type { SalonRailEntry } from '../live/salon-rail.ts';
 import { shortName, themeName } from '../live/salon-words.ts';
 import type { BrowseKind } from './types.ts';
 
 /** A language, or a country of one. */
 export const isCountry = (place: OriginPlace): place is Extract<OriginPlace, `ar/${string}`> =>
   place.startsWith('ar/');
+
+/** What a row of the rail opens; undefined: Favourites, which no filter rules, and the last row. */
+export const originOf = (row: unknown): OriginEntry | undefined =>
+  (row as SalonRailEntry | null | undefined)?.origin?.entry;
 
 /** The Top 500: of every language, and its titles have a place in it. */
 export const isTop = ({ place, row }: Pick<OriginEntry, 'place' | 'row'>): boolean =>

@@ -177,6 +177,16 @@ describe('which language', () => {
     await tap(list()[3]);
     expect(b.heading()).toBe('Arabic · Tunisia · 80 films');
   });
+
+  it('the laptop: Left opens them too, the countries in sight there as well', async () => {
+    const b = await start(answered(), LAPTOP);
+    for (const action of ['left', 'left'] as const) {
+      b.press(action);
+      await settle();
+    }
+    const list = [...b.host.querySelectorAll('[data-focus-id$="/languages-list"] button')];
+    expect(list.slice(0, 4).map(words)).toEqual(['All languages', 'Arabic', 'Egypt', 'Tunisia']);
+  });
 });
 
 describe('which year', () => {
@@ -378,6 +388,56 @@ describe('the filters', () => {
     expect(words(title(b) as HTMLElement)).toBe('Arabic');
   });
 
+  it.each([
+    ['the phone', PHONE],
+    ['the Fold', FOLD],
+    ['the laptop', LAPTOP],
+  ] as const)(
+    '%s: Favourites is ruled by none: none is said there, and the sheet counts none',
+    async (_, look) => {
+      const fake = answered({ facts: { filters: of(['action'], 8) } });
+      fake.salon.setTitles('movie/from/ar/all action 8', titlesOf(FILMS));
+      const b = await start(fake, look, starred());
+      const keys = (): string[] =>
+        [...b.host.querySelectorAll('button')].map(nameOf).filter((each) => /filter/i.test(each));
+      const on = ['Filters: action, rated 8+'];
+      const crosses = ['Remove the filter action', 'Remove the filter rated 8+'];
+      expect(keys().sort()).toEqual(look === PHONE ? [...on, ...crosses] : on);
+      // As its chip, or its row, does.
+      const first = [...b.host.querySelectorAll<HTMLElement>('button')].find(
+        (each) => words(each) === 'Favourites',
+      );
+      if (first === undefined) await tap(slotKey(b, 'All years'));
+      await tap(first ?? b.rows().find((each) => words(each) === 'Favourites'));
+      expect(b.heading()).toBe('Favourites · 1 film');
+      expect(keys()).toEqual(['Filters']);
+      await tap(slotKey(b, 'Filters') ?? beside(b) ?? b.select('Filters'));
+      // Those of the entry behind them: a choice opens it.
+      expect(pressed()).toEqual(['8 and more', 'Action']);
+      expect(words(inSheet().slice(-1)[0] as HTMLElement)).toBe('See the films');
+      await tapIn('7 and more');
+      expect(b.heading()).toMatch(/^Arabic/);
+      expect(fake.filtered).toEqual([of(['action'], 7)]);
+    },
+  );
+
+  it('the Top 500: a cross takes its own off, and stays there', async () => {
+    const fake = answered({ facts: { filters: of(['action'], 8, 'fr') } });
+    const top = fake.id('all', 'best');
+    for (const on of ['action 8 fr', '8 fr', 'fr', '']) {
+      fake.salon.setTitles(`${top} ${on}`.trim(), titlesOf(FILMS));
+    }
+    const b = await start(fake);
+    await tap(chips(b).find((each) => words(each) === 'Top 500'));
+    expect(within(b, '/on').map(words)).toEqual(['Action', 'Rated 8+', 'In French']);
+    for (const left of [['Rated 8+', 'In French'], ['In French'], []]) {
+      await tap(within(b, '/on')[0]);
+      expect(within(b, '/on').map(words)).toEqual(left);
+      expect(b.heading()).toBe('Top 500 · 80 films');
+    }
+    expect(fake.filtered).toEqual([of([], 8, 'fr'), of([], null, 'fr'), of([])]);
+  });
+
   it('nothing with them: the sentence, and its key that clears them', async () => {
     const fake = answered({ facts: { filters: of(['comedy']) } });
     fake.salon.setTitles('movie/from/ar/all comedy', titlesOf([]));
@@ -420,6 +480,14 @@ describe('the rest', () => {
     const b = await start(answered({ start: 'undated', facts: { isSorting: true } }), LAPTOP);
     const wall = [...b.host.querySelectorAll('[data-focus-id$="/wall/says"] > *')].map(words);
     expect(wall.slice(0, 2)).toEqual(['Arabic · Year not known', '80 films · still sorting']);
+  });
+
+  it('the laptop’s wall: Favourites is never being sorted, whatever is open behind them', async () => {
+    const fake = answered({ start: 'undated', facts: { isSorting: true } });
+    const b = await start(fake, LAPTOP, starred());
+    await tap(b.rows().find((each) => words(each) === 'Favourites'));
+    const wall = [...b.host.querySelectorAll('[data-focus-id$="/wall/says"] > *')].map(words);
+    expect(wall.slice(0, 2)).toEqual(['Favourites', '1 film']);
   });
 
   it('another look chosen in Settings: the same rail, at the same year', async () => {

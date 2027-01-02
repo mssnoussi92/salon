@@ -62,6 +62,8 @@ export interface GroupedLiveSlot {
    * server knows where films were made, or did the last time. Never rejects.
    */
   readonly salonTitles: () => Promise<SalonTitlesParts | null>;
+  /** They would be there when asked now: with one saved account, the home server says that it has the years. */
+  readonly offersSalonTitles: () => boolean;
   /** Salon's own categories, as chosen. */
   readonly choices: {
     /** For Settings: null with one saved account, or when it didn't load. Never rejects. */
@@ -238,6 +240,7 @@ export function createGroupedLiveSlot(
     languages: () => made().then((each) => each?.languages ?? null),
     across: { load: made, loaded, missing: () => parts === null && several() },
     salonTitles: () => salonTitles.get(true),
+    offersSalonTitles: () => several() || deps.salon.offersOrigins(),
     choices: { get: choices, reload: async () => (await choosing)?.load() },
     dispose() {
       disposed = true;

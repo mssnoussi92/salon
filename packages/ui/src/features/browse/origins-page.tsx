@@ -8,7 +8,6 @@
 // - Which genre, rating and language: the filters' key, at the start of the chips; beside the title on a wide
 //   screen; before Sort on the laptop. On the phone each one that is on is a chip under the title, and a tap
 //   takes it off.
-import type { OriginEntry } from '@salon/core/app';
 import { useMemo } from 'preact/hooks';
 import { Select } from '../../components/choice.tsx';
 import { cx, useControl } from '../../components/control.ts';
@@ -22,15 +21,11 @@ import { useCategorySheet } from '../live/categories.tsx';
 import { CategoryChips, OpenKey, RoundKey } from '../live/chips.tsx';
 import { useCategoryName } from '../live/entries.ts';
 import { isFavourites } from '../live/lists.ts';
-import type { SalonRailEntry } from '../live/salon-rail.ts';
 import type { OriginsPage } from './browse-view.ts';
 import type { PageHost } from './origins-model.ts';
 import styles from './origins-page.module.css';
-import { inside, isTop, type FilterWords } from './origins-words.ts';
+import { inside, isTop, originOf, type FilterWords } from './origins-words.ts';
 import { useFiltersSheet, useLanguagesSheet, useRail } from './page-sheets.tsx';
-
-const originOf = (row: unknown): OriginEntry | undefined =>
-  (row as SalonRailEntry | null)?.origin?.entry;
 
 /** One that is on: its words, and the cross that says what a tap does. */
 function OnChip(props: {
@@ -58,11 +53,12 @@ function OnChip(props: {
 export function createPage(host: PageHost): OriginsPage {
   const { ctx, names, visit, model, apply } = host;
 
-  /** The filters that rule what is open, in words. */
+  /** The filters that rule what is open, in words: none rules Favourites. */
   function useOn(): FilterWords | null {
     const { t } = useTranslator();
     const rail = useRail(visit);
-    return rail === null ? null : names.filters(rail.filters, rail.open.place, t);
+    const isOfRail = originOf(useStore(model.selected)) !== undefined;
+    return rail === null || !isOfRail ? null : names.filters(rail.filters, rail.open.place, t);
   }
 
   return {

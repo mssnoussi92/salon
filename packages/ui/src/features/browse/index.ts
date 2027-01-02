@@ -74,10 +74,10 @@ export function browseFeature(section: BrowseSection, deps: BrowseDeps): Feature
     touchLight: 'section',
     ...screen,
     // The screen was loaded with one account, and another came since: their model is still to load. Or the
-    // home server has sorted the films since.
+    // home server has sorted the films since. Else what is loaded is drawn at once, Back's place too.
     stale: (ctx: AppContext) =>
       screen.stale(ctx) ||
-      salon === null ||
+      (salon === null && deps.offersSalon?.() === true) ||
       ((ctx.services.across?.loaded() ?? null) !== null && several.views.get() === null),
   } as const;
   return {

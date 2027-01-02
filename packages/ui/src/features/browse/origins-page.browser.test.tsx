@@ -224,6 +224,21 @@ it.each(PHONES)('$width, $locale: with all in sight nothing is faded', async (o)
   expect(document.querySelector('[data-more]')).toBeNull();
 });
 
+it.each(LAPTOPS)(
+  '$width × $height, $locale: with all in sight nothing is faded for the keyboard either, to the last one',
+  async (o) => {
+    const { b } = await opened(o);
+    await tap(byId('/filters'));
+    const last = choices().slice(-1)[0];
+    for (let i = 0; i < 20 && document.activeElement !== last; i += 1) {
+      b.press('down');
+      await atRest();
+      expect(document.querySelector('[data-more]')).toBeNull();
+    }
+    expect(document.activeElement).toBe(last);
+  },
+);
+
 it.each([...PHONES, ...WIDE])(
   '$width × $height, $locale: the languages open with theirs in sight',
   async (o) => {

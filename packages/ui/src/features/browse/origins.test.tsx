@@ -1541,10 +1541,31 @@ describe('leaving and coming back', () => {
 });
 
 describe('who has it', () => {
-  it('with one account it is asked for again at each opening, until it is there', async () => {
+  it.each(['tv', 'touch', 'desktop'] as const)(
+    'one account, %s, and a home server without the years: Back finds the screen there at once',
+    async (uiMode) => {
+      const ask = vi.fn(() => Promise.resolve(null));
+      const catalogue = fakeCatalogue();
+      catalogue.categories.mockResolvedValue(cached(categories(3)));
+      catalogue.items.mockResolvedValue(cached(films(4)));
+      const b = await startBrowse({ uiMode, catalogue, salon: ask, offersSalon: () => false });
+      expect(b.heading()).toBe('Category 1 · 4 films');
+      await b.open('/settings');
+      sync(() => void b.shell.context.navigation.back());
+      // In the same turn: the page isn't empty while something is asked for.
+      expect(b.host.querySelector('main section')).not.toBeNull();
+      expect(b.host.querySelector('[aria-busy="true"]')).toBeNull();
+      await settle();
+      expect(b.heading()).toBe('Category 1 · 4 films');
+      expect(ask).toHaveBeenCalledOnce();
+    },
+  );
+
+  it('with one account it is asked for again once the home server has the years', async () => {
     const { salon } = answered({ across: together({ accounts: [MONDAY] }) });
     const ask = vi.fn<() => Promise<typeof salon | null>>();
     ask.mockResolvedValue(null);
+    const offers = vi.fn(() => false);
     const catalogue = fakeCatalogue();
     catalogue.categories.mockResolvedValue(cached(categories(3)));
     catalogue.items.mockResolvedValue(cached(films(4)));
@@ -1552,11 +1573,13 @@ describe('who has it', () => {
       uiMode: 'tv',
       catalogue,
       salon: ask,
+      offersSalon: offers,
       sections: [MOVIES, SERIES],
     });
     expect(ask).toHaveBeenCalledOnce();
     expect(b.heading()).toBe('Category 1 · 4 films');
     // The home server has sorted them since.
+    offers.mockReturnValue(true);
     ask.mockResolvedValue(salon);
     await b.open('/series');
     await b.open('/movies');

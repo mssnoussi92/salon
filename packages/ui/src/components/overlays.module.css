@@ -174,6 +174,9 @@
 /* What is under it stands right under a few lines too, not at the end of a sheet as high as the screen. */
 .overFoot {
   flex: 0 1 auto;
+
+  /* The focus frame of the last line stands under it, and isn't more to come. */
+  padding-block-end: var(--space-2);
 }
 
 /* More is under the foot: only how opaque the mask is counts, not its colour. */

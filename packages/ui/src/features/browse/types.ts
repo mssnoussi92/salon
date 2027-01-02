@@ -163,6 +163,11 @@ export interface BrowseDeps {
    * load; the providers' lists alone are then there.
    */
   readonly salon?: () => Promise<SalonTitleLists | null>;
+  /**
+   * Whether it would be there when asked again, without asking: read each time Movies or Series opens with no
+   * such categories. Absent: no.
+   */
+  readonly offersSalon?: () => boolean;
 }
 
 /**
