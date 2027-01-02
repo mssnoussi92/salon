@@ -41,6 +41,18 @@ export interface MatchRules {
    * markers, and become language facts.
    */
   readonly versionWords: readonly string[];
+  /**
+   * Two words that say a quality together (`full hd`). One that isn't a quality word by itself goes only
+   * when another title word is left: `Ultra HD` may be a film called `Ultra`.
+   */
+  readonly qualityPairs: readonly string[];
+  /** More of them for a channel (CHORE-NAMES-21): in a film's title they may be the title itself. */
+  readonly live: {
+    readonly qualityWords: readonly string[];
+    readonly qualityPairs: readonly string[];
+    /** At the end of the name, or beside another quality word, when another title word is left. */
+    readonly lastWords: readonly string[];
+  };
   /** A 4-digit word from `yearMin` to `yearMax` may be a film's or a series' year. */
   readonly yearMin: number;
   readonly yearMax: number;
@@ -82,8 +94,8 @@ export type CategoryKeyOf = (
 export interface ItemMatchFacts {
   readonly kind: ItemKind;
   /**
-   * The title words in order, joined by one space: the folded raw name without a leading prefix
-   * code, the classifier's markers, the quality and version words and (films, series) the year.
+   * The title words in order, joined by one space: the folded raw name, its styled letters as plain ones
+   * (`ᴴᴰ` is `HD`), without a leading prefix code, the classifier's markers, the quality and version words and (films, series) the year.
    * Digits stay words: `Channel 1` and `Channel 2` differ, so do `Channel A +1` and `Channel A`.
    * A heading among the channels starts with `# `, so it is no channel's copy (CHORE-NAMES-20).
    */

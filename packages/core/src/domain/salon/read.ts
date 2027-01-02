@@ -12,7 +12,7 @@
 import { ADULT_KEYWORD_RULES, isAdultCategory } from '../adult/index.ts';
 import type { CatalogueKind, LangTag } from '../catalogue.ts';
 import { classifyCategory, saysNotArabic } from '../language/classify.ts';
-import { withPlainLetters } from '../language/plain-letters.ts';
+import { withPlainMarks } from '../language/plain-letters.ts';
 import { CONTENT_LANGUAGE_RULES } from '../language/rules.ts';
 import { MATCH_RULES } from '../matching/rules.ts';
 import { GENRE_RULES } from '../smart/genre-rules.ts';
@@ -239,18 +239,6 @@ function yearsOf(words: readonly string[]): readonly number[] {
 
 /** A number says nothing, and nor does a letter alone: `d’action`, `Kid’s`, `H.265`. */
 const isWord = (word: string): boolean => word.length > 1 && !NUMBER.test(word);
-
-/** Raised letters and digits: with those, `⁴ᴷ` is one word. `withPlainLetters` has no digits. */
-const RAISED =
-  /[\u00B2\u00B3\u00B9\u02B0-\u02B8\u02E0-\u02E4\u1D2C-\u1D6A\u1D9B-\u1DBF\u2070-\u207F\u2C7D]+/g;
-
-/**
- * The name with its styled letters and digits as plain ones, as the language rules read it; each
- * raised run is a word of its own (`Example⁴ᴷ` is "Example 4K"). Raised ones first: some of them are
- * small capitals once plain (`ⱽᶦˢᶦᵒⁿ`).
- */
-const withPlainMarks = (name: string): string =>
-  withPlainLetters(name.replace(RAISED, (run) => ` ${run.normalize('NFKC')} `));
 
 const NOTHING_LEFT = { matched: [], unclaimed: [] };
 

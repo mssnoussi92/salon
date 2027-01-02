@@ -278,6 +278,31 @@ describe('rowsOf (ADR-0020 §2.3, §4.6)', () => {
   });
 });
 
+describe('the qualities of a channel (CHORE-NAMES-21)', () => {
+  it('two qualities of one account are two sources of one row: none is lost, each keeps its name', () => {
+    const names = [
+      'Example Club',
+      'Example Club ᴴᴰ',
+      'Example Club 1080',
+      'Example Club 2 FULL HD',
+    ];
+    const rows = rowsOf([
+      itemsOf(1, 'live', 'Example', named(...names)),
+      itemsOf(
+        2,
+        'live',
+        'Example',
+        named('EXAMPLE CLUB RAW', 'Example Club VIP', 'Example Club 2'),
+      ),
+    ]);
+    expect(rows.map(({ sources }) => sources.map(({ item }) => item.name))).toEqual([
+      ['Example Club', 'Example Club ᴴᴰ', 'Example Club 1080', 'EXAMPLE CLUB RAW'],
+      ['Example Club 2 FULL HD', 'Example Club 2'],
+      ['Example Club VIP'],
+    ]);
+  });
+});
+
 describe('the headings that a provider sells as channels (CHORE-NAMES-20)', () => {
   it('a heading is no copy of the channel it names; the same one of two accounts is one row', () => {
     const rows = rowsOf([

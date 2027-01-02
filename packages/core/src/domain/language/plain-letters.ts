@@ -9,6 +9,9 @@ const THEIR_LETTERS = 'ABCDEFGHIJKLMNOPRSTUVWYZF';
 
 const SMALL_CAPITAL = new RegExp(`[${SMALL_CAPITALS}]`, 'g');
 const RAISED = /[\u02B0-\u02B8\u02E0-\u02E4\u1D2C-\u1D6A\u1D9B-\u1DBF\u2071\u207F\u2C7D]+/g;
+/** With the raised digits and `⁺`. */
+const RAISED_MARKS =
+  /[\u00B2\u00B3\u00B9\u02B0-\u02B8\u02E0-\u02E4\u1D2C-\u1D6A\u1D9B-\u1DBF\u2070-\u207F\u2C7D]+/g;
 /** Those that Unicode says are the letter in another style. */
 const COMPATIBLE =
   /(?:\uD835[\uDC00-\uDFFF]|[\u24B6-\u24E9\uFF10-\uFF19\uFF21-\uFF3A\uFF41-\uFF5A])+/g;
@@ -41,3 +44,13 @@ export function withPlainLetters(name: string): string {
       )
   );
 }
+
+/**
+ * The same with the raised digits, which `withPlainLetters` leaves: with those, `⁴ᴷ` is one word. Each
+ * raised run is a word of its own (`Example⁴ᴷ` is `Example 4K`). Raised ones first: some of them are
+ * small capitals once plain (`ⱽᶦˢᶦᵒⁿ`).
+ */
+export const withPlainMarks = (name: string): string =>
+  NON_ASCII.test(name)
+    ? withPlainLetters(name.replace(RAISED_MARKS, (run) => ` ${plain(run)} `))
+    : name;

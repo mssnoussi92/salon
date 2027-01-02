@@ -148,6 +148,7 @@ describe('the version of a stored list', () => {
       adult: ADULT_KEYWORD_RULES.dataVersion,
       genres: GENRE_RULES.dataVersion,
       marks: MATCH_RULES.dataVersion,
-    }).toEqual({ adult: 1, genres: 1, marks: 2 });
+      // Version 3 added the words of a channel's name, which the reader doesn't read.
+    }).toEqual({ adult: 1, genres: 1, marks: 3 });
   });
 });

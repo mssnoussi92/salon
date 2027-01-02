@@ -2,7 +2,7 @@
 // left out. Every name is invented (ADR-0001).
 import { describe, expect, it, vi } from 'vitest';
 import type { CatalogueKind, ItemSummary } from '../domain/index.ts';
-import { cleanTitle, foldWords, itemTitleOf } from '../domain/index.ts';
+import { cleanTitle, foldWords, itemFactsOf, itemTitleOf } from '../domain/index.ts';
 import { NAME_CASES } from '../domain/text/clean-title.names.ts';
 import type { SearchRequest } from '../ports/index.ts';
 import {
@@ -218,6 +218,14 @@ describe('what a channel is found by', () => {
   it('wants every word typed: a tag tells two copies of a channel apart', () => {
     expect(find('brivo tena 4k')).toEqual([]);
     expect(find('nova brivo fr')).toEqual([]);
+  });
+
+  it('a copy is asked for by the name without its quality, and finds the others however theirs is written (CHORE-NAMES-21)', () => {
+    const copies = ['Brivo Tena', 'FR: Brivo Tenaᶠᴴᴰ', 'Brivo Tena ᴴᴰ', 'Brivo Tena 1080 RAW'];
+    for (const name of copies) {
+      const key = itemFactsOf({ kind: 'live', name }, [])?.key ?? '';
+      expect(among('live', copies)(key).sort(), name).toEqual([...copies].sort());
+    }
   });
 
   it('ranks by the name without them', () => {
