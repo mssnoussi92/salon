@@ -312,8 +312,37 @@ describe('together: the screens show every taking-part account (§4.1, §9.7, §
   it('G2: two saved accounts of which only one takes part: the account in use’s screens', async () => {
     const t = await setup([{ n: 1 }, { n: 2, status: EXPIRED }]);
     expect(t.view.together.get()).toBe(false);
-    const u = await setup([{ n: 1, status: BANNED }, { n: 2 }]);
-    expect(u.view.together.get()).toBe(false);
+  });
+
+  it('G2b: the one that takes part isn’t the one in use, which has ended: its screens, as with two left; not under one, nor with nobody left', async () => {
+    const t = await setup([{ n: 1 }, { n: 2 }, { n: 3, status: BANNED }], 2);
+    const seen: boolean[] = [];
+    t.view.together.subscribe((v) => seen.push(v));
+    t.session.answer(2, EXPIRED);
+    expect(t.view.takingPart.get().map(nameOf)).toEqual(['1']);
+    expect(t.view.together.get()).toBe(true);
+    // Renewed: nothing changes for the screens either.
+    t.session.answer(2, LATER);
+    expect(seen).toEqual([]);
+    t.session.answer(2, EXPIRED);
+    await t.view.setView('one');
+    expect(t.view.together.get()).toBe(false);
+    await t.view.setView('all');
+    t.session.answer(1, EXPIRED);
+    expect(t.view.together.get()).toBe(false);
+  });
+
+  it('G2c: nobody in use for a moment, during a switch: one alone isn’t together for it', async () => {
+    const t = await setup([{ n: 1 }, { n: 2, status: EXPIRED }]);
+    t.session.save([{ n: 1 }, { n: 2, status: EXPIRED }], null);
+    expect(t.view.takingPart.get().map(nameOf)).toEqual(['1']);
+    expect(t.view.together.get()).toBe(false);
+  });
+
+  it('G2d: a record of the one that is left plays from it; one of the ended account’s own server plays from nobody', async () => {
+    const t = await setup([{ n: 1 }, { n: 2, status: EXPIRED }], 2);
+    expect(t.view.playsFrom(t.library(1))).toBe(t.id(1));
+    expect(t.view.playsFrom(t.library(2))).toBeNull();
   });
 
   it("G3: two or more taking part: together under 'all', not under 'one'; it follows the view and the statuses", async () => {

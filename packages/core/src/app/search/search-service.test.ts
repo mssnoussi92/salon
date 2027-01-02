@@ -3,7 +3,7 @@
 // worker's search: server/companion/dev/search.test.ts.
 import { describe, expect, it } from 'vitest';
 import { fail, type Account, type ErrorCode, type LibraryKey } from '../../domain/index.ts';
-import { EXPIRED, logged } from '../sources/accounts-view.test-support.ts';
+import { EXPIRED, LATER, logged } from '../sources/accounts-view.test-support.ts';
 import { afterStopped } from './builds.ts';
 import { SEARCH_LIMITS } from './limits.ts';
 import {
@@ -475,6 +475,30 @@ describe('several accounts, one list', () => {
     expect(t.asked()).toEqual(['index 1 channel a']);
     expect(shown(t.visit.view.get().cards.live)).toEqual(['Channel A 1', 'Channel A HD 1']);
     expect(t.told).toEqual(['follow 2 3', 'follow 1']);
+  });
+
+  it('S11b the account in use has ended and one other is left: that one is searched, HD and 4K two cards (US-71 AC12)', async () => {
+    const t = opened({ accounts: [{ n: 1, status: EXPIRED }, { n: 2 }] });
+    for (const n of [1, 2]) {
+      t.at(n).titles = ['Brivo (2020)', 'Brivo 4K (2020)'].map((name, i) =>
+        title('movie', String(i), name),
+      );
+      t.at(n).titles.push(title('live', '5', 'Brivo'));
+    }
+    // Whatever "Live TV from every account" says: its channels are the only ones there are.
+    t.isGrouped.set(false);
+    await t.search('brivo');
+    expect(t.asked()).toEqual(['index 2 brivo']);
+    const { live, movie } = t.visit.view.get().cards;
+    expect(live.map(({ sources }) => sources.length)).toEqual([1]);
+    expect(movie.map(({ sources }) => sources.length)).toEqual([1, 1]);
+    // Ended while the search is open, it is the same; renewed, it is searched with the other.
+    t.status(1, LATER);
+    await t.run(ANSWERED);
+    expect(t.asked()).toEqual(['index 1 brivo', 'index 2 brivo']);
+    t.status(1, EXPIRED);
+    await t.run(ANSWERED);
+    expect(t.asked()).toEqual(['index 2 brivo']);
   });
 
   it('S12 channels of the other accounts only while Live TV shows them', async () => {
