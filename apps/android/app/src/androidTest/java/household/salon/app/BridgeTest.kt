@@ -168,10 +168,9 @@ class BridgeTest : InTheApp() {
     }
 
     private fun whoTakesKeys(): String {
-        val windows = shell("dumpsys window").lines().filter { it.contains("mCurrentFocus=") }
         val about = Regex("mInputShown=|mCurId=|mServedView=")
         val keyboard = shell("dumpsys input_method").lines().filter { about.containsMatchIn(it) }
-        return (windows + keyboard).joinToString(" ") { it.trim().take(200) }
+        return "${whoHasTheFocus()} ${keyboard.joinToString(" ") { it.trim().take(200) }}"
     }
 
     @Test
