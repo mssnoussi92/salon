@@ -28,6 +28,9 @@ afterEach(() => {
   window.scrollTo(0, 0);
 });
 
+/** As long as the name that an account gets by itself: its server, partly hidden, and the day. */
+const ORDINARY = 'pro••• 2027-01-02';
+
 const WORDS: readonly Words[] = ['fr-FR', 'en-GB', 'pseudo'];
 
 /** The whole box shows: inside the window, and not under the slot that floats over the page's foot. */
@@ -97,7 +100,7 @@ for (const [, width, height] of SCREENS.filter(([mode]) => mode === 'touch')) {
         const r = await startReceive({ uiMode: 'touch', locale });
         sync(() =>
           r.receiver.receive([
-            row(1),
+            row(1, { nickname: ORDINARY }),
             row(2, { nickname: 'Living room backup with a long name' }),
             row(3, { result: 'no-answer' }),
             row(4, { result: 'refused', ticked: false, canKeep: false }),
@@ -106,6 +109,10 @@ for (const [, width, height] of SCREENS.filter(([mode]) => mode === 'touch')) {
         );
         await atRest();
         expectFits();
+        // A name of an ordinary length is whole, beside the slot of a phone on its side too.
+        const name = document.querySelector('main [role="checkbox"] [dir="auto"]');
+        expect(name?.textContent).toBe(ORDINARY);
+        expect(name?.scrollWidth).toBeLessThanOrEqual((name?.clientWidth ?? 0) + 1);
         const keep = document.querySelector('[data-focus-id$="/slot"]');
         expectSeen(keep, 'Keep');
         const again = document.querySelector('[data-focus-id$="/checkagain"]');

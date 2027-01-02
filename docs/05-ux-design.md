@@ -948,7 +948,7 @@ Accounts that come from the phone don't use this card: they have their own list,
 - **The usual case is one phone:** its browser has the accounts, and the app beside it has none. So the page says where to type the code, with the names of our own screens, and the code is large enough to be remembered from one app to the next. **Type the details instead** is on the page; nothing is in the slot.
 - **The QR code** shows under the code on a tablet and the Fold opened, for another phone: a phone can't scan its own screen.
 - **The app is hidden while the code is typed.** The code stays the same as long as it is valid. Back in front, the app asks the home server at once, and what was sent is there. A code that expired meanwhile gives a new one by itself, without a word; one that expires in front of the person says so, as on the TV.
-- **The accounts received:** the page scrolls whole, with **Check again** at its end. **Keep ‹3› accounts** is in the slot; it waits there during the checks, and the page says why when nothing is ticked.
+- **The accounts received:** the page scrolls whole, with **Check again** at its end. A row is stacked, as in Accounts: the name and the result, the host and the end, then what Keep does. **Keep ‹3› accounts** is in the slot; it waits there during the checks, and the page says why when nothing is ticked.
 - **It always waits for Keep,** on a device without an account too: J11 is the TV's, where each press costs.
 
 | Where | English | Français |

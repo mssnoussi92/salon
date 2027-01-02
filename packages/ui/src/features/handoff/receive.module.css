@@ -343,6 +343,19 @@
   }
 }
 
+/* The same on touch whatever the width: beside the slot of a phone on its side, four columns cut the name. */
+:root[data-ui='touch'] .grid {
+  grid-template-areas:
+    'name result'
+    'host expiry'
+    'line line';
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+
+:root[data-ui='touch'] .result {
+  justify-content: flex-end;
+}
+
 /* On the TV's linen fill the second lines and the tick box take its ink, like the kit's rows (05 §2.8). */
 /* stylelint-disable selector-pseudo-class-no-unknown, selector-class-pattern -- `is-focused` is the focus engine's global class (FOCUS_CLASS in packages/focus), not a CSS Module class */
 :root[data-ui='tv'] .row:global(.is-focused) .host,
