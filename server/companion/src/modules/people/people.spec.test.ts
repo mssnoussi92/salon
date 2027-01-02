@@ -14,7 +14,7 @@ import { ask } from '../../test-support.ts';
 import { category, item } from '../search-index/index.test-support.ts';
 import { GAP_MS } from '../tmdb/client.ts';
 import { mockTmdb, type Invented, type InventedPerson } from '../tmdb/tmdb.test-support.ts';
-import { putTitles, startWithPeople, type WithPeople } from './people.test-support.ts';
+import { photoOf, putTitles, startWithPeople, type WithPeople } from './people.test-support.ts';
 
 const [MARCHELIN, NAMESAKE, SAMIR, STRANGER, GONE] = [1, 2, 3, 4, 5];
 const PEOPLE: readonly InventedPerson[] = [
@@ -102,7 +102,9 @@ async function setup(sorted: readonly number[] = [1, 2]) {
     const { status, body } = isGone ? { status: 404, body: {} } : say(url);
     res.writeHead(status).end(JSON.stringify(body));
   };
-  const running = await startWithPeople(folder, films);
+  const photo: RequestListener = (_req, res) =>
+    void (answer.isDatabaseSilent ? res.writeHead(500).end() : res.end(photoOf(9_000)));
+  const running = await startWithPeople(folder, films, { photo });
   test = running;
   const http: Pick<HttpTransport, 'send'> = {
     async send({ url, method = 'GET', headers = {}, body }) {
@@ -206,6 +208,7 @@ describe('what an error is about', () => {
     s.answer.isDatabaseSilent = true;
     expect(await s.statusOf(s.cast(1, '2'))).toBe(503);
     expect(await s.statusOf(s.people.person(person))).toBe(503);
+    expect(await s.statusOf(s.people.photo(person, 'row'))).toBe(503);
     expect(await s.statusOf(s.titles(1, filmsWith(person)))).toBe(503);
     // The other questions don't need it.
     expect(await s.statusOf(s.titles(1, filmsWith(person, { where: {} })))).toBe(200);
@@ -215,6 +218,7 @@ describe('what an error is about', () => {
     const s = await setup();
     const nobody = 'f'.repeat(32) as PersonId;
     expect(await s.statusOf(s.people.person(nobody))).toBe(404);
+    expect(await s.statusOf(s.people.photo(nobody, 'window'))).toBe(404);
     expect(await s.statusOf(s.titles(1, filmsWith(nobody)))).toBe(400);
   });
 
@@ -231,9 +235,10 @@ describe('what an error is about', () => {
 
   it('somebody without a photo: 404, as their name says already', async () => {
     const s = await setup();
-    const without = await s.namesake();
+    const [known, without] = [await s.samir(), await s.namesake()];
     expect(await s.people.person(without)).toMatchObject({ hasPhoto: false });
     expect(await s.statusOf(s.people.photo(without, 'row'))).toBe(404);
+    expect(await s.people.photo(known, 'row')).toMatchObject({ type: 'image/jpeg' });
   });
 });
 

@@ -29,7 +29,7 @@ There were two options. A "thick server" (a backend-for-frontend that proxies ev
    - the relay falls back to an external player
    - the catalogue cache falls back to loading from the provider
 4. **The static server and the companion are separate processes**, so a companion crash never stops the app loading.
-5. **Credentials reach the server only for a feature that needs them**, and they're held **in memory only** (OD-02 D-10). Storing them needs the owner's approval and an ADR (vault, Later).
+5. **Credentials reach the server only for a feature that needs them**, and they're held **in memory only** (OD-02 D-10). Storing them needed the owner's approval and an ADR: both are there for part 1 of [ADR-0025](0025-salon-anywhere.md) (OD-37). **Until its row 6 is delivered, in memory only holds.**
 
 ## Consequences
 - **Positive:**
@@ -55,3 +55,4 @@ There were two options. A "thick server" (a backend-for-frontend that proxies ev
 | Date | Change | Reference |
 |---|---|---|
 | 2026-12-07 | Status set to Accepted. Release slicing per the lean plan: v0.1 has no companion (Caddy only, `/api/*` → 404, treated as "no companion"); search index and handoff move to v0.2; sync, relay, catalogue cache, EPG and image proxy are Later. CT sizing now 2 cores / 1536 MB. The BFF alternative points to ADR-0018. | OD-02 D-4, D-10, D-14, OD-03, CTO M-8 |
+| 2027-01-02 | §5: a login may be stored on the home server, sealed, once row 6 of ADR-0025 is delivered (its part 1, accepted). §1 doesn't change: devices talk to the provider directly, and no video passes through the server. Part 2 of that ADR, which would change it, is only proposed. | OD-37; ADR-0025; AM-88 |

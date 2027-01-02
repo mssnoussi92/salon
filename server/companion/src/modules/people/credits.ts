@@ -20,9 +20,13 @@ export interface Player {
   readonly photo?: string;
 }
 
-export interface Somebody {
-  readonly name: string;
+/** Where somebody's photo is, as in `Player`. */
+export interface Face {
   readonly photo?: string;
+}
+
+export interface Somebody extends Face {
+  readonly name: string;
   /** The film database's numbers of all that they play in. */
   readonly titles: Readonly<Record<SmartKind, ReadonlySet<number>>>;
 }
@@ -34,7 +38,7 @@ const entriesOf = (value: unknown): readonly Entry[] =>
   Array.isArray(value) ? value.map(entryOf) : [];
 
 /** The only form that a photo's address is asked in: a name of letters and digits, and nothing else. */
-const photoOf = (value: unknown): { readonly photo?: string } =>
+const photoOf = (value: unknown): Face =>
   typeof value === 'string' && /^\/[A-Za-z0-9]{1,64}\.jpg$/.test(value) ? { photo: value } : {};
 
 const shortText = (value: unknown): string =>
@@ -104,4 +108,11 @@ export function somebodyOf(answer: unknown): Somebody | null | undefined {
     if (entry.media_type === 'tv' && !isGuest) titles.series.add(number);
   }
   return { name, ...photoOf(person.profile_path), titles };
+}
+
+/** Of `/person/{id}` alone. null: marked as adult, so nobody here. */
+export function faceOf(answer: unknown): Face | null | undefined {
+  const person = entryOf(answer);
+  if (shortText(person.name) === '') return undefined;
+  return person.adult === true ? null : photoOf(person.profile_path);
 }
