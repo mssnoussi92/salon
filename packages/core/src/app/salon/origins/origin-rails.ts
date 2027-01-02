@@ -104,7 +104,7 @@ interface Asked {
 type AskedFor = 'main' | 'sub' | 'dub-ar';
 
 interface Visit extends OriginRailVisit {
-  readonly accountsChanged: () => void;
+  readonly redraw: () => void;
 }
 
 const NO_LISTS: readonly NamedList[] = [];
@@ -131,7 +131,7 @@ export function createOriginRails(kind: SmartKind, deps: OriginRailsDeps): Origi
     saying: (group, themes) => rail.saying(group, themes),
     named: (id) => listNames.of(id, namesRead) ?? NO_LISTS,
   });
-  const visits = new Set<Visit & { readonly redraw: () => void }>();
+  const visits = new Set<Visit>();
   /** One set a kind, for as long as Salon runs. */
   let filters: OriginFilters = NO_FILTERS;
   /** How the last round ended, and who was asked. */
@@ -154,7 +154,7 @@ export function createOriginRails(kind: SmartKind, deps: OriginRailsDeps): Origi
     void Promise.resolve(hadYears.set(had)).catch(() => undefined);
   }
 
-  function visitOf(at: string | null): Visit & { readonly redraw: () => void } {
+  function visitOf(at: string | null): Visit {
     const state = writable<OriginRailState>({ s: 'asking' });
     let isOpen = true;
     let phase: OriginRailState['s'] = 'asking';
@@ -469,13 +469,14 @@ export function createOriginRails(kind: SmartKind, deps: OriginRailsDeps): Origi
       askOther([...all].flatMap(([by, { round }]) => (round.isOutdated() ? [by] : [])));
     }
 
+    function accountsChanged(): void {
+      if (!isOpen) return;
+      if (whoIsAsked() === who) progressed(true);
+      else start();
+    }
+
     const visit = {
       state,
-      accountsChanged() {
-        if (!isOpen) return;
-        if (whoIsAsked() === who) progressed(true);
-        else start();
-      },
       redraw: draw,
       hold(id: string) {
         const now = state.get();
@@ -523,9 +524,9 @@ export function createOriginRails(kind: SmartKind, deps: OriginRailsDeps): Origi
       },
     };
     const stops = [
-      asked.subscribe(visit.accountsChanged),
+      asked.subscribe(accountsChanged),
       // A replaced account keeps its ID.
-      deps.accounts.subscribe(visit.accountsChanged),
+      deps.accounts.subscribe(accountsChanged),
       capabilities.subscribe(begin),
       languages.onChanged(choicesChanged),
       choices.value.subscribe(() => progressed(true)),
