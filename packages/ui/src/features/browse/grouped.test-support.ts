@@ -302,6 +302,7 @@ export function together(
       return () => (on = false);
     },
   };
+  const takingPart = writable(accounts.map(({ id }) => id));
   const titleCards = createTitleCards({
     titles: { movie: titles, series: titles },
     account: () => undefined,
@@ -310,10 +311,10 @@ export function together(
       onChanged: () => () => undefined,
     } as unknown as Parameters<typeof createTitleCards>[0]['languages'],
     limits: { ...CARD_LIMITS, maxCopies: o.maxCopies ?? 10_000 },
+    view: { together: writable(true), takingPart },
     clock,
     log: SILENT,
   });
-  const takingPart = writable(accounts.map(({ id }) => id));
   const stars = writable<readonly TitleRecords<Favourite>[]>([]);
   const loaded = writable({ loaded: true });
   const noted = vi.fn<(card: TitleCard) => void>();

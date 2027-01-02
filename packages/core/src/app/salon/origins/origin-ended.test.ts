@@ -1,5 +1,5 @@
 // The rail of films and series by language and by year when the account in use has ended (US-69 AC5, AC8;
-// US-74; 05 §4.7.1): the account in use is only the one that was last played or chosen, so its end takes
+// US-74; 05 §4.7.1): the account in use is only the one that was last chosen or added, so its end takes
 // nothing from the others. Under All accounts it is as if it weren't there. Invented accounts only.
 import { afterEach, describe, expect, it } from 'vitest';
 import type { TestGrouped } from '../../sources/grouped-live.test-support.ts';

@@ -22,7 +22,7 @@ interface Kept {
 
 export function createTitleCards(deps: TitleCardsDeps): TitleCards {
   let kept: Kept | null = null;
-  const joins = deps.view === undefined ? null : joinsCopies(deps.view);
+  const joins = joinsCopies(deps.view);
 
   /**
    * What each list is. The server too: an account that is replaced may keep its library, and the new
@@ -35,7 +35,7 @@ export function createTitleCards(deps: TitleCardsDeps): TitleCards {
         listOf(member),
         `${String(deps.account(member.accountId)?.sourceKey)} ${String(
           deps.languages.of(member.libraryKey).state.get().showAdult,
-        )} ${String(joins?.get())}`,
+        )} ${String(joins.get())}`,
       ]),
     );
 
@@ -68,7 +68,7 @@ export function createTitleCards(deps: TitleCardsDeps): TitleCards {
         kept = {
           kind,
           key: group.key,
-          entry: createEntry(deps, kind, members, joins?.get()),
+          entry: createEntry(deps, kind, members, joins.get()),
           lists,
           whole: !more,
         };

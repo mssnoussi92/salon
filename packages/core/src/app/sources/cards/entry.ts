@@ -78,7 +78,7 @@ export function createEntry(
   kind: TitleKind,
   members: readonly CategoryGroupMember[],
   /** False: each film is a card, HD and 4K two. */
-  joins = true,
+  joins: boolean,
 ): Entry {
   const lists = titles[kind];
   const state = writable(LOADING);

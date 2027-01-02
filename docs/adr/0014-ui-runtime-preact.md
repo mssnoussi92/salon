@@ -54,3 +54,4 @@ Preact 10 runs on browsers far older than Chromium 79. Preact 11 officially supp
 | Date | Change | Reference |
 |---|---|---|
 | 2026-12-07 | Status set to Accepted. **Preact 10** replaces Preact 11 as the default; 11 only if G0b proves it's needed. Preact 10.29.8 measured. The exact version lives in `toolchain-lock.md`. | CTO M-5; OD-03 |
+| 2027-01-02 | The component tests draw with Preact's own `render` in happy-dom; `@testing-library/preact` was never installed and leaves the catalog. | `toolchain-lock.md` |

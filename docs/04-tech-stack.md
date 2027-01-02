@@ -39,7 +39,7 @@
 | Static server (Step A onwards) | Caddy, official apt repository | 2.11 |
 | Companion server (v0.2) | Fastify + `@fastify/rate-limit`, pino logging, Valibot; bundled with Rolldown; Node from NodeSource apt; systemd | Fastify 5 |
 | Later server additions | `node:sqlite` (sync DB); jellyfin-ffmpeg with VAAPI (relay) | resolved when the work starts |
-| Unit and component tests | Vitest, `@vitest/browser-playwright`, happy-dom, `@testing-library/preact` | Vitest 5 |
+| Unit and component tests | Vitest, `@vitest/browser-playwright`, happy-dom | Vitest 5 |
 | End-to-end tests | Playwright, `@axe-core/playwright` (nightly) | 1.65 |
 | Lint and format | ESLint + typescript-eslint, eslint-plugin-compat, eslint-plugin-no-unsanitized, Prettier, Stylelint, dependency-cruiser, es-check; knip (nightly) | ESLint 10, typescript-eslint 8 |
 | Workflow | one plain pre-push hook; PR-title check in CI; git-cliff at release only | — |
@@ -141,7 +141,6 @@ Every version is exact (`savePrefix: ''`), shared through the pnpm **catalog** i
 |---|---|---|---|
 | vitest, `@vitest/coverage-v8`, `@vitest/browser-playwright` | 5 | MIT | Unit, component, browser-mode tests, coverage |
 | happy-dom | 21 | MIT | DOM emulation for `focus` and `ui` |
-| `@testing-library/preact` | 3.2 (supports Preact 10) | MIT | Component tests |
 | `@playwright/test` | 1.65 | Apache-2.0 | End-to-end, performance and accessibility runs |
 | `@axe-core/playwright` | 4.14 | MPL-2.0 (dev only) | Accessibility checks (nightly) |
 
@@ -491,7 +490,7 @@ Docker or Podman, Kubernetes, PM2, nginx, PostgreSQL, Redis, a message broker, a
 |---|---|---|---|---|
 | Unit | Vitest 5 | **Node** | `core/domain` (including the content-language classifier and its rules, and the Arabic normaliser), `core/search`, `core/sources` (fixtures), `core/data`, `core/app` (`PlaybackController` with a fake engine and fake clock, track selection), `core/rpc`, schemas | Pre-push (affected), every PR |
 | Unit (DOM) | Vitest 5 | **happy-dom** | `packages/focus` (focus tree, index grids, free-form zones, RTL, Back chain), input normaliser with key-map profiles, screen models | Same |
-| Component | Vitest + `@testing-library/preact` | happy-dom | Views: rendering states, accessible names, no literal text, virtual windows ≤ 1,500 elements, `dir="auto"` on provider text | Every PR |
+| Component | Vitest + Preact's own `render` | happy-dom | Views: rendering states, accessible names, no literal text, virtual windows ≤ 1,500 elements, `dir="auto"` on provider text | Every PR |
 | Browser adapter | Vitest **browser mode** (`@vitest/browser-playwright`, Chromium) | Real Chromium | `platform-web`: idb `Db` adapter, migrations against fixture databases (architecture §5.7), the worker runtime, `html5` and `hlsjs` engine contract tests (including tracks). No worker/in-process parity suite unless G0a makes a profile use `'main'` (ADR-0008 §5). | Every PR |
 | API contract | Vitest | Node | `SourceProvider` **conformance suite** for each source (including the size guard); companion routes through Fastify `inject()` (v0.2); shared Valibot schemas on both sides | Every PR |
 | End to end | Playwright | `tv-chromium` + mock provider (+ companion from v0.2) | **Per PR: the P1 journeys and the TV-only behaviour (Back, focus, zap)**, keys only | Every PR |
