@@ -240,7 +240,8 @@ export interface TitlesPage {
   readonly scores?: readonly number[];
   /**
    * Only for `where.person`, and then the answer is empty: the film database hasn't been through this
-   * index, so **nobody can tell** whether it has a title with them. An empty answer without it is "none".
+   * index, so **nobody can tell** whether it has a title with them. An empty answer without it is "none",
+   * also when the film database doesn't have that person any more.
    */
   readonly isSorted?: false;
 }
@@ -426,8 +427,10 @@ export interface CompanionClient {
    * - 503: **the film database** is silent or wants a pause (`retryAfterMs`, when it says how long). It is
    *   never an empty answer. In `index.titles` with a `person` it is the same, so about the person and not
    *   about that account: whoever asks several accounts stops at the first one.
-   * - 404: no such index (`cast`), nobody of that ID, or no photo (`person`, `photo`). In `index.titles`
-   *   a 404 stays "no such index", and an ID of nobody is a 400.
+   * - 404: no such index (`cast`); nobody of that ID, or no photo (`person`, `photo`).
+   *   **In `index.titles` a 404 stays "no such index".** There an ID that the home server never gave is a
+   *   400. One that it gave, and whom the film database has no more, gets an empty page: no title has
+   *   them, which is true.
    * - 502, or none: the home server itself.
    */
   readonly people: {

@@ -69,7 +69,10 @@ export interface IndexedOptions extends NonNullable<Parameters<typeof setupTitle
   readonly people?: Readonly<Record<number, Person>>;
 }
 
-/** The ID of the person `n`: of the shape of a real one, which says nothing either. */
+/**
+ * The ID of the person `n`: of the shape of a real one, which says nothing either. Digits alone are an ID
+ * that the home server gave; one with a letter isn't.
+ */
 export const personOf = (n: number): PersonId => String(n).padStart(32, '0') as PersonId;
 /** A photo: the letters of a picture that nobody draws. */
 const PHOTO = { type: 'image/jpeg', data: 'cGhvdG8=' } as const;
@@ -352,7 +355,11 @@ export async function setupIndexed(
     const isRefused = isTooMany();
     return answered(indexId, signal, (n) => {
       const person = request.where?.person;
-      if (person !== undefined) whoIs(person, 400);
+      if (person !== undefined) {
+        // A 404 would be "no such index".
+        if (!isOurs(person)) throw refusal(400);
+        if (answer.isDatabaseSilent) throw refusal(503);
+      }
       if (!isRefused) return titlesOf(n, request);
       refused.push(n);
       const left = Math.ceil((minute.until - t.clock.monotonic()) / 1_000) * 1_000;
@@ -375,11 +382,12 @@ export async function setupIndexed(
 
   const refusal = (httpStatus: number) => fail('COMPANION_UNAVAILABLE', 'search', { httpStatus });
 
-  /** `unknown`: what an ID of nobody is. In a question of titles a 404 would be "no such index". */
-  function whoIs(person: PersonId, unknown: 400 | 404): Person {
+  const isOurs = (person: PersonId): boolean => /^\d+$/.test(person);
+
+  function whoIs(person: PersonId): Person {
+    if (isOurs(person) && answer.isDatabaseSilent) throw refusal(503);
     const found = Object.entries(known).find(([who]) => personOf(Number(who)) === person);
-    if (found === undefined) throw refusal(unknown);
-    if (answer.isDatabaseSilent) throw refusal(503);
+    if (found === undefined) throw refusal(404);
     return found[1];
   }
 
@@ -392,7 +400,7 @@ export async function setupIndexed(
     return {
       people: cast.slice(0, 20).map(([who, role]) => {
         const person = personOf(who);
-        return { person, ...whoIs(person, 404), ...(role === undefined ? {} : { role }) };
+        return { person, ...whoIs(person), ...(role === undefined ? {} : { role }) };
       }),
     };
   }
@@ -403,10 +411,10 @@ export async function setupIndexed(
   const people: CompanionClient['people'] = {
     cast: (indexId, { kind, itemId }, signal) =>
       answered(indexId, signal, (n) => castOf(n, kind, itemId)),
-    person: (person, signal) => after(signal, () => whoIs(person, 404)),
+    person: (person, signal) => after(signal, () => whoIs(person)),
     photo: (person, _size, signal) =>
       after(signal, () => {
-        if (whoIs(person, 404).hasPhoto) return PHOTO;
+        if (whoIs(person).hasPhoto) return PHOTO;
         throw refusal(404);
       }),
   };
