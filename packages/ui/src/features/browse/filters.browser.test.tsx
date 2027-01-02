@@ -6,22 +6,14 @@
 import { ORIGIN_GENRES, type OriginFilters } from '@salon/core/app';
 import { afterEach, beforeAll, expect, it } from 'vitest';
 import { page } from 'vitest/browser';
-import { addGlobalStyles } from '../../components/press.test-support.ts';
 import { atRest } from '../../shell/test-support.tsx';
-import { appFontCss, latinFontLoaded } from '../../styles/test-support.ts';
 import { filmsOf, MONDAY, together } from './grouped.test-support.ts';
+import { addStylesAndFont, expectWhole } from './layout.test-support.ts';
 import { fakeOrigins, PLACES, type FakeOrigins } from './origins.test-support.ts';
 import { cardFor, titlesOf } from './salon.test-support.ts';
 import { plain, settle, startBrowse, stopBrowses, type Browse } from './test-support.tsx';
 
-// In the app's own font: what fits is so many letters of it, and each machine falls back on another one.
-beforeAll(async () => {
-  addGlobalStyles();
-  const font = document.createElement('style');
-  font.textContent = appFontCss();
-  document.head.append(font);
-  await latinFontLoaded();
-});
+beforeAll(addStylesAndFont);
 afterEach(() => {
   stopBrowses();
   document.documentElement.removeAttribute('data-ui');
@@ -83,24 +75,6 @@ const rows = (b: Browse): HTMLElement[] => [
   ...b.host.querySelectorAll<HTMLElement>('main nav [data-focus-index]'),
 ];
 const heightOf = (row: Element): number => row.getBoundingClientRect().height;
-
-/** Each run of words in it is whole, and inside its box. */
-function expectWhole(box: Element): void {
-  const { left, right, top, bottom } = box.getBoundingClientRect();
-  for (const each of box.querySelectorAll<HTMLElement>('*')) {
-    const isWords = [...each.childNodes].some(
-      (node) => node.nodeType === Node.TEXT_NODE && plain(node.textContent) !== '',
-    );
-    if (!isWords) continue;
-    const said = plain(each.textContent);
-    const at = each.getBoundingClientRect();
-    expect(each.scrollWidth, said).toBeLessThanOrEqual(Math.ceil(at.width));
-    expect(at.left, said).toBeGreaterThanOrEqual(left - 0.5);
-    expect(at.right, said).toBeLessThanOrEqual(right + 0.5);
-    expect(at.top, said).toBeGreaterThanOrEqual(top - 0.5);
-    expect(at.bottom, said).toBeLessThanOrEqual(bottom + 0.5);
-  }
-}
 
 const isOnlyLanguage = ({ genres, ratingMin }: OriginFilters): boolean =>
   genres.length === 0 && ratingMin === null;
@@ -254,4 +228,19 @@ it.each(EACH)('$width, $locale: nothing with them: the sentence and its key, who
     expect(right).toBeLessThanOrEqual(o.width);
     expect(bottom).toBeLessThanOrEqual(o.height);
   }
+});
+
+it.each(EACH)('$width, $locale: the rail’s last line, whole', async (o) => {
+  const { b } = await opened(o, '2026', NONE);
+  await press(b, ...new Array<'up'>(5).fill('up'));
+  b.press('down');
+  // To the last row, where no row is cut by the table's edge.
+  for (let i = 0; i < 40; i++) b.press('down', 'repeat');
+  b.press('down', 'up');
+  await settle();
+  await atRest();
+  const last = rows(b).slice(-1)[0];
+  if (last === undefined) throw new Error('no rows');
+  expect(plain(last.textContent)).toBe(o.locale === 'en' ? 'From the provider' : 'Du fournisseur');
+  expectWhole(last);
 });

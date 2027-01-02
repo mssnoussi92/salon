@@ -41,9 +41,9 @@ export function browseFeature(section: BrowseSection, deps: BrowseDeps): Feature
   };
   /** Salon's own categories, once they are there. The next opening asks again for what didn't load. */
   let salon: BrowseSalon | null = null;
-  const loadSalon = async (isSeveral: boolean, isTv: boolean): Promise<void> => {
+  const loadSalon = async (isSeveral: boolean): Promise<void> => {
     if (salon !== null || deps.salon === undefined) return;
-    const asked = deps.salon(isTv);
+    const asked = deps.salon();
     // With one account, a home server alone makes them of use.
     if (!isSeveral && (await asked) === null) return;
     const [lists] = await Promise.all([asked, ownList.load().catch(() => undefined)]);
@@ -51,17 +51,12 @@ export function browseFeature(section: BrowseSection, deps: BrowseDeps): Feature
     if (lists !== null && models !== null)
       salon = { lists, models, chosen: null, genres: new Map() };
   };
-  const isTv = (ctx: AppContext): boolean => ctx.ui.mode.get() === 'tv';
   const screen = acrossAccounts(async (ctx) => {
     const look = viewOf(ctx.ui.mode.get());
     // Asked again beside `acrossAccounts`: the answer is the same one.
     const isSeveral = (await ctx.services.across?.load()) != null;
-    await Promise.all([
-      look.load(),
-      isSeveral && several.load(),
-      // With one account the TV alone has something of it: the rail by language and by year (UI-22).
-      (isSeveral || isTv(ctx)) && loadSalon(isSeveral, isTv(ctx)),
-    ]);
+    // With one account too: the rail by language and by year (UI-22).
+    await Promise.all([look.load(), isSeveral && several.load(), loadSalon(isSeveral)]);
     const parts = look.views.get();
     if (parts === null) throw new Error('Movies and Series have no look');
     return parts.browseScreen(shared, section, viewOf, several, () => salon);
@@ -82,7 +77,7 @@ export function browseFeature(section: BrowseSection, deps: BrowseDeps): Feature
     // home server has sorted the films since.
     stale: (ctx: AppContext) =>
       screen.stale(ctx) ||
-      (salon === null && isTv(ctx)) ||
+      salon === null ||
       ((ctx.services.across?.loaded() ?? null) !== null && several.views.get() === null),
   } as const;
   return {

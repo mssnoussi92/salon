@@ -80,8 +80,9 @@ function Picture({ src, use, ...rest }: PictureProps) {
 export interface SlotProps extends Pick<ArtworkProps, 'name' | 'width' | 'height' | 'class'> {
   readonly shape: 'poster' | 'wide';
   readonly picture: PictureState;
-  /** A card's: the ornament carries the title, with its year, on a plate at its foot. */
+  /** A card's: the ornament carries the title, with its rank and its year, on a plate at its foot. */
   readonly titled?: boolean;
+  readonly rank?: string | null | undefined;
   readonly year?: string | undefined;
   readonly next?: boolean | undefined;
   /** At the picture's foot, over a veil; just above the plate of a titled ornament. */
@@ -95,7 +96,7 @@ export function Slot(props: SlotProps) {
   return (
     <span class={cx(styles.art, styles[shape], props.class)} aria-hidden="true">
       {picture.missing ? (
-        <Ornament title={name} label={label} year={props.year} next={props.next}>
+        <Ornament title={name} label={label} rank={props.rank} year={props.year} next={props.next}>
           {children}
         </Ornament>
       ) : (

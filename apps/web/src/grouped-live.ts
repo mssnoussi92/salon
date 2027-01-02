@@ -8,8 +8,8 @@
 // languages shows and changes (US-68): one instance, so no two screens disagree. The zap lists Live
 // TV hands the player are kept with their rows in the root's `zap` (US-67b), for other sources and
 // the list over the video.
-// Films and series by language and by year (US-74) are there with one saved account too, for a screen
-// that asks for them (`salonTitles(true)`): it is the one that has the parts then, and no other changes.
+// Films and series by language and by year (US-74) are there with one saved account too, for Movies and Series
+// (`salonTitles`): they have the parts then, and no other screen changes.
 // Salon's own categories of Live TV (US-72) are a chunk beside it (./salon-live-parts.ts), over the same
 // parts, for every look; what the household chose about them is a third, which Settings has too.
 import type {
@@ -58,10 +58,10 @@ export interface GroupedLiveSlot {
     readonly loaded: () => GroupedParts | null;
   } & AcrossAccounts;
   /**
-   * Salon's own films and series: null as `live.salon`. `alsoForOne`: with one saved account too, once the
-   * home server knows where films were made, or did the last time. Never rejects.
+   * Salon's own films and series: null as `live.salon`, but with one saved account there too once the home
+   * server knows where films were made, or did the last time. Never rejects.
    */
-  readonly salonTitles: (alsoForOne?: boolean) => Promise<SalonTitlesParts | null>;
+  readonly salonTitles: () => Promise<SalonTitlesParts | null>;
   /** Salon's own categories, as chosen. */
   readonly choices: {
     /** For Settings: null with one saved account, or when it didn't load. Never rejects. */
@@ -237,7 +237,7 @@ export function createGroupedLiveSlot(
     loaded: () => loaded()?.live ?? null,
     languages: () => made().then((each) => each?.languages ?? null),
     across: { load: made, loaded, missing: () => parts === null && several() },
-    salonTitles: salonTitles.get,
+    salonTitles: () => salonTitles.get(true),
     choices: { get: choices, reload: async () => (await choosing)?.load() },
     dispose() {
       disposed = true;

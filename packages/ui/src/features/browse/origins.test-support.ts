@@ -18,9 +18,24 @@ import type {
 import { NO_FILTERS, ORIGIN_GENRES, TOP_CARDS } from '@salon/core/app';
 import { salonCategoryOf, type ThemeId } from '@salon/core/domain';
 import { writable } from '@salon/core/ports';
-import { together } from './grouped.test-support.ts';
+import {
+  BACKUP,
+  fakeTitles,
+  filmsOf,
+  group,
+  MONDAY,
+  sharedFilm,
+  together,
+  type Together,
+} from './grouped.test-support.ts';
 import { isByLanguage } from './origins-words.ts';
-import { fakeSalonTitles, type FakeSalonTitles, type FilteredEntry } from './salon.test-support.ts';
+import {
+  cardFor,
+  fakeSalonTitles,
+  titlesOf,
+  type FakeSalonTitles,
+  type FilteredEntry,
+} from './salon.test-support.ts';
 import { sync } from './test-support.tsx';
 import type { BrowseKind, OriginLists, SalonTitleLists } from './types.ts';
 
@@ -281,4 +296,43 @@ export function fakeOrigins(
     isWhole: true,
   };
   return fake;
+}
+
+/** Eighty films: the first is in two accounts. */
+export const FILMS = [
+  cardFor(sharedFilm(MONDAY, 90, { rating: 8.64 }), [MONDAY, BACKUP]),
+  ...filmsOf(MONDAY, 79).map((item) => cardFor(item)),
+];
+
+/** Every entry of every place answered, each with the same eighty films. */
+export function answered(o: Parameters<typeof fakeOrigins>[0] = {}): FakeOrigins {
+  const fake = fakeOrigins(o);
+  const kind: BrowseKind = o.kind ?? 'movie';
+  const rows = ['all', 'best', 'before-1950', 'undated'];
+  for (const row of ROWS) {
+    if (row.by === 'theme') rows.push(row.theme);
+    if (row.by === 'years') {
+      const { from, to } = row;
+      rows.push(from === to ? String(from) : `${String(from)}-${String(to)}`);
+    }
+  }
+  for (const place of PLACES) {
+    for (const row of rows) {
+      fake.salon.setTitles(`${kind}/from/${place}/${row}`, titlesOf(FILMS));
+    }
+  }
+  return fake;
+}
+
+/** Two accounts, whose own list has two categories. */
+export function accounts(): Together {
+  const titles = fakeTitles();
+  titles.rail.mockResolvedValue({
+    groups: [group('Westerns', { n: 3, in: [MONDAY] }), group('Dramas', { n: 4, in: [BACKUP] })],
+    notes: [],
+  });
+  titles.items.mockImplementation(({ accountId }) =>
+    Promise.resolve(filmsOf(accountId === MONDAY.id ? MONDAY : BACKUP, 3)),
+  );
+  return together({ titles });
 }

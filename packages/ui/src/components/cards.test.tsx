@@ -286,6 +286,29 @@ describe('PosterCard', () => {
     expect(words?.firstElementChild?.classList.contains(UTILITY_CLASSES.visuallyHidden)).toBe(true);
   });
 
+  it('its place in an ordered list, before the title: under the picture, and on the plate without one', () => {
+    k = kit();
+    const view = (art?: string) => (
+      <Bound
+        id="card"
+        tile={(control) => (
+          <PosterCard
+            control={control}
+            title="Zorvane"
+            rank="12."
+            year="2019"
+            {...(art === undefined ? {} : { art })}
+          />
+        )}
+      />
+    );
+    k.show(view('/art/1.jpg'));
+    expect(spokenText(k.item('card'))).toBe('12. Zorvane 2019');
+    k.show(view());
+    expect(byClass(k.item('card'), ornamentStyles, 'plate')?.textContent).toBe('12. Zorvane 2019');
+    expect(spokenText(k.item('card'))).toBe('12. Zorvane 2019');
+  });
+
   it('a neighbour draws the same: `next` takes the arrangement after its own', () => {
     k = kit();
     const way = (next: boolean) => {

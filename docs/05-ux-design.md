@@ -1456,7 +1456,7 @@ Pictures: [`tv-receive`](design/tv-receive.webp), [`tv-accounts-received`](desig
 | The same, series | “‹nickname›” has too many series here to show with the others. Choose it in From. | « ‹nickname› » a trop de séries ici pour les montrer avec les autres. Choisissez-le dans Depuis. |
 
 #### 4.7.1 Films and series by language and by year
-*(new 2027-01-01, `UI-22`; US-74, OD-34 point 4, [ADR-0024](adr/0024-salon-categories.md) §1.1 to §1.3, §2, §6.1. Designed, not built.)*
+*(new 2027-01-01, `UI-22`; US-74, OD-34 point 4, [ADR-0024](adr/0024-salon-categories.md) §1.1 to §1.3, §2, §6.1. Built in three parts: the TV's rail, its filters, then touch and the laptop, 2027-01-02.)*
 
 **When.** This rail takes the place of US-72's in Movies and in Series once the home server says `features.titleOrigins` and the index of one account is sorted. **With a single saved account too,** where US-72's rail needs two: a film's language doesn't depend on how many accounts there are. Live TV keeps its own (§4.6). The grid, the wall, the cards and the sheets are those of §4.7.
 
@@ -1479,7 +1479,7 @@ Pictures: [the years, two filters on](design/tv-films-years.webp) · [the langua
 │ ║● 2026         ║ │        │ │        │ │        │ │        │ │        │ │        │              │
 │ ║  Comedy +1    ║ └────────┘ └────────┘ └────────┘ └────────┘ └────────┘ └────────┘              │
 │ ╚═══════════════╝ below: 2025 … 2020, 2010–2019, 2000–2009, … Before 1950, Year not known,       │
-│    2025           then Ramadan, Collections, 4K, …, and last Provider’s categories               │
+│    2025           then Ramadan, Collections, 4K, …, and last From the provider                   │
 
 2. Left: the languages, in the rail's place           3. OK on Filters: the sheet
 │    All languages      │                             │ Filters                                    │
@@ -1511,7 +1511,7 @@ Pictures: [the years, two filters on](design/tv-films-years.webp) · [the langua
 | **2027 … 2020** | One row a year, from this year to 2020. A series is in the year it began |
 | **2010–2019, 2000–2009 …** | One row a decade, down to 1950–1959; then **Before 1950** and **Year not known** |
 | Ramadan, Platforms, Collections, 4K, Concerts, Sport, TV programmes | What no year and no genre says: the open language's lists of that name (US-72), under the names that those themes have on today's rail. Not in a country, and not while a filter is on, because a list's name is all that is known of them. Adult after them, when the household shows it |
-| **Provider's categories** | Last, as today |
+| **From the provider** | Last, as today: the provider's categories. The rail has no room for their name in French, so it says this; the wall and a screen reader say the name |
 
 - **A row without a title isn't there,** filters included. What the server sorts meanwhile changes the rail at its next opening.
 - **The remote opens an entry by resting on it** (300 ms), Right or OK goes to the posters: §4.7's rules. Held Down runs through the years; the whole rail is 30 rows at most.
@@ -1524,7 +1524,7 @@ Pictures: [the years, two filters on](design/tv-films-years.webp) · [the langua
 - **Right or OK opens the language** and brings the remote back to the rail, **on the same year** when it has it, else on All years. Back, or Up from the first row, closes the list.
 - **The countries stand in this list, under Arabic.** On the language that is open, Right goes back to the rail, as always; **OK, which has nothing else to do there, unfolds its countries** and puts the remote on the first. The chevron at the row's end and the wall say so ("OK: Egypt, Tunisia, Gulf, Syria, Lebanon": with "and" the line is too long). Right or OK opens one; Left folds them. While a country is open the list opens unfolded, on it, and Arabic is a row like the others.
 - **A country has a rail of its own:** its years, its decades, its Best rated. So region, year and filters combine.
-- In Subtitled and in Dubbed into Arabic the years are asked for when one opens it. The sheet has no "Available in" there: the entry takes its place, and one that was on comes back with the next language.
+- In Subtitled and in Dubbed into Arabic the years are asked for when one opens it. The sheet has no "Available in" there: the entry takes its place, and one that was on comes back with the next language. Over the Top 500, which is of every language, it rules there too, and the row and the sheet say it.
 
 **The filters:**
 - **One sheet for three.** Rating (All, 7 and more, 8 and more) and Available in (All, then Arabic and French in the household's order) change on the spot with OK (J12), and the sheet stays; a language in which no title at all is left isn't offered. Genre is a list, eight, always the same and in the same order; choosing one closes the sheet. The remote arrives on the genre in use. Back closes too. On the TV, one genre at a time.
@@ -1535,7 +1535,7 @@ Pictures: [the years, two filters on](design/tv-films-years.webp) · [the langua
 - **When they change,** the rail is asked for once more. Until the answer it keeps its rows; then those without a title leave, and the row with the remote keeps its place on the screen.
 - A long OK on a year opens that year, then the sheet: a shortcut (J13). UNVERIFIED, like every long OK.
 
-**The Top 500.** At most 500 cards, each title once. **No number on the posters:** nothing but the chips, the thread and the tick stands on the art (§4.7), and a film's rank changes with the filters and the accounts. The wall says it, before the facts: "No. 12 · 1994, 1 h 50, 8.6" (the rating is the provider's, as today); the position pill says "12 of 500", or "12 of 200 and more" until the list is whole. Off the TV it stands before the title, under the poster: "12. The Long Film Title 1994". It is the place in the list one sees. No score of the film database's is shown, only its order (ADR-0024 §9).
+**The Top 500.** At most 500 cards, each title once. **No number on the posters:** nothing but the chips, the thread and the tick stands on the art (§4.7), and a film's rank changes with the filters and the accounts. The wall says it, before the facts: "No. 12 · 1994, 1 h 50, 8.6" (the rating is the provider's, as today); the position pill says "12 of 500", or "12 of 200 and more" until the list is whole. Off the TV it stands before the title, under the poster: "12. The Long Film Title 1994"; a film without a poster has it on its plate, before its title; where the title is cut the place stays whole. It is the place in the list one sees. No score of the film database's is shown, only its order (ADR-0024 §9).
 
 **What one sees when something is missing:**
 
@@ -1549,16 +1549,16 @@ Pictures: [the years, two filters on](design/tv-films-years.webp) · [the langua
 | All years is longer than the grid can hold (2,000 cards) | The last line says that the rest is under each year |
 
 **Off the TV, the same three questions:**
-- **Phone.** The title is the language, or the country, and a key with a chevron: it opens the languages as a full-height sheet, the countries set in under Arabic and always visible, Provider's categories at its foot. **The slot is the time:** the filters' key, round, stays at the start; beside it the chips scroll in the rail's order, the open one in view; the key at the end opens the whole rail as a list, as today. **A filter that is on is a chip under the title,** with a cross: one tap takes it off. The sheet has all the choices in sight, as chips, **several genres at once,** Clear in its title's line, and a key at its foot that closes it ("See the films", and "See the 38 films" once the entry is whole). The films change behind it.
+- **Phone.** The title is the language, or the country, and a key with a chevron: it opens the languages as a full-height sheet, the countries set in under Arabic and always visible, Provider's categories at its foot. Favourites and the Top 500 are of no language: the title then says them, and is still the key. A title too long for its line, beside the keys ("Autres langues"), takes two. **The slot is the time:** the filters' key, round, stays at the start; beside it the chips scroll in the rail's order, the open one in view; the key at the end opens the whole rail as a list, as today. **A filter that is on is a chip under the title,** with a cross: one tap takes it off. The sheet has all the choices in sight, as chips, **several genres at once,** Clear in its title's line while one is on, and a key at its foot that closes it ("See the films", and "See the 38 films" once the entry is whole). The films change behind it. Where the choices go on under that key, held sideways, they fade into it until the last one is in sight.
 - **Phone held sideways, Fold opened, tablet.** The title's key, then the filters' key on the same line, with its word ("Comedy +1"); the table's key names the open year and opens the rail as the 480 px sheet.
-- **Laptop.** The rail of the TV, without the row Filters; its heading is the key to the languages. **Filters ▾** ("Comedy +1 ▾") stands before Sort and ⋯ at the end of the title's line; the same sheet, 420 px, with several genres.
+- **Laptop.** The rail of the TV, without the row Filters; its heading is the key to the languages, and so is Left; the countries are always visible there too, because a mouse has no second press for them. **Filters ▾** ("Comedy +1 ▾") stands before Sort and ⋯ at the end of the title's line; the same sheet, 420 px, with several genres.
 - **Search, the favourites and Provider's categories** keep their places on every device.
 
 ```text
 4. The phone: the years                       5. The phone: the filters
 ┌──────────────────────────────────────┐      ┌──────────────────────────────────────┐
 │ Arabic ▾                     ⚇   ⋯   │      │ Filters                    Clear  ✕  │
-│ ( Comedy ✕ ) ( 7 and more ✕ )        │      │ Rating                               │
+│ ( Comedy ✕ ) ( Rated 7+ ✕ )          │      │ Rating                               │
 │ ┌────────┐  ┌────────┐  ┌────────┐   │      │ ( All ) [✓ 7 and more] ( 8 and more )│
 │ │{poster}│  │{poster}│  │{orn.}  │   │      │ Available in                         │
 │ └────────┘  └────────┘  └────────┘   │      │ [✓ All] ( Arabic ) ( French )        │
@@ -1571,7 +1571,7 @@ Pictures: [the years, two filters on](design/tv-films-years.webp) · [the langua
 
 | Where | English | Français |
 |---|---|---|
-| The rail | Top 500 · Filters · All years · Best rated · Before 1950 · Year not known | Top 500 · Filtres · Toutes les années · Les mieux notés (séries : Les mieux notées) · Avant 1950 · Année inconnue |
+| The rail | Top 500 · Filters · All years · Best rated · Before 1950 · Year not known · From the provider | Top 500 · Filtres · Toutes les années · Les mieux notés (séries : Les mieux notées) · Avant 1950 · Année inconnue · Du fournisseur |
 | The languages | All languages · Arabic · French · English · Turkish · Asia · India · Spanish · Other languages | Toutes les langues · Arabe · Français · Anglais · Turc · Asie · Inde · Espagnol · Autres langues |
 | The last three | Subtitled · Dubbed into Arabic · Language not said | Sous-titré · Doublés en arabe (séries : Doublées en arabe) · Langue non indiquée |
 | The countries | Egypt · Tunisia · Gulf (Khaliji) · Syria and Lebanon | Égypte · Tunisie · Golfe (khaliji) · Syrie et Liban |
@@ -1580,7 +1580,7 @@ Pictures: [the years, two filters on](design/tv-films-years.webp) · [the langua
 | Its values | All · 7 and more · 8 and more · Arabic · French · All genres | Toutes · 7 et plus · 8 et plus · Arabe · Français · Tous les genres |
 | The genres | Action · Comedy · Drama · Crime · Horror · Science fiction · Children · Documentaries | Action · Comédie · Drame · Policier · Horreur · Science-fiction · Enfants · Documentaires |
 | Filters that are on: the row · the wall · where a name has no room | Comedy +1 · Comedy, rated 7+, in Arabic · 1 filter, 3 filters | Comédie +1 · Comédie, note 7+, en arabe · 1 filtre, 3 filtres |
-| The accessible name of the row · of the phone's chip | Filters: comedy, rated 7+ · Remove the filter comedy | Filtres : comédie, note 7+ · Retirer le filtre comédie |
+| The accessible name of the row and of the key · of the phone's chip · of the title's key | Filters: comedy, rated 7+ · Remove the filter comedy · Arabic · Languages | Filtres : comédie, note 7+ · Retirer le filtre comédie · Arabe · Langues |
 | The sheet's key on touch, until the entry is whole · once it is | See the films · See the 38 films | Voir les films · Voir les 38 films |
 | The number on the wall, the same two | 120 films and more · 38 films | 120 films et plus · 38 films |
 | A place in the Top 500 | No. 12 | N° 12 |

@@ -1,6 +1,7 @@
 // Dialog, Sheet and SeekBar (UI-02b; 05 §4.11.1, §4.16, §5.2 row 2, §7.3, §8.1, §8.2), with the
 // real focus engine: a trap enters on its safe default, keeps the focus, and gives it back. The
 // seek bar's buffered range and pointer are US-42's.
+import type { VNode } from 'preact';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Button } from './button.tsx';
 import { Dialog, Sheet } from './overlays.tsx';
@@ -126,6 +127,60 @@ describe('Sheet', () => {
     );
     expect(k.focused()).toBe('az');
     expect(k.item('sort.close').getAttribute('aria-label')).toBe('Fermer');
+  });
+
+  it('a key after its title, before the ✕, and one under what scrolls (the filters, 05 §4.7.1)', () => {
+    k = kit();
+    k.show(
+      <Sheet
+        id="sort"
+        titleId="sort-title"
+        title="Filters"
+        onClose={() => undefined}
+        aside={<Button id="clear" label="Clear" />}
+        foot={<Button id="see" label="See the films" />}
+      >
+        <Button id="az" label="A–Z" />
+      </Sheet>,
+    );
+    const sheet = k.item('sort');
+    const keys = [...sheet.querySelectorAll('button')];
+    expect(keys).toEqual(['clear', 'sort.close', 'az', 'see'].map((id) => k.item(id)));
+    expect(byClass(sheet, styles, 'sheetBody')?.querySelectorAll('button')).toHaveLength(1);
+    expect(k.focused()).toBe('sort.close');
+  });
+
+  it('more under the foot is marked until one has scrolled to the end; without a foot nothing is', () => {
+    k = kit();
+    const view = (foot?: VNode) => (
+      <Sheet
+        id="sort"
+        titleId="sort-title"
+        title="Filters"
+        onClose={() => undefined}
+        {...(foot && { foot })}
+      >
+        <Button id="az" label="A–Z" />
+      </Sheet>
+    );
+    const body = (): HTMLElement => byClass(k.item('sort'), styles, 'sheetBody') as HTMLElement;
+    const goTo = (top: number): void => {
+      body().scrollTop = top;
+      sync(() => body().dispatchEvent(new Event('scroll')));
+    };
+    k.show(view(<Button id="see" label="See the films" />));
+    expect(body().hasAttribute('data-more')).toBe(false);
+    Object.defineProperty(body(), 'clientHeight', { value: 200 });
+    Object.defineProperty(body(), 'scrollHeight', { value: 500 });
+    sync(() => window.dispatchEvent(new Event('resize')));
+    expect(body().hasAttribute('data-more')).toBe(true);
+    goTo(120);
+    expect(body().hasAttribute('data-more')).toBe(true);
+    goTo(300);
+    expect(body().hasAttribute('data-more')).toBe(false);
+    k.show(view());
+    goTo(0);
+    expect(body().hasAttribute('data-more')).toBe(false);
   });
 
   describe('dragged down by its title (UI-06a; 05 §2.16)', () => {

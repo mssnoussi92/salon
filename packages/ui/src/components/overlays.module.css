@@ -171,6 +171,30 @@
   padding-inline-end: var(--space-4);
 }
 
+/* What is under it stands right under a few lines too, not at the end of a sheet as high as the screen. */
+.overFoot {
+  flex: 0 1 auto;
+}
+
+/* More is under the foot: only how opaque the mask is counts, not its colour. */
+.overFoot[data-more] {
+  --fade: linear-gradient(to top, var(--color-veil-clear), var(--color-text-primary) 3rem);
+
+  /* stylelint-disable-next-line property-no-vendor-prefix -- Chromium 79 to 119 know only this one */
+  -webkit-mask-image: var(--fade);
+  mask-image: var(--fade);
+}
+
+/* Under what scrolls: one key, as wide as the sheet. */
+.sheetFoot {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  padding-block-start: var(--space-3);
+  padding-inline-start: var(--space-4);
+  padding-inline-end: var(--space-4);
+}
+
 /* The Fold and a phone held sideways: from the inline-end edge, as high as the screen, 480 px wide on
    the Fold and a phone's width held sideways, its lit edge toward the page (UX §2.13, §2.16). The box is
    as high as what is in it, as at the foot, so that a list can still measure the room it is left; the

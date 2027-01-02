@@ -5,7 +5,7 @@
 // removed, can leave one alone; the chooser itself opens the section again (ADR-0020 §9.8).
 // - Salon's own open first, unless the household chose otherwise. The providers' list is one step away and
 //   has a way back; which one was chosen holds for the session, and each keeps its place.
-// - In the place of Salon's own, on the TV, the rail by the language they were made in and by year, when the
+// - In the place of Salon's own, the rail by the language they were made in and by year, when the
 //   home server has sorted them (./origins-stage.ts; UI-22), with one saved account too: without it, one
 //   account's screen is the provider's, as before.
 // - Under All accounts with two or more saved accounts and one alone taking part, `from` names the account
@@ -18,6 +18,7 @@ import type { AppContext, RouteParams, ScreenModel } from '../../shell/types.ts'
 import type { LiveEntry, OtherList } from '../live/live-view.ts';
 import { createBrowseModel } from './browse-model.ts';
 import type { BrowseModel } from './browse-view.ts';
+import type { OriginsNow } from './origins-stage.ts';
 import type { createGroupedModel } from './grouped-model.ts';
 import type { BrowseSection, BrowseShared, SalonTitleLists } from './types.ts';
 
@@ -40,8 +41,8 @@ export interface BrowseHost extends ScreenModel {
 const NO_NAME: ReadableStore<string | null> = writable(null);
 const NOBODY: ReadableStore<readonly unknown[]> = writable([]);
 
-/** `origins`: by language and by year; `opening`: nobody knows yet whether it is that one. */
-type ListName = 'origins' | 'opening' | 'salon' | 'together' | 'one';
+/** `origins`, `page`: by language and by year; `opening`: nobody knows yet whether it is that one. */
+type ListName = Exclude<OriginsNow, 'today'> | 'salon' | 'together' | 'one';
 
 /** The first row of the providers' list. */
 const WAY_BACK: LiveEntry & Required<Pick<LiveEntry, 'salon'>> = {
@@ -114,7 +115,7 @@ export function createBrowseHost(
     const foot = origins?.foot();
     const more = (model: BrowseModel, name: OtherList['name'], open: () => void): BrowseModel =>
       salon?.models.withOther(model, { name, open, again }, ctx.clock) ?? model;
-    const isOrigins = now === 'origins' || now === 'opening';
+    const isOrigins = now === 'origins' || now === 'page' || now === 'opening';
     if ((isOrigins || now === 'salon') && salon !== null && household !== null) {
       const toProvider = (): void => choose('provider');
       const deps = { lists: household, salon: salon.lists, genres: salon.genres, toProvider };

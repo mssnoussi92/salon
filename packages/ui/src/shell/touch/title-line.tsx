@@ -16,6 +16,7 @@ import { accountsWords } from '../header/accounts-words.ts';
 import { HEADER_SCOPE, TABLE_SCOPE, type HeaderModel } from '../header/header-model.ts';
 import { useSwitcher } from '../header/controls.ts';
 import { sectionDef } from '../header/sections.ts';
+import type { TitleKey } from '../stage/types.ts';
 import type { AppContext, HeaderAccountsView, HeaderAccountView } from '../types.ts';
 import { useStore } from '../use-store.ts';
 import { useLightPlace, type LightProps } from './light.tsx';
@@ -28,6 +29,7 @@ interface RoundKeyProps {
   readonly id: string;
   readonly order: number;
   readonly icon: IconName;
+  readonly lit?: boolean;
   readonly name: string;
   /** It opens a sheet, and whether that sheet is open. */
   readonly open?: boolean;
@@ -50,8 +52,28 @@ function RoundKey(props: RoundKeyProps) {
         : { 'aria-haspopup': 'dialog', 'aria-expanded': props.open })}
       onClick={props.onPress}
     >
-      <Icon name={props.icon} />
+      <Icon name={props.icon} lit={props.lit === true} />
       {props.children}
+    </button>
+  );
+}
+
+/** The title as a key (05 §4.7.1): its words, then a chevron. It opens a sheet. */
+function OpensKey(props: { readonly opens: TitleKey; readonly children: ComponentChildren }) {
+  const { name, isOpen, onPress } = props.opens;
+  const ref = useControl('title', { order: 0 });
+  return (
+    <button
+      ref={ref}
+      type="button"
+      class={cx(styles.titleKey, FOCUS_RING_CLASSES.ring, INTERACTION_CLASSES.control)}
+      aria-label={name}
+      aria-haspopup="dialog"
+      aria-expanded={isOpen}
+      onClick={onPress}
+    >
+      {props.children}
+      <Icon name="chevron-down" />
     </button>
   );
 }
@@ -72,7 +94,7 @@ function AccountsButton(props: {
   return (
     <RoundKey
       id="account"
-      order={1}
+      order={2}
       icon={icon}
       name={name}
       open={open}
@@ -97,12 +119,19 @@ function AccountsButton(props: {
 
 /**
  * The title: `type-wall-1`; where it has no room beside the keys `type-display`, then an ellipsis. It
- * is `small` from the start beside the account's name, and one level down, where a film's is long: there
- * (`wraps`) one that is still too long goes on two lines of `type-title-1`, then an ellipsis.
+ * is `small` from the start beside the account's name, and one level down, where a film's is long. There,
+ * and where it is a key (`wraps`), one that is still too long goes on two lines of `type-title-1`, then an
+ * ellipsis.
  */
-function Title(props: { readonly text: string; readonly small: boolean; readonly wraps: boolean }) {
+function Title(props: {
+  readonly text: string;
+  readonly small: boolean;
+  readonly wraps: boolean;
+  /** It is a key's words. */
+  readonly inKey: boolean;
+}) {
   const { text, small, wraps } = props;
-  const box = useRef<HTMLParagraphElement>(null);
+  const box = useRef<HTMLElement>(null);
   useLayoutEffect(() => {
     const el = box.current;
     if (el === null) return undefined;
@@ -120,10 +149,17 @@ function Title(props: { readonly text: string; readonly small: boolean; readonly
     observer.observe(el);
     return () => observer.disconnect();
   }, [text, small, wraps]);
+  const Line = props.inKey ? 'span' : 'p';
   return (
-    <p ref={box} class={cx(styles.title, UTILITY_CLASSES.truncate)} dir={lineDir(text)}>
+    <Line
+      ref={(el: HTMLElement | null) => {
+        box.current = el;
+      }}
+      class={cx(styles.title, UTILITY_CLASSES.truncate)}
+      dir={lineDir(text)}
+    >
       {text}
-    </p>
+    </Line>
   );
 }
 
@@ -176,6 +212,15 @@ export function TitleLine({
   const covered = useStore(app.overlays.dialogOpen);
   const top = tabsOf(section);
   const light = useLightPlace({ stage, word });
+  const { opens, beside } = said ?? {};
+  const title = (
+    <Title
+      text={said?.title ?? (section === null ? '' : t(sectionDef(section).label))}
+      small={!top || several?.view === 'one'}
+      wraps={!top || opens !== undefined}
+      inKey={opens !== undefined}
+    />
+  );
   const more = said?.onMore ?? (choices === null ? undefined : () => openChoices(app));
   return (
     <FocusScope scope={HEADER_SCOPE} order={-1}>
@@ -207,14 +252,24 @@ export function TitleLine({
               }
             />
           )}
-          <Title
-            text={said?.title ?? (section === null ? '' : t(sectionDef(section).label))}
-            small={!top || several?.view === 'one'}
-            wraps={!top}
-          />
+          {opens === undefined ? title : <OpensKey opens={opens}>{title}</OpensKey>}
+          {beside !== undefined && (
+            <RoundKey
+              id="beside"
+              order={1}
+              icon={beside.icon}
+              lit={beside.isOn}
+              name={beside.name}
+              open={beside.isOpen}
+              class={cx(styles.pill, styles.besidePill)}
+              onPress={beside.onPress}
+            >
+              <span class={cx(styles.pillName, UTILITY_CLASSES.truncate)}>{beside.text}</span>
+            </RoundKey>
+          )}
           {top && account !== null && <AccountsButton account={account} several={several} />}
           {more !== undefined && (
-            <RoundKey id="more" order={2} icon="more" name={t('header.more')} onPress={more} />
+            <RoundKey id="more" order={3} icon="more" name={t('header.more')} onPress={more} />
           )}
         </FocusZone>
       </header>

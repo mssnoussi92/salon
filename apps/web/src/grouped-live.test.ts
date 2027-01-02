@@ -233,13 +233,11 @@ describe('the slot in the first download', () => {
     const loadTitles: LoadSalonTitles = () => Promise.resolve({ createSalonTitlesParts });
     const slot = createGroupedLiveSlot(given, loader.load, undefined, undefined, loadTitles);
     // The home server doesn't know where films were made, and didn't the last time.
-    expect(await slot.salonTitles(true)).toBeNull();
+    expect(await slot.salonTitles()).toBeNull();
     expect(loader.load).not.toHaveBeenCalled();
     vi.mocked(given.salon.offersOrigins).mockReturnValue(true);
-    expect(await slot.salonTitles()).toBeNull();
-    expect(await slot.salonTitles(true)).toBe(titles);
+    expect(await slot.salonTitles()).toBe(titles);
     // Everybody else has one account's screens, as before.
-    expect(await slot.salonTitles()).toBeNull();
     expect([await slot.across.load(), slot.across.loaded(), slot.loaded()]).toEqual([
       null,
       null,
@@ -267,7 +265,7 @@ describe('the slot in the first download', () => {
     const loadTitles: LoadSalonTitles = () =>
       Promise.resolve({ createSalonTitlesParts: () => titles });
     const slot = createGroupedLiveSlot(given, fakeLoader().load, undefined, undefined, loadTitles);
-    expect(await slot.salonTitles(true)).toBe(titles);
+    expect(await slot.salonTitles()).toBe(titles);
     slot.dispose();
   });
 

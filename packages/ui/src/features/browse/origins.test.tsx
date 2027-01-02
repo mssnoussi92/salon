@@ -14,10 +14,8 @@ import { liveEn } from '../live/messages.en.ts';
 import { railOf } from '../live/salon.test-support.ts';
 import {
   BACKUP,
-  fakeTitles,
   favourite,
   filmsOf,
-  group,
   MONDAY,
   sharedFilm,
   starsOf,
@@ -26,7 +24,14 @@ import {
 } from './grouped.test-support.ts';
 import { MOVIES, SERIES } from './index.ts';
 import { browseEn } from './messages.en.ts';
-import { fakeOrigins, PLACES, ROWS, type FakeOrigins } from './origins.test-support.ts';
+import {
+  accounts,
+  answered,
+  fakeOrigins,
+  FILMS,
+  ROWS,
+  type FakeOrigins,
+} from './origins.test-support.ts';
 import { cardFor, titlesEntry, titlesOf } from './salon.test-support.ts';
 import {
   cached,
@@ -55,50 +60,16 @@ afterEach(() => {
   dom.restore();
 });
 
-const FILMS = [
-  cardFor(sharedFilm(MONDAY, 90, { rating: 8.64 }), [MONDAY, BACKUP]),
-  ...filmsOf(MONDAY, 79).map((item) => cardFor(item)),
-];
 const of = (
   genres: OriginFilters['genres'],
   ratingMin: OriginFilters['ratingMin'] = null,
   availableIn: OriginFilters['availableIn'] = null,
 ): OriginFilters => ({ genres, ratingMin, availableIn });
-const WAY = liveEn['live.salon.to.provider'];
+/** The rail's last line, which has no room there for its name. */
+const WAY = 'From the provider';
+/** Its name, where it has room: the wall, a screen reader, today's rail. */
+const WHOLE = liveEn['live.salon.to.provider'];
 const BACK = liveEn['live.salon.to.salon'];
-
-/** Every entry of every place answered, each with the same eighty films. */
-function answered(o: Parameters<typeof fakeOrigins>[0] = {}): FakeOrigins {
-  const fake = fakeOrigins(o);
-  const kind: BrowseKind = o.kind ?? 'movie';
-  const rows = ['all', 'best', 'before-1950', 'undated'];
-  for (const row of ROWS) {
-    if (row.by === 'theme') rows.push(row.theme);
-    if (row.by === 'years') {
-      const { from, to } = row;
-      rows.push(from === to ? String(from) : `${String(from)}-${String(to)}`);
-    }
-  }
-  for (const place of PLACES) {
-    for (const row of rows) {
-      fake.salon.setTitles(`${kind}/from/${place}/${row}`, titlesOf(FILMS));
-    }
-  }
-  return fake;
-}
-
-/** The accounts, whose own list has two categories. */
-function accounts(): Together {
-  const titles = fakeTitles();
-  titles.rail.mockResolvedValue({
-    groups: [group('Westerns', { n: 3, in: [MONDAY] }), group('Dramas', { n: 4, in: [BACKUP] })],
-    notes: [],
-  });
-  titles.items.mockImplementation(({ accountId }) =>
-    Promise.resolve(filmsOf(accountId === MONDAY.id ? MONDAY : BACKUP, 3)),
-  );
-  return together({ titles });
-}
 
 /** Two saved accounts or more. */
 const start = (
@@ -1266,7 +1237,7 @@ describe('what is missing (B9)', () => {
     const b = await start(fake);
     fake.set({ s: 'today', isAway: false });
     await settle();
-    expect(written(b)).toEqual(['Films 2026', 'ArabicAction', WAY]);
+    expect(written(b)).toEqual(['Films 2026', 'ArabicAction', WHOLE]);
     expect(b.heading()).toBe('Films 2026 · 80 films');
     expect(isOnPoster(b)).toBe(true);
     expect(main(b)).not.toContain('The years come back');
@@ -1438,7 +1409,7 @@ describe('the providers’ categories, one step away', () => {
       const b = await (alone ?? start(fake));
       await press(b, 'left', 'left', 'down', 'right', ...times(40, 'down'));
       await rested(b);
-      expect(wall(b)).toEqual([WAY, liveEn['live.salon.way']]);
+      expect(wall(b)).toEqual([WHOLE, liveEn['live.salon.way']]);
       await press(b, 'ok');
       expect(written(b)[0]).toBe(BACK);
       expect(written(b)[1]).toBe(saved === 'one' ? 'Category 1' : 'Westerns');
@@ -1570,32 +1541,9 @@ describe('leaving and coming back', () => {
 });
 
 describe('who has it', () => {
-  it.each(['desktop', 'touch'] as const)(
-    'not the %s yet: today’s rail, whole, and the service isn’t asked',
-    async (uiMode) => {
-      const today = railOf([titlesEntry('movie/all/2026', null)]);
-      const fake = answered({ today });
-      fake.salon.setTitles('movie/all/2026', titlesOf(FILMS));
-      const b = await start(fake, { uiMode });
-      expect(b.heading()).toBe('Films 2026 · 80 films');
-      expect(fake.opened).toEqual([]);
-    },
-  );
-
-  it.each(['desktop', 'touch'] as const)(
-    'with one account on the %s: the provider’s',
-    async (uiMode) => {
-      const { fake, b: starting } = startAlone({}, { uiMode });
-      const b = await starting;
-      expect(b.heading()).toBe('Category 1 · 4 films');
-      expect(main(b)).not.toContain(BACK);
-      expect(fake.opened).toEqual([]);
-    },
-  );
-
-  it('with one account the TV alone asks for it, and again at each opening until it is there', async () => {
+  it('with one account it is asked for again at each opening, until it is there', async () => {
     const { salon } = answered({ across: together({ accounts: [MONDAY] }) });
-    const ask = vi.fn<(alsoForOne?: boolean) => Promise<typeof salon | null>>();
+    const ask = vi.fn<() => Promise<typeof salon | null>>();
     ask.mockResolvedValue(null);
     const catalogue = fakeCatalogue();
     catalogue.categories.mockResolvedValue(cached(categories(3)));
@@ -1606,7 +1554,7 @@ describe('who has it', () => {
       salon: ask,
       sections: [MOVIES, SERIES],
     });
-    expect(ask.mock.calls).toEqual([[true]]);
+    expect(ask).toHaveBeenCalledOnce();
     expect(b.heading()).toBe('Category 1 · 4 films');
     // The home server has sorted them since.
     ask.mockResolvedValue(salon);

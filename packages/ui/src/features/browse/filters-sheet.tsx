@@ -12,16 +12,17 @@ import { useTranslator } from '../../i18n/use-translator.ts';
 import type { Overlays } from '../../shell/types.ts';
 import { useStore } from '../../shell/use-store.ts';
 import { themeName } from '../live/salon-words.ts';
-import { isByLanguage, isFiltered, type OriginNames } from './origins-words.ts';
+import {
+  isByLanguage,
+  isFiltered,
+  NO_FILTERS,
+  RATINGS,
+  type OriginNames,
+} from './origins-words.ts';
 import type { BrowseKind } from './types.ts';
 
 const SHEET = 'filters';
 const TITLE = `${SHEET}-title`;
-
-/** None is on. */
-export const NO_FILTERS: OriginFilters = { genres: [], ratingMin: null, availableIn: null };
-
-const RATINGS: readonly OriginFilters['ratingMin'][] = [null, 7, 8];
 
 /** The value after this one, the first after the last. */
 const after = <T,>(values: readonly T[], now: T): T =>

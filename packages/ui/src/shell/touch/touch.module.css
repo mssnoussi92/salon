@@ -148,6 +148,32 @@
   line-height: var(--type-wall-1-line);
 }
 
+/* The title as a key (05 §4.7.1): as wide as its words, 48 high under the finger. */
+.titleKey {
+  --focus-ring-radius: var(--radius-md);
+
+  display: flex;
+  flex: 0 1 auto;
+  align-items: center;
+  min-inline-size: 0;
+  min-block-size: 3rem;
+  margin-inline-end: auto;
+  padding-block-start: 0;
+  padding-block-end: 0;
+  padding-inline-start: 0;
+  padding-inline-end: var(--space-1);
+  border: 0;
+  background-color: transparent;
+  color: inherit;
+  font-family: inherit;
+  text-align: start;
+}
+
+.titleKey > svg {
+  flex: none;
+  margin-inline-start: var(--space-2);
+}
+
 .title[data-small] {
   font-size: var(--type-display-size);
   letter-spacing: 0;
@@ -221,6 +247,11 @@
   max-inline-size: 9.25rem;
   padding-inline-start: var(--space-3);
   padding-inline-end: var(--space-4);
+}
+
+/* The filters' word: as long as it is, while the title has its own room. */
+.besidePill {
+  max-inline-size: 14rem;
 }
 
 .pillName {

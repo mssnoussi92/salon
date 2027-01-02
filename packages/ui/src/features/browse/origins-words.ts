@@ -11,6 +11,10 @@ import type { BrowseKind } from './types.ts';
 export const isCountry = (place: OriginPlace): place is Extract<OriginPlace, `ar/${string}`> =>
   place.startsWith('ar/');
 
+/** The Top 500: of every language, and its titles have a place in it. */
+export const isTop = ({ place, row }: Pick<OriginEntry, 'place' | 'row'>): boolean =>
+  place === 'all' && row.by === 'best';
+
 interface Words {
   readonly top: string;
   readonly years: string;
@@ -56,6 +60,14 @@ interface Words {
   readonly availableIn: Readonly<Record<'ar' | 'fr', string>>;
   /** An entry that has nothing with the filters. */
   readonly nothing: (entry: string) => string;
+  /** The rail's last line, to the provider's categories: in the rail, where their name has no room. */
+  readonly provider: string;
+  /** Off the TV: takes them all off, beside the sheet's title. */
+  readonly clearAll: string;
+  /** And one of them: what its chip is called. */
+  readonly remove: (filter: string) => string;
+  /** The key at the sheet's foot; `films`: how many, once that is a total. */
+  readonly see: Readonly<Record<BrowseKind, (films: string | null, count: number) => string>>;
 }
 
 const EN: Words = {
@@ -102,6 +114,15 @@ const EN: Words = {
   allGenres: 'All genres',
   availableIn: { ar: 'In Arabic', fr: 'In French' },
   nothing: (entry) => `Nothing in ${entry} with these filters.`,
+  provider: 'From the provider',
+  clearAll: 'Clear',
+  remove: (filter) => `Remove the filter ${filter}`,
+  see: {
+    movie: (films, n) =>
+      films === null ? 'See the films' : n === 1 ? 'See the film' : `See the ${films} films`,
+    series: (series, n) =>
+      series === null || n === 1 ? 'See the series' : `See the ${series} series`,
+  },
 };
 
 const FR: Words = {
@@ -148,6 +169,15 @@ const FR: Words = {
   allGenres: 'Tous les genres',
   availableIn: { ar: 'En arabe', fr: 'En français' },
   nothing: (entry) => `Rien dans ${entry} avec ces filtres.`,
+  provider: 'Du fournisseur',
+  clearAll: 'Effacer',
+  remove: (filter) => `Retirer le filtre ${filter}`,
+  see: {
+    movie: (films, n) =>
+      films === null ? 'Voir les films' : n === 1 ? 'Voir le film' : `Voir les ${films} films`,
+    series: (series, n) =>
+      series === null ? 'Voir les séries' : n === 1 ? 'Voir la série' : `Voir les ${series} séries`,
+  },
 };
 
 /** The filters that are on. */
@@ -158,10 +188,18 @@ export interface FilterWords {
   readonly whole: string;
   /** Where the rail has no room for a name: "2 filters". */
   readonly count: string;
+  /** Each by itself, and the filters without it: the chips that take one off. */
+  readonly each: readonly { readonly words: string; readonly without: OriginFilters }[];
 }
 
 /** As it stands after another word: "Comedy, in Arabic". */
-const inside = (words: string): string => words.charAt(0).toLowerCase() + words.slice(1);
+export const inside = (words: string): string => words.charAt(0).toLowerCase() + words.slice(1);
+
+/** None is on. */
+export const NO_FILTERS: OriginFilters = { genres: [], ratingMin: null, availableIn: null };
+
+/** The least rating that one can ask for; null: any. */
+export const RATINGS: readonly OriginFilters['ratingMin'][] = [null, 7, 8];
 
 /** What one reads or hears takes the place of "available in" there. */
 export const isByLanguage = (place: OriginPlace): boolean => place === 'sub' || place === 'dub-ar';
@@ -260,11 +298,21 @@ export function createOriginNames(
     unfolds(countries, t) {
       return say().unfolds(countries.map((of) => beside(of, t)).join(', '));
     },
-    filters({ genres, ratingMin, availableIn }, of, t) {
+    filters(filters, of, t) {
+      const { genres, ratingMin, availableIn } = filters;
       const words = say();
-      const on = genres.map((genre) => themeName(t, kind, genre));
-      if (ratingMin !== null) on.push(words.rated(ratingMin));
-      if (availableIn !== null && !isByLanguage(of)) on.push(words.availableIn[availableIn]);
+      const each: { words: string; without: OriginFilters }[] = genres.map((genre) => ({
+        words: themeName(t, kind, genre),
+        without: { ...filters, genres: genres.filter((other) => other !== genre) },
+      }));
+      if (ratingMin !== null) {
+        each.push({ words: words.rated(ratingMin), without: { ...filters, ratingMin: null } });
+      }
+      if (availableIn !== null && !isByLanguage(of)) {
+        const without = { ...filters, availableIn: null };
+        each.push({ words: words.availableIn[availableIn], without });
+      }
+      const on = each.map((one) => one.words);
       const [first, ...others] = on;
       if (first === undefined) return null;
       const count = words.count(on.length);
@@ -274,6 +322,7 @@ export function createOriginNames(
         short: others.length === 0 ? first : more,
         whole: [first, ...others.map(inside)].join(', '),
         count,
+        each,
       };
     },
     filtersRow(on, inRail) {
