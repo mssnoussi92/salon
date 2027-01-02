@@ -218,9 +218,11 @@
   margin-inline-start: 0;
 }
 
-/* A country under its entry (US-72): set in under its name. */
+/* A country under its entry (US-72): set in under its name. "Syria and Lebanon" takes the whole of what
+   is left in the TV's rail (UI-22). */
 .category.under {
   padding-inline-start: var(--space-7);
+  padding-inline-end: var(--space-1);
 }
 
 /* The first of a language (US-72): the language over its name, in the row's own height, so that nothing
