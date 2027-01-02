@@ -26,6 +26,12 @@ class OneSoundTest : WithStreams() {
     /** How often this app stands in Android's list of those who have the sound or wait for it. */
     private fun asked() = shell("dumpsys audio").lines().count { it.contains("pack: ${context.packageName} ") && it.contains("gain: ") }
 
+    /** Where a zap happens: on any other screen the sound goes as soon as nothing is open. */
+    private fun goTo(place: String) {
+        js("location.hash = '$place'; 0")
+        eventually("the app knows it") { look { it.page?.place } == place }
+    }
+
     private fun paused(seq: Int) = eventually("load $seq is paused") { heard().endsWith("player.paused $seq") }
     private fun playingAgain(seq: Int) = eventually("load $seq plays again") { heard().endsWith("player.playing $seq") }
 
@@ -35,6 +41,7 @@ class OneSoundTest : WithStreams() {
      */
     @Test
     fun aPlayerThatHangsLeavesTheSoundToTheNextOne() {
+        goTo("#/play/live/1")
         for (seq in listOf(1, 3, 5)) {
             channel(seq)
             playing(seq)
@@ -60,6 +67,7 @@ class OneSoundTest : WithStreams() {
 
     @Test
     fun aSoundThatIsLentComesBackToTheStreamThatIsOpenThen() {
+        goTo("#/play/live/1")
         channel(1)
         playing(1)
         assertEquals(1, asked())
@@ -87,6 +95,7 @@ class OneSoundTest : WithStreams() {
 
     @Test
     fun aSoundTakenForGoodIsThePersonsToTakeBackAndGoesWithTheStream() {
+        goTo("#/play/live/1")
         channel(1)
         playing(1)
         end(another(AudioManager.AUDIOFOCUS_GAIN).also { paused(1) })
@@ -102,6 +111,14 @@ class OneSoundTest : WithStreams() {
         playingAgain(1)
         tell("release")
         eventually("released") { heard().endsWith("player.released 1") }
-        assertEquals("this page isn't the player's screen", 0, asked())
+        eventually("nothing follows") { asked() == 0 }
+
+        channel(2)
+        playing(2)
+        goTo("#/live")
+        assertEquals("it still plays", 1, asked())
+        tell("release", seq = 2)
+        eventually("released") { heard().endsWith("player.released 2") }
+        assertEquals("the person has left the player", 0, asked())
     }
 }
