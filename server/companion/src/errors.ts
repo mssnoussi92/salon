@@ -19,6 +19,8 @@ export type ApiErrorCode =
   | 'too-many-codes'
   | 'build-running'
   | 'server-day-used'
+  /** The film database is silent, or wants a pause: nothing that this server lacks. */
+  | 'film-database'
   | 'internal';
 
 export interface ErrorBody {

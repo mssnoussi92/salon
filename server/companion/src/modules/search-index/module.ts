@@ -1,11 +1,14 @@
 // The search index over HTTP (CMP-03a, CMP-03b, CMP-05, US-64; ADR-0011 §1, §2, §7; US-37, US-26 AC5;
 // DESIGN.md §2, §12): a device sends an account's login once, and asks how the build goes; the login
 // ends with the build. Then it searches, a request for each account, asks for a smart category's
-// titles in the same way, and reads a category that is too large for it, a page at a time. Neither the
-// query nor a filter nor a title is logged.
+// titles in the same way, and reads a category that is too large for it, a page at a time. It may also
+// ask who plays in one title, and for the titles with one of them (UI-23; ADR-0024 §9.2). Neither the
+// query nor a filter nor a title nor a person is logged.
 import { rm } from 'node:fs/promises';
 import { CATALOGUE_KINDS, foldWords, parseIndexId, type Result } from '@salon/core/domain';
 import type {
+  Cast,
+  CastRequest,
   LogFields,
   SearchRequest,
   SearchResults,
@@ -13,6 +16,7 @@ import type {
   TitlesRequest,
 } from '@salon/core/ports';
 import {
+  CastRequestSchema,
   CategoryPageQuerySchema,
   IndexBuildRequestSchema,
   SearchRequestSchema,
@@ -20,8 +24,10 @@ import {
   TitlesRequestSchema,
 } from '@salon/core/schemas';
 import { splitXtreamAccount } from '@salon/core/sources/xtream';
+import type { FastifyReply } from 'fastify';
 import { ApiError } from '../../errors.ts';
 import type { CompanionModule } from '../module.ts';
+import { silence } from '../people/module.ts';
 import { createFilmDatabase, startAfterPause } from '../tmdb/index.ts';
 import { addressRuleOf } from './address.ts';
 import { createIndexBuilds } from './builds.ts';
@@ -32,7 +38,8 @@ import { createResidents, type IndexFor } from './residents.ts';
 import { createStartBuild } from './run-build.ts';
 import { searchIn } from './search.ts';
 import { shelvesIn } from './shelves.ts';
-import { notAnsweredIn, titlesIn } from './titles.ts';
+import { filmOf } from './title-film.ts';
+import { titlesIn } from './titles.ts';
 import { createServerDays } from './server-days.ts';
 import type { BuildRequest, ReadProblem } from './types.ts';
 
@@ -76,7 +83,7 @@ interface OfCategory {
 export const index: CompanionModule = {
   name: 'index',
   features: ['searchIndex', 'titles', 'salonTitles', 'titleOrigins'],
-  routes(app, { config, build, now, counts, tmdbKey }) {
+  routes(app, { config, build, now, counts, tmdbKey, people }) {
     const { dir, budgetBytes, hmacKey } = config.index;
     const logOf = (module: string) => {
       const lineOf = (level: 'info' | 'warn') => (message: string, fields?: LogFields) => {
@@ -111,10 +118,12 @@ export const index: CompanionModule = {
       files,
       days: createServerDays({ dir, now, log }),
       startBuild(input, onStep) {
+        people.buildStarts();
         if (!isRoomy) residents.clear();
         return startBuild(input, onStep);
       },
       onOver: (built) => {
+        people.buildEnds();
         films.resume(built);
       },
       now,
@@ -148,6 +157,30 @@ export const index: CompanionModule = {
       if (indexId === null || answer === undefined) throw new ApiError(404, 'not-found');
       files.used(indexId);
       return answer;
+    }
+
+    /**
+     * What the person of `where` plays in. **Before any index is asked for:** the film database may take
+     * 10 s, and a question that waited for it among the indexes would hold every search and rail.
+     */
+    async function playedBy(
+      { indexId: given }: OfIndex['Params'],
+      { kind, where }: TitlesRequest,
+      reply: FastifyReply,
+    ): Promise<ReadonlySet<number> | undefined> {
+      if (where?.person === undefined) return undefined;
+      const indexId = parseIndexId(given);
+      // Nothing is asked for an index that isn't there.
+      if (indexId === null || files.get(indexId) === undefined) {
+        throw new ApiError(404, 'not-found');
+      }
+      const somebody = await people.personOf(where.person);
+      if (somebody.ok) return somebody.value.titles[kind];
+      // A 404 would say that the index isn't there.
+      if (somebody.error.code === 'nobody') {
+        throw new ApiError(400, 'invalid-body', ['where.person']);
+      }
+      throw silence(reply, somebody.error);
     }
 
     /** The answer to a search without a word, from an index that stays closed. */
@@ -220,10 +253,9 @@ export const index: CompanionModule = {
         config: { rateLimit: { max: TITLES_PER_MINUTE, timeWindow: 60_000 } },
         schema: { body: TitlesRequestSchema },
       },
-      ({ params, body }) => {
-        const fields = notAnsweredIn(body);
-        if (fields.length > 0) throw new ApiError(400, 'invalid-body', fields);
-        return answerFrom(params, 'titles', (index) => titlesIn(index, body));
+      async ({ params, body }, reply) => {
+        const played = await playedBy(params, body, reply);
+        return answerFrom(params, 'titles', (index) => titlesIn(index, body, played));
       },
     );
 
@@ -235,6 +267,24 @@ export const index: CompanionModule = {
         schema: { body: ShelvesRequestSchema },
       },
       ({ params, body }) => answerFrom(params, 'titles', (index) => shelvesIn(index, body)),
+    );
+
+    app.post<OfIndex & { Body: CastRequest }>(
+      '/:indexId/cast',
+      { schema: { body: CastRequestSchema } },
+      async ({ params, body: { kind, itemId } }, reply): Promise<Cast> => {
+        // The index first, and let go: its answer takes a few ms, the film database's seconds.
+        const { film } = await answerFrom(params, 'titles', async (index) => {
+          if (index.facts === undefined) return { ok: true, value: undefined };
+          const found = await filmOf(index, kind, itemId);
+          return found.ok ? { ok: true, value: { film: found.value } } : found;
+        });
+        if (film === undefined) return { people: [], isSorted: false };
+        if (film === 0) return { people: [] };
+        const cast = await people.castOf(kind, film);
+        if (cast.ok) return { people: cast.value };
+        throw silence(reply, cast.error);
+      },
     );
 
     app.get<OfCategory>(

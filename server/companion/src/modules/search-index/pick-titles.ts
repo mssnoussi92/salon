@@ -5,7 +5,7 @@
 import { GENRE_IDS, LANG_TAGS, type GenreId, type SmartWhere } from '@salon/core/domain';
 import type { TitlesRequest } from '@salon/core/ports';
 import { shownPlaces, type PackedRows } from '@salon/core/search';
-import { bitsOf, yearByte, type TitleFacts } from './facts.ts';
+import { bitsOf, YEAR_BEFORE, yearByte, type TitleFacts } from './facts.ts';
 import { originFilter, type RailFacts } from './title-origins.ts';
 
 export interface PickedTitles {
@@ -15,7 +15,7 @@ export interface PickedTitles {
   readonly total: number;
   /** For `countGenres`: how many of them all have each genre. */
   readonly genres?: Readonly<Partial<Record<GenreId, number>>>;
-  /** For `order: 'top'`: of each of `positions`. */
+  /** For an `order`: of each of `positions`. */
   readonly scores?: readonly number[];
 }
 
@@ -126,10 +126,10 @@ function genreCounter(facts: TitleFacts) {
 }
 
 /**
- * The same rows with the largest score first, and the newest first of those that have the same one. By
- * counting: how many have each score says where the first of them goes.
+ * The same rows with the largest score first, and the newest added first of those that have the same one.
+ * By counting: how many have each score says where the first of them goes.
  */
-function bestFirst(rows: readonly number[], scores: Uint16Array): Uint32Array {
+function bestFirst(rows: readonly number[], scores: Uint8Array | Uint16Array): Uint32Array {
   const scoreOf = (row: number): number => scores[row] as number;
   let most = 0;
   for (const row of rows) most = Math.max(most, scoreOf(row));
@@ -160,23 +160,31 @@ export function pickTitles(
   }: Pick<PackedRows, 'ranges' | 'places' | 'placeOf' | 'positions'>,
   known: KnownFacts,
   request: TitlesRequest,
+  /** One condition more on `where`: a title with the person that it names. */
+  isWith: (row: number) => boolean = () => true,
 ): PickedTitles {
   const { kind, where, unsaid = false, countGenres = false, order, offset, limit } = request;
   const doors = doorsOf(places, request);
   const meetsFilter = filterOf(known, where, unsaid);
   const genres = countGenres ? genreCounter(known.facts) : undefined;
-  const scores = order === 'top' ? known.rail().scores : null;
+  // `null`: as they stand, the newest added first.
+  const scores =
+    order === 'top' ? known.rail().scores : order === 'year' ? known.facts.years : null;
+  const saidOf = (score: number): number =>
+    order === 'year' && score > 0 ? score + YEAR_BEFORE : score;
   const page: number[] = [];
-  /** Of `top` alone: the others are in their places as they come. */
+  /** With an order alone: else they are in their places as they come. */
   const scored: number[] = [];
   let total = 0;
   const [first, end] = ranges[kind];
   for (let row = first; row < end; row += 1) {
     const door = doors[placeOf[row] as number];
-    if (door === DOOR.closed || (door === DOOR.filter && !meetsFilter(row))) continue;
+    if (door === DOOR.closed) continue;
+    if (door === DOOR.filter && !(meetsFilter(row) && isWith(row))) continue;
     if (scores === null) {
       if (total >= offset && page.length < limit) page.push(row);
-    } else if (scores[row] === 0) continue;
+      // Without a score a title has no place among the best; without a year it is the last.
+    } else if (order === 'top' && scores[row] === 0) continue;
     else scored.push(row);
     total += 1;
     genres?.add(row);
@@ -186,6 +194,6 @@ export function pickTitles(
     positions: page.map((row) => positions[row] as number),
     total,
     ...(genres && { genres: genres.counts() }),
-    ...(scores && { scores: page.map((row) => scores[row] as number) }),
+    ...(scores && { scores: page.map((row) => saidOf(scores[row] as number)) }),
   };
 }

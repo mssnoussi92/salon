@@ -1,5 +1,5 @@
-// A stand-in for TMDB (CMP-06), written by hand from the shape in its public documentation: the six
-// requests, over films and series that don't exist. No answer of TMDB's was recorded, and no title,
+// A stand-in for TMDB (CMP-06, UI-23), written by hand from the shape in its public documentation: the
+// passes' six requests and the pages' four, over films, series and people that don't exist. No answer of TMDB's was recorded, and no title,
 // number or picture of theirs is here: their terms exclude it (docs/briefs/CMP-06.md §7).
 //
 // What the documentation doesn't say, and this only supposes (UNVERIFIED): a film without a title in
@@ -115,6 +115,20 @@ export interface Invented {
   readonly makers?: readonly string[];
   /** IMDb's, `tt` included. */
   readonly imdb?: string;
+  /** Who plays in it, in the order of the credits (UI-23): a role, or each with its episodes. */
+  readonly cast?: readonly (readonly [
+    who: number,
+    role?: string | readonly (readonly [role: string, episodes: number])[],
+  ])[];
+}
+
+/** An invented person, by their number. */
+export interface InventedPerson {
+  readonly id: number;
+  readonly name: string;
+  /** The path of their photo, as `/abc123.jpg`. */
+  readonly photo?: string;
+  readonly adult?: boolean;
 }
 
 /**
@@ -155,7 +169,10 @@ const wordsOf = (text: string): readonly string[] =>
   /[\u0620-\u064A]/.test(text) ? text.split(/[\s:،-]+/) : foldWords(text);
 
 /** What it answers to an address, `/3/…`. */
-export function mockTmdb(all: readonly Invented[]): (address: string) => MockAnswer {
+export function mockTmdb(
+  all: readonly Invented[],
+  people: readonly InventedPerson[] = [],
+): (address: string) => MockAnswer {
   const common = (one: Invented, language: string) => {
     const { path = 'movie', id, original, titles = {}, date = '2021-05-04' } = one;
     const title = titles[language] ?? titles['en-US'] ?? original;
@@ -228,9 +245,43 @@ export function mockTmdb(all: readonly Invented[]): (address: string) => MockAns
     };
   };
 
+  const profile = (who: number) => {
+    const { id, name, photo, adult } = people.find(({ id }) => id === who) as InventedPerson;
+    return { id, name, adult: adult ?? false, profile_path: photo ?? null };
+  };
+
+  /** `aggregate`: a series' whole cast, each with all of their roles. */
+  const credits = (path: string, id: number, isAggregate: boolean): MockAnswer => {
+    const one = all.find((film) => (film.path ?? 'movie') === path && film.id === id);
+    if (one === undefined) return NOT_FOUND;
+    const cast = (one.cast ?? []).map(([who, role = ''], order) => {
+      const roles = typeof role === 'string' ? [[role, 1] as const] : role;
+      const said = isAggregate
+        ? { roles: roles.map(([character, episode_count]) => ({ character, episode_count })) }
+        : { character: roles[0]?.[0] ?? '' };
+      return { ...profile(who), ...said, order };
+    });
+    return { status: 200, body: { id, cast, crew: [] } };
+  };
+
+  const person = (id: number): MockAnswer => {
+    if (!people.some((one) => one.id === id)) return NOT_FOUND;
+    const cast = all
+      .filter((one) => one.cast?.some(([who]) => who === id) === true)
+      .map(({ path = 'movie', id: film, genres = [18] }) => ({
+        ...{ id: film, media_type: path, genre_ids: genres },
+      }));
+    return { status: 200, body: { ...profile(id), combined_credits: { cast, crew: [] } } };
+  };
+
   return (address) => {
     const { pathname, searchParams } = new URL(address, 'https://tmdb.example');
     if (/^\/3\/genre\/(movie|tv)\/list$/.test(pathname)) return GENRE_LIST;
+    const [, of = '', film, what] =
+      /^\/3\/(movie|tv)\/(\d+)\/(credits|aggregate_credits)$/.exec(pathname) ?? [];
+    if (film !== undefined) return credits(of, Number(film), what === 'aggregate_credits');
+    const [, who] = /^\/3\/person\/(\d+)$/.exec(pathname) ?? [];
+    if (who !== undefined) return person(Number(who));
     const [, isSearch, path = '', id] =
       /^\/3\/(search\/)?(movie|tv)(?:\/(\d+))?$/.exec(pathname) ?? [];
     if (isSearch !== undefined) return search(path, searchParams);
