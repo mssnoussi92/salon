@@ -51,7 +51,6 @@ describe('a sound that this device can’t play', () => {
     const p = await playing(FILM);
     expect(p.text()).not.toContain(FILM_WORDS);
     p.act(() => p.playback.playing());
-    const focused = p.focused();
     expect(p.text()).toContain(FILM_WORDS);
     // The film's controls go after 5 s, its words after 8.
     p.act(() => p.clock.advance(7_999));
@@ -63,7 +62,16 @@ describe('a sound that this device can’t play', () => {
     expect([p.shown(), p.text().includes(FILM_WORDS)]).toEqual([true, true]);
     p.act(() => p.clock.advance(60_000));
     expect([p.shown(), p.text().includes(FILM_WORDS)]).toEqual([false, false]);
-    expect(focused).not.toBeUndefined();
+  });
+
+  it('takes no focus', async () => {
+    const p = await startPlayer({ uiMode: 'tv' });
+    await p.open(FILM);
+    p.act(() => p.playback.playing());
+    const focused = p.focused();
+    p.act(() => p.playback.tracks.set(LOST));
+    expect([p.text().includes(FILM_WORDS), p.focused()]).toEqual([true, focused]);
+    expect(focused).toBe('seek');
   });
 
   it('isn’t said again by itself when the same film opens again', async () => {
@@ -92,16 +100,19 @@ describe('a sound that this device can’t play', () => {
     expect(p.text()).toContain(playerAppFr['player.sound.lost.film']);
   });
 
-  it('gives its place to the automatic line, and takes it first', async () => {
-    const p = await playing(FILM);
+  it('is said alone: no automatic line beside it, as there is over a film with its sound', async () => {
     const track = { id: 't0', kind: 'text', lang: 'ara', trackLang: 'ar' } as const;
     const chosen = { ...NO_TRACKS, text: [track], textId: 't0', textBy: 'auto' } as const;
     const line = tracksEn['tracks.auto.subtitles']('العربية');
-    p.act(() => p.playback.playing());
-    p.act(() => p.playback.tracks.set({ ...LOST, ...chosen }));
-    expect([p.text().includes(line), p.text().includes(FILM_WORDS)]).toEqual([false, true]);
-    // A film whose sound plays says nothing of it.
-    p.act(() => p.playback.tracks.set(chosen));
-    expect([p.text().includes(line), p.text().includes(FILM_WORDS)]).toEqual([true, false]);
+    const said = (p: Player): boolean[] => [p.text().includes(line), p.text().includes(FILM_WORDS)];
+    const silent = await playing(FILM);
+    silent.act(() => silent.playback.playing());
+    silent.act(() => silent.playback.tracks.set({ ...LOST, ...chosen }));
+    expect(said(silent)).toEqual([false, true]);
+    stopPlayers();
+    const heard = await playing(FILM);
+    heard.act(() => heard.playback.playing());
+    heard.act(() => heard.playback.tracks.set(chosen));
+    expect(said(heard)).toEqual([true, false]);
   });
 });

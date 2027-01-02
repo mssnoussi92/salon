@@ -3185,7 +3185,7 @@ Arabic text in these frames may shift the right border in some viewers; the layo
 - In the **Audio** and **Subtitles** menus, the automatic choice carries "(automatic)" until the user picks something; a pick is remembered for that item and wins next time (US-44 AC7).
 - Tracks are listed by language name: Français, العربية and English in their own language; other languages by name from a small built-in list in the interface language (`Intl.DisplayNames` needs Chromium 81, above the TV floor), otherwise "Track 3". **Subtitles** starts with **Off**.
 - When the engine exposes no tracks, both menus are hidden, never shown empty (US-44 AC3).
-- **A sound that this device can't play** *(2027-01-02, `AND-05b`; the Android app, the only player that can tell)*. Another sound of the film is taken when there is one. When there is none the picture plays in silence, and one line says so at the top end, where the automatic choice is said: for 8 s from the picture, then each time the controls show. It never takes the focus.
+- **A sound that this device can't play** *(2027-01-02, `AND-05b`; the Android app, the only player that can tell)*. Another sound of the film is taken when there is one. When there is none the picture plays in silence, and one line says so at the top in the middle, where the state is said: for 8 s from the picture, then each time the controls show. It never takes the focus, and the automatic choice isn't said beside it.
 
   | English | Français |
   |---|---|

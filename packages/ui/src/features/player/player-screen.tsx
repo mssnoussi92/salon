@@ -343,12 +343,13 @@ function StatusChip(props: {
 
 /**
  * The passive line after an automatic choice, for 4 s (US-44a; 05 §4.18): "Subtitles: العربية ·
- * automatic". The track is named as its menu names it.
+ * automatic". The track is named as its menu names it. Not beside the words of a lost sound (AND-05b).
  */
 function AutoLine({ model }: { readonly model: PlayerModel }) {
   const words = useTranslator();
   const choice = useStore(model.autoLine);
   if (choice === null) return null;
+  if (import.meta.env.SALON_ANDROID && 'soundLost' in model.tracks.get()) return null;
   const name = trackNames(choice.list, words)[choice.list.indexOf(choice.track)];
   if (name === undefined) return null;
   const text =
@@ -810,15 +811,12 @@ function PlayerScreenView({
             {model.sources !== null && <SourceNotice sources={model.sources} />}
             <StatusChip model={model} view={view} said={model.live && tableOn} />
             <EdgeChip model={model} />
+            {import.meta.env.SALON_ANDROID && (
+              <SoundLine model={model} view={view} on={shown || (tableOn && !docked)} />
+            )}
           </div>
           <div class={styles.autoBar} role="status">
-            {import.meta.env.SALON_ANDROID ? (
-              <SoundLine model={model} view={view} on={shown || (tableOn && !docked)}>
-                <AutoLine model={model} />
-              </SoundLine>
-            ) : (
-              <AutoLine model={model} />
-            )}
+            <AutoLine model={model} />
           </div>
           {touch !== null && !underPanel && <SeekBubble feedback={touch.seek} />}
           {touch !== null && !underPanel && <VolumeBar feedback={touch.volume} />}

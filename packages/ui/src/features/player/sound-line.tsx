@@ -1,9 +1,9 @@
 // A film or a channel that plays without its sound, in words (AND-05b; 05 §4.18): the stream has a sound and
 // this device plays none of them (`SoundLost`, core/app/playback). In the Android app alone, whose player says
-// so. At the top end, in place of the line after an automatic choice: 8 s from the picture, then each time
-// the controls show. It never takes the focus, and the picture plays on.
-import type { ComponentChildren } from 'preact';
+// so. At the top in the middle, where the state is said, clear of the round keys at the end: 8 s from the
+// picture, then each time the controls show. It never takes the focus, and the picture plays on.
 import { useEffect, useState } from 'preact/hooks';
+import { cx } from '../../components/control.ts';
 import { useTranslator } from '../../i18n/use-translator.ts';
 import { useApp } from '../../shell/context.ts';
 import { useStore } from '../../shell/use-store.ts';
@@ -18,10 +18,8 @@ export function SoundLine(props: {
   readonly view: PlayerView;
   /** The controls show, or the table over the picture. */
   readonly on: boolean;
-  /** What stands there while the sound plays. */
-  readonly children: ComponentChildren;
 }) {
-  const { model, view, on, children } = props;
+  const { model, view, on } = props;
   const { t } = useTranslator();
   const { clock } = useApp();
   const tracks = useStore(model.tracks);
@@ -34,7 +32,7 @@ export function SoundLine(props: {
     () => (isNew ? clock.after(SAID_MS, () => setSaid(itemKey)) : undefined),
     [clock, isNew, itemKey],
   );
-  if (!isNew && !(lost && on)) return <>{children}</>;
+  if (!isNew && !(lost && on)) return null;
   const kind = model.live ? 'live' : model.episode ? 'episode' : 'film';
-  return <p class={styles.status}>{t(`player.sound.lost.${kind}`)}</p>;
+  return <p class={cx(styles.status, styles.statusWide)}>{t(`player.sound.lost.${kind}`)}</p>;
 }
