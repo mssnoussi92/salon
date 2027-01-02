@@ -9,6 +9,7 @@
 import { withoutArticle, type CatalogueKind } from '../domain/index.ts';
 import type { SearchRequest } from '../ports/index.ts';
 import { CLOSENESS, closenessOf, typedWordOf } from './closeness.ts';
+import { wordListOf, type WordList } from './word-list.ts';
 import { queryWords, wordsOf, type QueryWord, type SearchRow } from './words.ts';
 
 /** A row found. */
@@ -74,6 +75,11 @@ export interface PackedRows {
   readonly positions: Uint32Array;
   /** The first row of a kind, and the one after its last. */
   readonly ranges: Readonly<Record<CatalogueKind, readonly [from: number, to: number]>>;
+}
+
+/** The same, its words as a search reads them. */
+export interface SearchableRows extends Omit<PackedRows, 'words'> {
+  readonly words: WordList;
 }
 
 /** Gives each distinct value a number, in the order they come. */
@@ -181,7 +187,7 @@ function closest(closeness: Uint8Array, cells: Uint32Array, from: number, to: nu
 }
 
 /** A word of the query, with how close every distinct word is to it. */
-interface AskedWord extends Pick<QueryWord, 'isOptional'> {
+interface AskedWord extends QueryWord {
   readonly closeness: Uint8Array;
 }
 
@@ -202,7 +208,7 @@ function standing(rank: number, lacking: number, query: readonly AskedWord[]): n
  * word, if it is a tag typed or is exactly one of the other words.
  */
 function standingAs(
-  packed: PackedRows,
+  packed: SearchableRows,
   row: number,
   query: readonly AskedWord[],
   tagsAside: boolean,
@@ -256,7 +262,7 @@ function standingAs(
  * The better of the two ways to read a query. In "frostgate fr", "fr" starts a word of the title
  * `Frostgate`, and is a tag: the title is exact, whether the copy is tagged FR or EN.
  */
-function standingOf(packed: PackedRows, row: number, query: readonly AskedWord[]): number {
+function standingOf(packed: SearchableRows, row: number, query: readonly AskedWord[]): number {
   const first = standingAs(packed, row, query, false);
   // The second way never finds a row the first doesn't, and only makes up for a word out of place.
   if (first < standing(RANK.words, 0, query) || first === standing(RANK.none, 0, query)) {
@@ -267,7 +273,7 @@ function standingOf(packed: PackedRows, row: number, query: readonly AskedWord[]
 
 /** The best rows of a kind, at most `limit`. */
 function bestRows(
-  packed: PackedRows,
+  packed: SearchableRows,
   kind: CatalogueKind,
   query: readonly AskedWord[],
   shown: Uint8Array,
@@ -276,8 +282,20 @@ function bestRows(
   // One list for each place a row found can stand at, the best first.
   const lists = Array.from({ length: standing(RANK.none, 0, query) }, (): number[] => []);
   const [from, to] = packed.ranges[kind];
+  const { cells, rowEnds, placeOf } = packed;
+  // Most rows have nothing like the longest of the words that they must have: one look at each is
+  // enough, which is half the work of a search.
+  const required = query.filter(({ isOptional }) => !isOptional);
+  const rarest = required.sort((a, b) => b.text.length - a.text.length)[0]?.closeness;
+  let end = from === 0 ? 0 : (rowEnds[from - 1] as number);
   for (let row = from; row < to; row += 1) {
-    if (shown[packed.placeOf[row] as number] === 0) continue;
+    let cell = end;
+    end = rowEnds[row] as number;
+    if (shown[placeOf[row] as number] === 0) continue;
+    if (rarest !== undefined) {
+      while (cell < end && rarest[cells[cell] as number] === CLOSENESS.none) cell += 1;
+      if (cell === end) continue;
+    }
     const found = lists[standingOf(packed, row, query)];
     if (found !== undefined && found.length < limit) found.push(packed.positions[row] as number);
   }
@@ -292,15 +310,19 @@ function bestRows(
 }
 
 /** The quick half: searches rows packed now, or by an earlier run with the same word rules. */
-export function searchEngineOf(packed: PackedRows): SearchEngine {
-  const { words, bareAt } = packed;
+export function searchEngineOf(packed: SearchableRows): SearchEngine {
+  const { bareAt } = packed;
+  const { letters, ends } = packed.words;
 
   const closenessTo = (text: string): Uint8Array => {
     const typed = typedWordOf(text);
-    const closeness = new Uint8Array(words.length);
+    const closeness = new Uint8Array(ends.length);
+    let from = 0;
     // A plain loop: `Uint8Array.from` with a function takes ten times as long.
-    for (let at = 0; at < words.length; at += 1) {
-      closeness[at] = closenessOf(words[at] as string, bareAt[at] as number, typed);
+    for (let at = 0; at < ends.length; at += 1) {
+      const to = ends[at] as number;
+      closeness[at] = closenessOf(letters, from, to, bareAt[at] as number, typed);
+      from = to;
     }
     return closeness;
   };
@@ -313,7 +335,7 @@ export function searchEngineOf(packed: PackedRows): SearchEngine {
       const query = queryWords(request.q, kind).map(({ text, isOptional }): AskedWord => {
         const closeness = known.get(text) ?? closenessTo(text);
         known.set(text, closeness);
-        return { closeness, isOptional };
+        return { text, closeness, isOptional };
       });
       matches[kind] =
         query.length === 0 ? [] : bestRows(packed, kind, query, shown, request.limitPerKind);
@@ -330,5 +352,6 @@ export function searchEngineOf(packed: PackedRows): SearchEngine {
  *   search({ q: 'harr pot', kinds: ['movie'], … }).movie?.map(({ at }) => items[at]);
  */
 export function createSearchEngine(rows: readonly SearchRow[]): SearchEngine {
-  return searchEngineOf(packRows(rows));
+  const packed = packRows(rows);
+  return searchEngineOf({ ...packed, words: wordListOf(packed.words) });
 }

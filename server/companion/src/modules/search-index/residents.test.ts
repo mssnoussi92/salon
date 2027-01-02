@@ -89,24 +89,65 @@ describe('the indexes in memory', () => {
     expect(opened()).toBe('');
   });
 
-  it('R2 one request at a time, in the order they came', async () => {
+  it('R2 two requests at a time, in the order they came', async () => {
     await put(A, 'Phare');
     await put(B, 'Phare');
     const { residents } = residentsOf();
-    const steps: string[] = [];
+    const started: string[] = [];
+    const ends: (() => void)[] = [];
     const work = (name: string) => async () => {
-      steps.push(`${name} starts`);
-      await new Promise(setImmediate);
-      steps.push(`${name} ends`);
+      started.push(name);
+      await new Promise<void>((resolve) => ends.push(resolve));
       return { ok: true as const, value: name };
     };
-    const asked = [residents.use(A, 'search', work('1')), residents.use(B, 'search', work('2'))];
-    expect(await Promise.all([...asked, residents.use(A, 'search', work('3'))])).toEqual([
-      '1',
-      '2',
-      '3',
+    const asked = [A, B, A, B].map((id, at) => residents.use(id, 'search', work(String(at))));
+    await expect.poll(() => started).toEqual(['0', '1']);
+    // The third waits for the first, not for the second.
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(started).toEqual(['0', '1']);
+    ends[0]?.();
+    await expect.poll(() => started).toEqual(['0', '1', '2']);
+    ends[1]?.();
+    await expect.poll(() => started).toEqual(['0', '1', '2', '3']);
+    ends.forEach((end) => end());
+    expect(await Promise.all(asked)).toEqual(['0', '1', '2', '3']);
+  });
+
+  it('R18 while a build needs the room, an index is opened once nobody reads another', async () => {
+    await put(A, 'Phare Un');
+    await put(B, 'Phare Deux');
+    const { residents, opened } = residentsOf({ isOnlyOneAllowed: () => true });
+    let end = (): void => undefined;
+    const slow = residents.use(A, 'search', async (index) => {
+      await new Promise<void>((resolve) => (end = resolve));
+      return names(index);
+    });
+    await expect.poll(opened).toBe('a');
+    const next = residents.use(B, 'search', names);
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(opened()).toBe('');
+    end();
+    expect(await Promise.all([slow, next])).toEqual([['Phare Un'], ['Phare Deux']]);
+    expect([opened(), residents.count()]).toEqual(['b', 1]);
+  });
+
+  it('R19 a file written again under one request holds up no other', async () => {
+    await put(A, 'Phare Un');
+    await put(B, 'Phare Deux');
+    const { residents } = residentsOf();
+    let isFirst = true;
+    const first = residents.use(A, 'search', async (index) => {
+      if (isFirst) await put(A, 'Phare Neuf');
+      isFirst = false;
+      return names(index);
+    });
+    const others = [B, A, B].map((id) => residents.use(id, 'search', names));
+    expect(await Promise.all([first, ...others])).toEqual([
+      ['Phare Neuf'],
+      ['Phare Deux'],
+      ['Phare Neuf'],
+      ['Phare Deux'],
     ]);
-    expect(steps).toEqual(['1', '2', '3'].flatMap((name) => [`${name} starts`, `${name} ends`]));
   });
 
   it('R3 over the budget the words of the longest unused go first', async () => {
