@@ -56,6 +56,17 @@ jobs:
       - name: Set up the workspace
         uses: ./.github/actions/setup
 
+      # A new class runs by itself: on each emulator a job takes all but the classes it names.
+      - name: A class that a job leaves out has another job
+        run: |
+          jobs=.github/workflows/android.yml
+          for class in $(grep -oE 'notClass [A-Za-z.,]+' "${jobs}" | cut -d ' ' -f 2 | tr ',' '\n' | sort -u); do
+            if ! grep -qE -- "-e class ([A-Za-z.]+,)*${class//./\\.}(,|#|$)" "${jobs}"; then
+              echo "::error::No job runs ${class}"
+              exit 1
+            fi
+          done
+
       - name: The app's page, as shipped
         run: pnpm --filter @salon/web build:android && pnpm build:check:android
 
@@ -202,11 +213,18 @@ jobs:
           # Google's image has the WebView people have. The "default" one has a developers' build of the
           # same version, which ends the app in one run out of five when Chromium checks itself. With
           # the other software GPU, this emulator dies as soon as Salon is drawn.
-          - name: Android 16 phone
+          # In two jobs, for on a slow machine the whole took more than its ten minutes. The second one names
+          # what it leaves out, so that a new class has a job by itself.
+          - name: Android 16 phone, what plays
             image: system-images;android-36;google_apis;x86_64
             device: pixel_6
             gpu: swangle_indirect
-            tests: -e notClass household.salon.app.OldWebViewTest
+            tests: -e class household.salon.app.PlayerTest,household.salon.app.SalonTest
+          - name: Android 16 phone, the rest
+            image: system-images;android-36;google_apis;x86_64
+            device: pixel_6
+            gpu: swangle_indirect
+            tests: -e notClass household.salon.app.PlayerTest,household.salon.app.SalonTest,household.salon.app.OldWebViewTest
           # A WebView of 2018, under the floor of 83.
           - name: Android 9, old WebView
             image: system-images;android-28;default;x86
@@ -277,12 +295,24 @@ jobs:
           adb -s emulator-5554 shell dumpsys webviewupdate | grep -i 'current webview package' || true
           adb -s emulator-5554 install -t apk/salon-check.apk
           adb -s emulator-5554 install -t apk/salon-check-tests.apk
-          # `am instrument` ends with 0 even when a test fails: its words decide.
-          # shellcheck disable=SC2086 # two or three words
-          timeout 600 adb -s emulator-5554 shell am instrument -w -r ${TESTS} \
-            household.salon.app.check.test/androidx.test.runner.AndroidJUnitRunner | tr -d '\r' | tee tests.txt |
+          cat > instrument.sh <<'EOF'
+          # instrument.sh <seconds> <what to run>. `am instrument` ends with 0 even when a test fails: its words decide.
+          limit="$1"
+          shift
+          { timeout "${limit}" adb -s emulator-5554 shell am instrument -w -r "$@" \
+              household.salon.app.check.test/androidx.test.runner.AndroidJUnitRunner || printf '\nENDED WITH %s\n' "$?"; } |
+            stdbuf -oL tr -d '\r' | tee tests.txt |
             grep --line-buffered -vE '^INSTRUMENTATION_STATUS: (id|numtests|current|stream|class)=|^\s+at (android|java|junit|org\.junit)|^$' || true
+          if grep -q '^ENDED WITH 124$' tests.txt; then
+            last() { sed -n "s/^INSTRUMENTATION_STATUS: $1=//p" tests.txt | tail -n 1 | sed 's/.*\.//'; }
+            echo "::error::Out of time (${limit} s) after $(grep -cE '^INSTRUMENTATION_STATUS_CODE: (0|-[1-4])$' tests.txt)" \
+              "tests, the last one was $(last class).$(last test)"
+            exit 1
+          fi
           grep -qE '^OK \([1-9][0-9]* tests?\)' tests.txt
+          EOF
+          # shellcheck disable=SC2086 # two or three words
+          bash instrument.sh 600 ${TESTS}
 
       # Each run of `am instrument` is a process of its own. -4 is a test that had nothing to do.
       - name: What the app keeps outlives its process
@@ -290,11 +320,8 @@ jobs:
         run: |
           for test in signsInAndListsTheCategoriesAndLogsNoLogin theAccountOutlivesTheProcessThenTheWebViewsStorage; do
             adb -s emulator-5554 shell am force-stop household.salon.app.check
-            timeout 240 adb -s emulator-5554 shell am instrument -w -r -e twoRuns true \
-              -e class "household.salon.app.SalonTest#${test}" \
-              household.salon.app.check.test/androidx.test.runner.AndroidJUnitRunner | tr -d '\r' | tee "${test}.txt"
-            grep -qE '^OK \(1 test\)' "${test}.txt"
-            if grep -q 'STATUS_CODE: -4' "${test}.txt"; then exit 1; fi
+            bash instrument.sh 240 -e twoRuns true -e class "household.salon.app.SalonTest#${test}"
+            if grep -q 'STATUS_CODE: -4' tests.txt; then exit 1; fi
           done
 
       - name: The last words, when something failed
