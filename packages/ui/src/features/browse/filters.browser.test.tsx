@@ -33,7 +33,7 @@ type Each = (typeof EACH)[number];
 /** All three, and the longest genre of the rail. */
 const ALL: OriginFilters = { genres: ['science-fiction'], ratingMin: 7, availableIn: 'fr' };
 const TWO: OriginFilters = { ...ALL, genres: ['comedy'], availableIn: null };
-/** As many letters as the wall takes: with three figures, and not one more. */
+/** The longest genre that the wall says with a rating. */
 const LONGEST: OriginFilters = { ...TWO, genres: ['documentary'] };
 const NONE: OriginFilters = { genres: [], ratingMin: null, availableIn: null };
 
@@ -94,6 +94,9 @@ function expectWhole(box: Element): void {
   }
 }
 
+const isOnlyLanguage = ({ genres, ratingMin }: OriginFilters): boolean =>
+  genres.length === 0 && ratingMin === null;
+
 const openRow = (b: Browse): HTMLElement => {
   const open = rows(b).find((row) => row.getAttribute('aria-current') === 'true');
   if (open === undefined) throw new Error('no open row');
@@ -129,7 +132,8 @@ it.each(EACH)('$width, $locale: beside the name of a language, whole', async (o)
   expectWhole(openRow(b));
 });
 
-it.each(EACH)(
+// The narrower page alone: the same words at the same scale.
+it.each(EACH.slice(0, 2))(
   '$width, $locale: beside any place, a filter’s name is whole or a number is said',
   async (o) => {
     const { b, fake } = await opened(o, 'all', NONE);
@@ -149,6 +153,10 @@ it.each(EACH)(
         fake.enter(place);
         await settle();
         const [name, beside] = openRow(b).querySelectorAll('span > span > span');
+        // "Available in" doesn't rule these two.
+        const isRuled = !isOnlyLanguage(each) || !['sub', 'dub-ar'].includes(place);
+        expect(beside !== undefined).toBe(isRuled);
+        if (!isRuled) continue;
         if (name === undefined || beside === undefined) throw new Error('nothing beside it');
         const row = openRow(b).getBoundingClientRect();
         expect(beside.getBoundingClientRect().right).toBeLessThanOrEqual(row.right);
@@ -159,7 +167,11 @@ it.each(EACH)(
       }
     }
     // A place gives way, never a filter: the wall says it whole.
-    expect([...cut]).toEqual([]);
+    expect([...cut].sort()).toEqual(
+      o.locale === 'en'
+        ? ['Dubbed into Arabic', 'Language not said', 'Other languages', 'Syria, Lebanon']
+        : ['Autres langues', 'Doublés en arabe', 'Langue non indiquée', 'Toutes les langues'],
+    );
   },
 );
 
@@ -171,17 +183,31 @@ it.each(EACH)('$width, $locale: “available in” alone is whole on both rows',
 
 it.each(
   EACH.flatMap((o) => [
-    { ...o, filters: ALL, en: 'Science fiction +2', fr: 'Science-fiction +2' },
-    { ...o, filters: LONGEST, en: 'Documentaries, rated 7+', fr: 'Documentaires, note 7+' },
+    { ...o, filters: ALL, en: 'Science fiction +2', fr: 'Science-fiction +2', isWhole: true },
+    {
+      ...o,
+      filters: LONGEST,
+      en: 'Documentaries, rated 7+',
+      fr: 'Documentaires, note 7+',
+      isWhole: true,
+    },
+    // As many letters as the wall takes, and not one more.
+    { ...o, filters: TWO, en: 'Comedy, rated 7+', fr: 'Comédie, note 7+', isWhole: false },
   ]),
 )('$width, $locale: on the wall “$en”, and the number whole', async (o) => {
-  const { b } = await opened(o, '2026', o.filters);
+  const { b, fake } = await opened(o, '2026', o.filters);
+  fake.isWhole = o.isWhole;
+  // What it says follows the rail.
+  fake.set({});
+  await settle();
+  // The title takes what the rest leaves it, a picture later.
+  await atRest();
   const words = b.host.querySelector("[data-stage='words']");
   if (words === null) throw new Error('no words on the wall');
+  const films = o.locale === 'en' ? '1,240 films' : '1\u202f240 films';
+  const more = o.locale === 'en' ? ' and more' : ' et plus';
   expect(plain(words.textContent)).toBe(
-    o.locale === 'en'
-      ? `Arabic · 2026${o.en} · 1,240 films`
-      : `Arabe · 2026${o.fr} · 1\u202f240 films`,
+    `${o.locale === 'en' ? `Arabic · 2026${o.en}` : `Arabe · 2026${o.fr}`} · ${films}${o.isWhole ? '' : more}`,
   );
   expectWhole(words);
   expect(words.getBoundingClientRect().right).toBeLessThanOrEqual(o.width);

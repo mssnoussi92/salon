@@ -1466,7 +1466,7 @@ Pictures: [the years, two filters on](design/tv-films-years.webp) · [the langua
 
 ```text
 1. The TV, the years: the remote on the open one, two filters on (▼ is the sign of the filters)
-│  Arabic · 2026   Comedy, 7 and more · 38 films                                                   │
+│  Arabic · 2026   Comedy, rated 7+ · 38 films                                                     │
 │╭────────────────────────────────────────────────────────────────────────────────────────────────╮│
 │    Favourites     ┌────────┐ ┌────────┐ ┌────────┐ ┌────────┐ ┌────────┐ ┌────────┐              │
 │    Top 500        │        │ │        │ │        │ │        │ │        │ │        │              │
@@ -1529,9 +1529,9 @@ Pictures: [the years, two filters on](design/tv-films-years.webp) · [the langua
 **The filters:**
 - **One sheet for three.** Rating (All, 7 and more, 8 and more) and Available in (All, then Arabic and French in the household's order) change on the spot with OK (J12), and the sheet stays; a language in which no title at all is left isn't offered. Genre is a list, eight, always the same and in the same order; choosing one closes the sheet. The remote arrives on the genre in use. Back closes too. On the TV, one genre at a time.
 - **Closing puts the remote on the open entry,** whose films are the filtered ones, from the first. Closed without a choice, nothing has moved. From Favourites, which they don't rule, a choice opens the entry that was behind them.
-- **One sees that a filter is on** in three places: the row Filters says it in place of its name ("Comedy", "Comedy +1"), lit and semibold; the open entry has it as a second line, inside the height that the row already has; the wall says all of them ("Comedy, 7 and more · 38 films"), or, where the number of titles would be cut, what the row says ("Comedy +2 · 38 films"). With the remote on a poster the first two stay. The first row of a language has its two lines already: there the filter stands beside the language ("Arabic · Comedy +1"), and a long one ends there; the row Filters, just above, has it whole. Available in is said "In Arabic". With the remote on the row Filters, the wall says the open entry, which is what they rule.
+- **One sees that a filter is on** in three places: the row Filters says it in place of its name ("Comedy", "Comedy +1"), lit and semibold; the open entry has it as a second line, inside the height that the row already has; the wall says all of them ("Comedy, rated 7+ · 38 films"), or, where the number of titles would be cut, what the row says ("Comedy +2 · 38 films"). With the remote on a poster the first two stay. The first row of a language has its two lines already: there the filter stands beside the language ("Arabic · Comedy +1"), or beside the country alone ("Egypt · Comedy +1"). No name of a filter is ever cut there: when it has no room, a number is said ("Arabic · 3 filters"), and a long name of a language gives way to it. Away from the sheet a rating is said "Rated 7+" ("7 and more" could be a number of films), and Available in "In Arabic"; a rating and a language without a genre are "2 filters" in the rail. With the remote on the row Filters, the wall says the open entry, which is what they rule.
 - **Taking it off:** the same row, then **Clear the filters,** the sheet's first row, there when it opens with one on (it neither comes nor goes while the sheet is open: the rows would move under the remote). A held Up reaches it. An entry in which they leave nothing has the same key in the grid's place; both put the remote on the open entry.
-- **They stay** when the year, the country or the language changes, and rule the Top 500 and all that stands under them; not Favourites, not Provider's categories. Movies and Series have their own. They are forgotten when Salon is closed: nobody should find half a catalogue the next day and not know why.
+- **They stay** when the year, the country or the language changes, and rule the Top 500 and all that stands under them; not Favourites, not Provider's categories. Movies and Series have their own. Leaving for a film, a channel or another section and coming back keeps them. They are forgotten when Salon is closed, and only then: nobody should find half a catalogue the next day and not know why.
 - **When they change,** the rail is asked for once more. Until the answer it keeps its rows; then those without a title leave, and the row with the remote keeps its place on the screen.
 - A long OK on a year opens that year, then the sheet: a shortcut (J13). UNVERIFIED, like every long OK.
 
@@ -1579,8 +1579,8 @@ Pictures: [the years, two filters on](design/tv-films-years.webp) · [the langua
 | The sheet | Filters · Clear the filters (phone: Clear) · Rating · Available in · Genre | Filtres · Effacer les filtres (téléphone : Effacer) · Note · Disponible en · Genre |
 | Its values | All · 7 and more · 8 and more · Arabic · French · All genres | Toutes · 7 et plus · 8 et plus · Arabe · Français · Tous les genres |
 | The genres | Action · Comedy · Drama · Crime · Horror · Science fiction · Children · Documentaries | Action · Comédie · Drame · Policier · Horreur · Science-fiction · Enfants · Documentaires |
-| Filters that are on: the row · the wall | Comedy +1 · Comedy, 7 and more, available in Arabic | Comédie +1 · Comédie, 7 et plus, disponible en arabe |
-| The accessible name of the row · of the phone's chip | Filters: comedy, 7 and more · Remove the filter comedy | Filtres : comédie, 7 et plus · Retirer le filtre comédie |
+| Filters that are on: the row · the wall · where a name has no room | Comedy +1 · Comedy, rated 7+, in Arabic · 1 filter, 3 filters | Comédie +1 · Comédie, note 7+, en arabe · 1 filtre, 3 filtres |
+| The accessible name of the row · of the phone's chip | Filters: comedy, rated 7+ · Remove the filter comedy | Filtres : comédie, note 7+ · Retirer le filtre comédie |
 | The sheet's key on touch, until the entry is whole · once it is | See the films · See the 38 films | Voir les films · Voir les 38 films |
 | The number on the wall, the same two | 120 films and more · 38 films | 120 films et plus · 38 films |
 | A place in the Top 500 | No. 12 | N° 12 |
