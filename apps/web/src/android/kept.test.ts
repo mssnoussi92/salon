@@ -275,7 +275,7 @@ async function receiving() {
   native = createFakeSalonNative({ ui: 'touch', http: () => server.http() });
   localStorage.setItem(BOOT_MARKER_KEY, JSON.stringify({ v: 1, installId: 'x' }));
   localStorage.setItem(SERVER_KEY, 'http://salon.example');
-  vi.stubGlobal('fetch', server.fetch);
+  vi.stubGlobal('fetch', (path: string, init: RequestInit) => server.fetch(path, init));
   vi.useFakeTimers({ now: Date.now() });
   const starting = start(createMemoryStorage());
   await vi.advanceTimersByTimeAsync(100);
@@ -292,7 +292,7 @@ it('keeps what this phone’s browser sent while the app was hidden, asked for a
   await vi.advanceTimersByTimeAsync(0);
   const asked = server.polls;
   const account = {
-    sourceType: 'xtream',
+    sourceType: 'xtream' as const,
     config: { baseUrl: FIELDS.server },
     secrets: LOGIN,
     nickname: 'Example',

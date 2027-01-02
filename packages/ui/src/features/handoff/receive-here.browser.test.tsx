@@ -56,26 +56,40 @@ for (const [, width, height] of SCREENS.filter(([mode]) => mode === 'touch')) {
     };
 
     describe(`${locale} ${String(width)}×${String(height)}`, () => {
-      it('the code, what to do with it and its time left at once; the QR code where there is room', async () => {
+      it('the code, what to do with it and its time left at once', async () => {
         await open();
-        const r = await startReceive({ uiMode: 'touch', locale });
+        await startReceive({ uiMode: 'touch', locale });
         await atRest();
         expectFits();
         expectSeen(document.querySelector('main h2'), 'what to do');
         expectSeen(paragraph(/^482\s913$/), 'the code');
-        if (phone) expect(r.host.querySelector('[role="img"]')).toBeNull();
-        else {
-          await vi.waitFor(() => {
-            expect(document.querySelector('svg[data-modules]')).not.toBeNull();
-          });
-          const qr = document.querySelector('svg[data-modules]');
-          expect(qr?.getBoundingClientRect().width).toBeGreaterThanOrEqual(140);
-          expectSeen(qr?.parentElement, 'the QR code');
-        }
+        const rest = [
+          paragraph(/(^|\D)9\s/),
+          document.querySelector('[data-focus-id$="/type"]'),
+        ] as const;
         // On its side a phone scrolls to them.
-        if (sideways) return;
-        expectSeen(paragraph(/(^|\D)9\s/), 'the time left');
-        expectSeen(document.querySelector('[data-focus-id$="/type"]'), 'the way out');
+        if (sideways) rest[1]?.scrollIntoView({ block: 'end' });
+        expectSeen(rest[0], 'the time left');
+        expectSeen(rest[1], 'the way out');
+      });
+
+      it.runIf(phone)('no QR code: a phone can’t scan its own screen', async () => {
+        await open();
+        const r = await startReceive({ uiMode: 'touch', locale });
+        await atRest();
+        expect(r.host.querySelector('[role="img"]')).toBeNull();
+      });
+
+      it.runIf(!phone)('the QR code for another phone, whole and large enough', async () => {
+        await open();
+        await startReceive({ uiMode: 'touch', locale });
+        const qr = (): Element | null => document.querySelector('svg[data-modules]');
+        await vi.waitFor(() => {
+          expect(qr()).not.toBeNull();
+        });
+        await atRest();
+        expect(qr()?.getBoundingClientRect().width).toBeGreaterThanOrEqual(140);
+        expectSeen(qr()?.parentElement, 'the QR code');
       });
 
       it('the accounts received: Keep under the thumb, the last one reached by scrolling', async () => {

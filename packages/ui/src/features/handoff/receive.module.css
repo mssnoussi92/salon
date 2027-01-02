@@ -179,13 +179,6 @@
 }
 
 /* ---- The accounts received (05 §4.3.1) ---- */
-.listPage .listBox {
-  flex: 1 1 auto;
-  min-block-size: 0;
-  overflow-y: auto;
-  overscroll-behavior: contain;
-}
-
 .listBox {
   margin-inline-start: calc(-1 * (var(--ring-room) + var(--row-pad)));
   margin-inline-end: calc(-1 * (var(--ring-room) + var(--row-pad)));
@@ -193,6 +186,14 @@
   padding-block-end: var(--ring-room);
   padding-inline-start: var(--ring-room);
   padding-inline-end: var(--ring-room);
+}
+
+/* Not on touch, where the page scrolls whole. */
+.listPage .listBox {
+  flex: 1 1 auto;
+  min-block-size: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
 }
 
 .rows {

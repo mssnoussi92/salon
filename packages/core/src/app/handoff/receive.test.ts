@@ -291,27 +291,30 @@ describe('the app comes back in front (AND-03e)', () => {
     receiver.dispose();
   });
 
-  it.each(['while nobody looked', 'on the way back'])(
-    'a code that ended %s gives way to a new one by itself',
-    async (when) => {
-      const h = await setupHandoff();
-      const receiver = h.service.receive();
-      await h.pass(2_000);
-      if (when === 'on the way back') {
-        // The device slept: its clock says that the code still has time, the companion that it is over.
-        forget(h);
-      } else {
-        await h.pass(10 * MINUTE);
-        expect(receiver.state.get()).toEqual({ phase: 'expired' });
-      }
-      h.comeBack();
-      await flush();
-      const code = when === 'on the way back' ? '482915' : '482914';
-      expect(receiver.state.get()).toEqual({ phase: 'waiting', code });
-      expect(receiver.secondsLeft.get()).toBe(600);
-      receiver.dispose();
-    },
-  );
+  it('a code that ended while nobody looked gives way to a new one by itself', async () => {
+    const h = await setupHandoff();
+    const receiver = h.service.receive();
+    await h.pass(2_000);
+    await h.pass(10 * MINUTE);
+    expect(receiver.state.get()).toEqual({ phase: 'expired' });
+    h.comeBack();
+    await flush();
+    expect(receiver.state.get()).toEqual({ phase: 'waiting', code: '482914' });
+    expect(receiver.secondsLeft.get()).toBe(600);
+    receiver.dispose();
+  });
+
+  it('so does one that the companion has forgotten, when the sleeping device’s clock gives it time', async () => {
+    const h = await setupHandoff();
+    const receiver = h.service.receive();
+    await h.pass(2_000);
+    forget(h);
+    h.comeBack();
+    await flush();
+    expect(receiver.state.get()).toEqual({ phase: 'waiting', code: '482915' });
+    expect(receiver.secondsLeft.get()).toBe(600);
+    receiver.dispose();
+  });
 
   it('a code that ends in sight says so, as on a TV, long after the app came back', async () => {
     const h = await setupHandoff();

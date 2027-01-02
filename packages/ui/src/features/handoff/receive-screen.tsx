@@ -43,7 +43,6 @@ import { FocusZone, useFocusEngine, useFocusItem } from '../../shell/focus/index
 import { defineScreen } from '../../shell/screen.ts';
 import type { SlotKey, WallSays } from '../../shell/stage/types.ts';
 import { useStage, useTableSlot, useWall } from '../../shell/stage/use-stage.ts';
-import { useTouchLayout } from '../../shell/touch-layout.ts';
 import type { Overlays, ScreenModule, ScreenProps } from '../../shell/types.ts';
 import { useStore } from '../../shell/use-store.ts';
 import { FOCUS_RING_CLASSES, INTERACTION_CLASSES, UTILITY_CLASSES } from '../../styles/index.ts';

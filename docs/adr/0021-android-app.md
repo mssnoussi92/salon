@@ -220,6 +220,7 @@ Sizes as in 07 §4.0. docs/07 points here for them.
 | | AND-04 | The player: Media3, the lock, the engine, its capability rows, redaction | L | AND-02 | PLT |
 | | AND-05a | On today's player: transparent page, picture rectangle | S | AND-04 | FE |
 | | | **→ "Salon staging" on the Fold, then on the CHiQ** | | | the owner |
+| | AND-03e | **Receive from another device** on a phone and a tablet (ADR-0012 §11, AM-83): the household's accounts are in the phone's browser, and the app has a storage of its own. [Brief](../briefs/AND-03e.md) | S | AND-03, AND-05a | FE |
 | | AND-03b | Logins in the Keystore, the library's copy (§2). **Before the first install of the real "Salon":** logins moved later would be missing after a rollback | S | AND-03 | PLT |
 | **2** | AND-05b | The player in the new look: track menus, subtitles | M | AND-05a, `UI-18` | FE |
 | | AND-06 | The device's facts in Diagnostics | S | AND-04 | PLT |

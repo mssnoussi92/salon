@@ -1,6 +1,6 @@
 # ADR-0012: Phone-to-TV account handoff
 
-- **Status:** Accepted (2026-12-07), amended 2026-12-21 for several accounts in one handoff (OD-16) and 2026-12-26 for a TV that has no account yet (§8.1, OD-22). Built in **round 14**, before the rest of the companion.
+- **Status:** Accepted (2026-12-07), amended 2026-12-21 for several accounts in one handoff (OD-16) 2026-12-26 for a TV that has no account yet (§8.1, OD-22) and 2027-01-02 for the Android app's phone that receives (§11, `AND-03e`). Built in **round 14**, before the rest of the companion.
 - **Related:** PRD D2, US-05 (AC1–AC11), `ONB-05`, `SRV-19`, J2; architecture §4.7, §7.2; UX §4.3; ADR-0010, ADR-0013, ADR-0020; CTO M-4
 
 ## Context
@@ -65,6 +65,7 @@
     - An account with more time left, whose login is here, is never offered.
     - The account menu's "Receive replacement from phone" is dropped: **Receive from my phone** covers it. "Replace details…" (US-08, typed) doesn't change.
 11. **Where the TV offers it:** first on Welcome, in the TV form, next to **Add account** in Accounts, and on Home's expiry banner (UX §4.3.1). **Only when the companion says so:** `capabilities.features.handoff` is `true`. With no companion (a 404, a 502 or no answer) nothing about the handoff appears, on the TV or the phone, and every screen is as it is without it. That is production until its first promote, and any outage. One exception: the page behind the address `#/send`, opened by hand or from an old QR code, says that sending needs the home server (UX §4.3).
+    *(AM-83)* **In the Android app a phone and a tablet receive too,** at the same places but the banner. The app has a storage of its own, so the accounts in the browser of the same phone aren't there; the protocol, its limits and what is stored are the same. The app is hidden while the code is typed in the browser: the receiver asks at once when it is shown again, and opens a new code by itself when the one on the screen has expired meanwhile. On the web a phone and a laptop only send. §8.1 stays a TV's: a phone waits for Keep.
 
 ## Why no end-to-end encryption (US-05 AC8)
 - **Cost:** about 1 day including tests, plus an 8 KB lazy chunk with a pure-JS X25519 implementation (`crypto.subtle` is unavailable).
@@ -125,3 +126,4 @@
 | 2026-12-22 | The contract is made (Consequences): `HandoffEnvelope` and `HandoffEnvelopeSchema` in core are version 2, the two temporary copies are gone, and `HttpRequest.method` takes `PUT`. The wire doesn't change. No decision is reversed. | `CORE-01c`; #46, #49 |
 | 2026-12-26 | §8.1: a TV that has no account yet keeps the accounts it receives without asking, when every one of them answered Active and nobody changed a tick; checked again at the moment of keeping. A TV that has an account asks as before. Encryption, code, expiry, limits and logs unchanged. | OD-22 (J11); `UI-19`; AM-75 |
 | 2027-01-01 | §9, §10: a saved account whose login is lost, or can't be read, matches no received account; it is offered for replacement, unticked, with its name. No decision is reversed. | `AND-03b`, the review of #273 |
+| 2027-01-02 | §11: in the Android app a phone and a tablet receive too, as a TV does; they ask at once when the app is shown again. Protocol, code, expiry, limits and logs unchanged; on the web nothing changes. | `AND-03e`; AM-83 |

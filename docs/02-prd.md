@@ -635,7 +635,7 @@ The stories are grouped into twelve epics. Every v0.1 and v0.2 feature ID is cov
 
 #### US-01 · Content-free first launch — `ONB-01` (M)
 *As a new user (P1), I want a clean "add your account" screen, so that I know what to do and can see that the app contains nothing of its own.*
-- **AC1** Given no account is saved on this device, when the app opens, then the only actions are **Add account** and **About**; with the companion, also **Receive from my phone** (TV mode, only when the companion answers; round 14). No channel, poster, logo, provider name or working URL appears.
+- **AC1** Given no account is saved on this device, when the app opens, then the only actions are **Add account** and **About**; with the companion, also **Receive from my phone** (TV mode, only when the companion answers; round 14; in the Android app a phone and a tablet have **Receive from another device**, `AND-03e`). No channel, poster, logo, provider name or working URL appears.
 - **AC2** Given the welcome screen, then a one-line note says that Salon is a player with no channels or videos and that you add your own account. It links to About (`SET-05`). The final wording is up to UX.
 - **AC3** Given the server field, then its placeholder text uses only the reserved example domain (`http://provider.example:8080`).
 
@@ -675,7 +675,7 @@ The stories are grouped into twelve epics. Every v0.1 and v0.2 feature ID is cov
 #### US-05 · Receive accounts from my phone — `ONB-05`, `SRV-19` (M, round 14)
 (rewritten 2026-12-21, `DOC-0012b`: OD-16 brings the handoff forward and lets it carry several accounts; [ADR-0012](adr/0012-phone-to-tv-account-handoff.md) amended) Without the companion, the TV gets accounts by typing (US-02).
 *As P1 on the couch, I want to send the accounts saved on my phone or laptop to the TV, all at once if I like, so that I never type a password with a remote.*
-- **AC1** (amended) Given TV mode and a companion that offers the handoff, when I choose **Receive from my phone** (on the welcome screen, in the account form, next to **Add account** in Accounts, or on the expiry banner), then the TV shows a 6-digit code, a QR code linking to the app's "send" page with the code filled in, and how long the code stays valid (10 min).
+- **AC1** (amended) Given TV mode and a companion that offers the handoff, when I choose **Receive from my phone** (on the welcome screen, in the account form, next to **Add account** in Accounts, or on the expiry banner), then the TV shows a 6-digit code, a QR code linking to the app's "send" page with the code filled in, and how long the code stays valid (10 min). (amended 2027-01-02, `AND-03e`: in the Android app a phone and a tablet have the same, **Receive from another device**, but on the expiry banner; the QR code only where there is room)
 - **AC2** (amended) Given the code, when I open Accounts, then **Send to TV** on my phone or laptop, then:
   - my saved accounts show with a checkbox each, and **All** first; I tick one, several or all of them (40 at most; 20 before 2026-12-24), enter the code and send. An expired, disabled or refused account can't be ticked. Opened from one account's menu, that account comes ticked
   - new details can be sent too, from there or from the QR page: the phone runs `ONB-06` on them first
