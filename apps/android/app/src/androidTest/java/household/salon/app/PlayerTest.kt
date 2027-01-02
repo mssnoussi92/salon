@@ -196,6 +196,18 @@ class PlayerTest : InTheApp() {
         }
     }
 
+    /** One full picture in a minute, as after a resume: 1,400 to decode before the first that shows. No silence. */
+    @Test
+    fun aFilmFarFromItsLastFullPictureIsNotSilent() {
+        load(1, "movie/vod-far.mp4", more = ", startAtSec: 56")
+        val from = SystemClock.elapsedRealtime()
+        eventually("its first picture", 60) { Regex("player\\.(firstFrame|error)").containsMatchIn(heard()) }
+        tellTheRun("catchingUp", "${SystemClock.elapsedRealtime() - from} ms")
+        playing(1)
+        assertFalse(heard(), heard().contains("player.error"))
+        oneAtATime()
+    }
+
     /** As channels are, in HLS: each has several lines open, and the next one waits for the end of all. */
     @Test
     fun fromPlaylistToPlaylistTheOldOneIsClosedFirst() {

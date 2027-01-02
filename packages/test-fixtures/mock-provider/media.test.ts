@@ -45,6 +45,12 @@ describe('the committed synthetic media (tools/make-test-media)', () => {
     expect(codecs('vod-theora.mkv')).toEqual(['V_THEORA', 'A_AAC']);
   });
 
+  it('has a film of a minute with one full picture, for a start far after it', () => {
+    const film = readFileSync(join(MEDIA_DIR, 'vod-far.mp4'));
+    // The list of full pictures (`stss`): its name, 4 bytes, how many.
+    expect(film.readUInt32BE(film.indexOf('stss') + 8)).toBe(1);
+  });
+
   it('has an HLS stream with two audio renditions (fr, ar) and an Arabic WebVTT track', () => {
     const master = text('master.m3u8');
     const media = master.split('\n').filter((line) => line.startsWith('#EXT-X-MEDIA:'));
