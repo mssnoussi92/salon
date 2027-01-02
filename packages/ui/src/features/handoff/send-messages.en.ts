@@ -14,7 +14,8 @@ const OUT: Readonly<Record<OutReason, string>> = {
 export const handoffSendEn = {
   /** The action, and the title (05 §4.3.2). */
   'handoff.send.title': 'Send to TV',
-  'handoff.send.code': 'Code shown on the TV',
+  /** What shows it may be a phone: the Android app receives too (AND-03e). */
+  'handoff.send.code': 'Code shown on the other device',
   /** The six boxes' accessible description: one field. */
   'handoff.send.code.hint': 'Six digits',
   'handoff.send.list': 'Accounts to send',
@@ -33,7 +34,7 @@ export const handoffSendEn = {
   'handoff.send.submit.none': 'Send accounts',
   'handoff.send.submit.new': 'Check and send',
   'handoff.send.sending': 'Sending…',
-  'handoff.send.block.code': 'Enter the 6 digits shown on the TV.',
+  'handoff.send.block.code': 'Enter the 6 digits of the code.',
   'handoff.send.block.tick': 'Tick at least one account.',
   'handoff.send.block.many': 'Tick 40 accounts at most: that’s the most one code carries.',
   'handoff.send.block.wait': 'Too many wrong codes. Wait a minute, then try again.',
@@ -49,7 +50,7 @@ export const handoffSendEn = {
     'It couldn’t be saved on this device too. You can add it in Accounts.',
   'handoff.send.done': 'Done',
   'handoff.send.code.wrong':
-    'This code doesn’t work. Check the 6 digits on the TV: a code lasts 10 minutes and works once.',
+    'This code doesn’t work. Check its 6 digits: a code lasts 10 minutes and works once.',
   'handoff.send.refused': 'The home server’s helper isn’t responding. Nothing was sent.',
   'handoff.send.retry': 'Try again',
   'handoff.send.unsure':

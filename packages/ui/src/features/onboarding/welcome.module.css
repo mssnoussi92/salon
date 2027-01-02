@@ -98,6 +98,12 @@
   margin-block-start: var(--space-2);
 }
 
+/* In the Android app: the other way to have an account, over the slot's (AND-03e). */
+.receive {
+  display: flex;
+  margin-block-start: var(--space-5);
+}
+
 .pageKeys {
   display: flex;
   margin-block-start: var(--space-4);

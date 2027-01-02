@@ -1,6 +1,7 @@
 // The phone-to-TV handoff in the composition root (ADR-0012; CORE-17), both sides in one slot:
-// the TV's **Receive from my phone** (US-05a: S04, its QR code's origin, its receiver) and the
-// phone's, the tablet's and the desktop's **Send to TV** (US-05b: S05 and Accounts' entries to it).
+// the TV's **Receive from my phone** (US-05a: S04, its QR code's origin, its receiver; in the Android app a
+// phone's and a tablet's too, AND-03e) and the phone's, the tablet's and the desktop's **Send to TV**
+// (US-05b: S05 and Accounts' entries to it).
 // - Both show while the companion says `features.handoff` (CORE-12's capabilities, asked once after
 //   the first paint) and accounts can be saved here (salon-library opened). Without the companion
 //   (v0.1's 404, staging today) nothing shows (US-05 AC7). `companion.capabilities` is the one
@@ -27,6 +28,7 @@ import {
   type Clock,
   type CompanionClient,
   type HttpTransport,
+  type Lifecycle,
   type ReadableStore,
   type SecretStore,
 } from '@salon/core/ports';
@@ -66,6 +68,8 @@ export interface HandoffPartsDeps {
   readonly log: AppLogger;
   /** The Android app (AND-03): without a server that answers, Receive leads to where its address is typed. */
   readonly server?: ServerWay;
+  /** The Android app too (AND-03e): hidden while the code is typed in a browser, S04 asks as it comes back. */
+  readonly lifecycle?: Pick<Lifecycle, 'on'>;
 }
 
 export interface ServerWay {
@@ -224,6 +228,8 @@ export function handoffParts(deps: HandoffPartsDeps): HandoffParts {
           secrets: accounts.secrets,
           clock: deps.clock,
           log: deps.log,
+          ...(import.meta.env.SALON_ANDROID &&
+            deps.lifecycle !== undefined && { lifecycle: deps.lifecycle }),
         }),
       );
       made = loading;

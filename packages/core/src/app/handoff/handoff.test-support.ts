@@ -3,7 +3,7 @@
 // real `salon-library` with a DataClient the test answers per user name.
 import { flush } from '../../data/catalogue.test-support.ts';
 import { fail, type AccountId, type AccountStatus } from '../../domain/index.ts';
-import type { HandoffAccount, HandoffEnvelope } from '../../ports/index.ts';
+import type { HandoffAccount, HandoffEnvelope, Lifecycle } from '../../ports/index.ts';
 import {
   ACTIVE,
   SERVER,
@@ -79,6 +79,8 @@ export interface TestHandoff {
   answers: Answers;
   /** Checks waiting for the test, by user name. */
   readonly checks: Map<string, Deferred<AccountStatus>>;
+  /** The app comes back in front (`lifecycle`, AND-03e); how many receivers heard it. */
+  comeBack(): number;
   /** Moves the clock a second at a time, letting what falls due run. */
   pass(ms: number): Promise<void>;
   /** Saves an account of `username` beside the others; the first one saved is in use. */
@@ -96,6 +98,13 @@ export async function setupHandoff(): Promise<TestHandoff> {
   const companion = new FakeCompanion(() => t.clock.monotonic());
   const checks = new Map<string, Deferred<AccountStatus>>();
   const saved: Record<string, AccountStatus> = {};
+  const shown = new Set<() => void>();
+  const lifecycle: Pick<Lifecycle, 'on'> = {
+    on(event, listener) {
+      if (event === 'visible') shown.add(listener);
+      return () => void shown.delete(listener);
+    },
+  };
   const h: TestHandoff = {
     t,
     companion,
@@ -107,10 +116,15 @@ export async function setupHandoff(): Promise<TestHandoff> {
       account: t.account,
       secrets: t.secretStore,
       clock: t.clock,
+      lifecycle,
       log: t.log,
     }),
     answers: {},
     checks,
+    comeBack() {
+      for (const listener of [...shown]) listener();
+      return shown.size;
+    },
     async pass(ms) {
       await flush();
       for (let left = ms; left > 0; left -= 1000) {

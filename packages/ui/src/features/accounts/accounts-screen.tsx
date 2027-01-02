@@ -10,7 +10,8 @@
 //   a narrow window: the phone wireframe's three lines, with ⋯.
 // - Keys (05 §5.4): zones top actions · rows · foot (US-10); the focus starts on the account in use
 //   (else the first), Up from the first row reaches Add account (with the companion on TV, Receive
-//   from my phone is one Left from it, US-05a), Back is the previous screen's. OK on a row
+//   from my phone is one Left from it, US-05a; in the Android app a phone has it too, before Send to TV,
+//   AND-03e), Back is the previous screen's. OK on a row
 //   opens its menu: **Use this account** (not on the one in use) · **Replace details…** (US-08:
 //   the account form's replace mode) · **Status** (US-50: the account's Status, S08) ·
 //   **Rename** · **Delete**; a panel on TV and desktop, the kit's Sheet on the phone (05 §8.2).
@@ -50,6 +51,7 @@ import { LIST_ANCHOR, type ListLayout } from '../../virtual/geometry.ts';
 import type { TileProps } from '../../virtual/types.ts';
 import { VirtualList } from '../../virtual/virtual-list.tsx';
 import { errorWords } from '../errors/words.ts';
+import { placeWords, receives } from '../handoff/here.ts';
 import { openActionMenu } from '../movie-detail/more-menu.tsx';
 import { PageTop } from '../tracks/page-top.tsx';
 import { createAccountsModel, type AccountsModel } from './accounts-model.ts';
@@ -465,13 +467,14 @@ function useAccountsWall(accounts: readonly ManagedAccount[]): void {
 }
 
 function AccountsView({ model }: ScreenProps<AccountsModel>) {
-  const { t } = useTranslator();
+  const translator = useTranslator();
+  const { t } = translator;
   const mode = useUiMode();
   const touch = mode === 'touch';
   const narrow = useMediaQuery(mode === 'desktop' ? NARROW_QUERY : null, false);
   const shape: RowShape = narrow ? 'stacked' : mode;
   const accounts = useStore(model.accounts);
-  const receiving = useStore(model.receiving) && mode === 'tv';
+  const receiving = useStore(model.receiving) && receives(mode);
   const any = accounts.length > 0;
   const sendable = useStore(model.canSend) && any && mode !== 'tv';
   useStage({ tableTop: 376 });
@@ -498,12 +501,12 @@ function AccountsView({ model }: ScreenProps<AccountsModel>) {
               onPress={() => model.back()}
             />
           )}
-          {/* With the companion, TV mode puts Receive from my phone before it (05 §4.4). */}
+          {/* With the companion, before Add account on a TV (05 §4.4). */}
           {receiving && (
             <Button
               id="receive"
               icon="phone"
-              label={t('handoff.receive.open')}
+              label={placeWords(mode, translator)('open')}
               focus={{ order: 0.5 }}
               onPress={() => model.receive()}
             />

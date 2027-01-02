@@ -6,6 +6,7 @@ import { accountsFr } from '../features/accounts/messages.fr.ts';
 import { browseFr } from '../features/browse/messages.fr.ts';
 import { diagnosticsFr } from '../features/diagnostics/messages.fr.ts';
 import { errorsFr } from '../features/errors/messages.fr.ts';
+import { hereFr } from '../features/handoff/here-messages.fr.ts';
 import { receiveFr } from '../features/handoff/receive-messages.fr.ts';
 import { handoffSendFr } from '../features/handoff/send-messages.fr.ts';
 import { homeServerFr } from '../features/home-server/messages.fr.ts';
@@ -49,5 +50,8 @@ export const fr = combine(
   handoffSendFr,
   searchFr,
   // As in en.ts.
-  ...((import.meta.env.SALON_ANDROID ? [homeServerFr] : []) as [typeof homeServerFr]),
+  ...((import.meta.env.SALON_ANDROID ? [homeServerFr, hereFr] : []) as [
+    typeof homeServerFr,
+    typeof hereFr,
+  ]),
 ) satisfies Messages;

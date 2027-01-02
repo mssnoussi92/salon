@@ -47,6 +47,7 @@ import type { ScreenModule, ScreenProps } from '../../shell/types.ts';
 import { useTableSlot } from '../../shell/stage/use-stage.ts';
 import { useStore } from '../../shell/use-store.ts';
 import { UTILITY_CLASSES } from '../../styles/index.ts';
+import { placeWords, receives } from '../handoff/here.ts';
 import type { ReceiveEntry } from '../handoff/receive-types.ts';
 import { PageTop } from '../tracks/page-top.tsx';
 import styles from './account-form.module.css';
@@ -471,21 +472,18 @@ function titleOf(mode: FormMode, t: Translator['t']): string {
 const NO_RECEIVE = writable(false);
 
 /**
- * **Receive from my phone** (US-05a; 05 §4.2): the TV add form's way to skip the typing, above the
- * fields, while the companion offers the handoff. Between ‹ Back and the fields in the focus order.
+ * **Receive from my phone** (US-05a; 05 §4.2): the add form's way to skip the typing, above the fields,
+ * while the companion offers the handoff; on a TV, and in the Android app (AND-03e). Between ‹ Back and the
+ * fields in the focus order.
  */
 function ReceiveLine({ entry }: { readonly entry: ReceiveEntry | undefined }) {
-  const { t } = useTranslator();
+  const say = placeWords(useUiMode(), useTranslator());
   const { navigation } = useApp();
   const shown = useStore(entry?.available ?? NO_RECEIVE);
   if (entry === undefined || !shown) return null;
   return (
     <FocusZone id="receive-line" layout="row" order={0.5} class={styles.receive}>
-      <Button
-        id="receive"
-        label={t('handoff.receive.open')}
-        onPress={() => navigation.navigate(entry.path)}
-      />
+      <Button id="receive" label={say('open')} onPress={() => navigation.navigate(entry.path)} />
     </FocusZone>
   );
 }
@@ -522,7 +520,7 @@ function PageBody({
       ) : (
         <p class={styles.lead}>{lead}</p>
       )}
-      {tv && mode.s === 'add' && <ReceiveLine entry={receive} />}
+      {receives(ui) && mode.s === 'add' && <ReceiveLine entry={receive} />}
       <FormBody model={model} keeping={keeping} />
     </>
   );
@@ -595,7 +593,7 @@ function formModel(
 
 /**
  * The form's own page (`/accounts/new`): Welcome's Add an account opens it; with the
- * companion, it offers Receive from my phone above the fields (TV).
+ * companion, it offers Receive from my phone above the fields (`receives`).
  */
 export function accountFormPage(
   deps: AccountFormDeps,

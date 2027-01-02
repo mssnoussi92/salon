@@ -1,7 +1,7 @@
 // The HandoffService's shapes (CORE-17; ADR-0012 §7–§10; 05 §4.3). L3's own, not contracts. What
 // screens read holds no credential, no poll token and no whole host.
 import type { Account, AccountId, AccountStatus, AppError } from '../../domain/index.ts';
-import type { Clock, Logger, ReadableStore, SecretStore } from '../../ports/index.ts';
+import type { Clock, Lifecycle, Logger, ReadableStore, SecretStore } from '../../ports/index.ts';
 import type {
   AccountDraft,
   AccountService,
@@ -216,6 +216,11 @@ export interface HandoffServiceDeps {
   /** Read for the match and for the accounts sent; nothing of it is kept or shown. */
   readonly secrets: Pick<SecretStore, 'get'>;
   readonly clock: Clock;
+  /**
+   * The Android app (AND-03e), which is hidden while the code is typed in the same phone's browser: back
+   * in front, the receiver asks at once. Absent: it goes by its timers alone.
+   */
+  readonly lifecycle?: Pick<Lifecycle, 'on'>;
   readonly log: Logger;
   /** The source types accounts can have. Default: Xtream. */
   readonly sources?: readonly AccountSource[];

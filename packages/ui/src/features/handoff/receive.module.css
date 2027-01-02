@@ -1,6 +1,7 @@
 /* Receive from my phone (S04; US-05a; 05 §4.3.1). The wall's words, the code and its window are the
    frame's; here what is awaited and the keys on the table, then the accounts received: rows without
-   boxes that scroll over the keys, which stay. Logical longhands only, no flexbox gap (04 §1.6). TV sizes
+   boxes that scroll over the keys, which stay. On touch the words are on the page, which scrolls whole, and
+   the main key is in the slot. Logical longhands only, no flexbox gap (04 §1.6). TV sizes
    are TV px ÷ 16 (UX-2). */
 .page {
   /* The ring's room around what a scroller clips (05 §2.8), and what a row's fill goes past the words. */
@@ -113,6 +114,7 @@
 /* ---- Touch: the wall's words on the page ---- */
 .said {
   flex: none;
+  max-inline-size: var(--measure-plot);
   margin-block-end: var(--space-5);
 }
 
@@ -129,17 +131,35 @@
   line-height: var(--type-title-2-line);
 }
 
+/* What to do with the code: a sentence, in no heavier letters than the code's own. */
+.saidHow {
+  font-size: var(--type-body-lg-size);
+  font-weight: inherit;
+  line-height: var(--type-body-lg-line);
+}
+
 .saidLine {
   color: var(--color-text-secondary);
 }
 
+/* Read across to the other device, or remembered from one app to the next. */
 .saidCode {
-  font-size: var(--type-numeral-xl-size);
+  margin-block-start: var(--space-5);
+  margin-block-end: 0;
+  font-size: 3.5rem;
   font-weight: var(--type-numeral-xl-weight);
-  line-height: var(--type-numeral-xl-line);
+  line-height: 4rem;
 }
 
 .saidQr {
+  margin-block-start: var(--space-6);
+}
+
+.saidQr .saidLine {
+  margin-block-start: var(--space-3);
+}
+
+.qrBox {
   overflow: hidden;
   inline-size: 13rem;
   border-radius: var(--radius-md);
@@ -157,11 +177,14 @@
 }
 
 /* ---- The accounts received (05 §4.3.1) ---- */
-.listBox {
+.listPage .listBox {
   flex: 1 1 auto;
   min-block-size: 0;
   overflow-y: auto;
   overscroll-behavior: contain;
+}
+
+.listBox {
   margin-inline-start: calc(-1 * (var(--ring-room) + var(--row-pad)));
   margin-inline-end: calc(-1 * (var(--ring-room) + var(--row-pad)));
   padding-block-start: var(--ring-room);
@@ -173,6 +196,12 @@
 .rows {
   display: flex;
   flex-direction: column;
+}
+
+/* Nothing is ticked: why the slot's key waits. */
+.why {
+  margin-block-start: var(--space-3);
+  margin-block-end: 0;
 }
 
 /* A key move brings a stop into view with its ring (the scroll margin). */

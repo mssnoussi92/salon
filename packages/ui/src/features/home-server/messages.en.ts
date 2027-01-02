@@ -3,11 +3,11 @@ export const homeServerEn = {
   /** The page, and its row in Settings. */
   'server.title': 'Home server',
   'server.hint':
-    'Searches everything your accounts have, and sends an account from your phone to your TV.',
+    'Searches everything your accounts have, and sends accounts from one device to another.',
   /** The row's state without one. */
   'server.none': 'None',
   'server.lead':
-    'Salon’s server at home makes two things possible: searching everything your accounts have, and sending an account from your phone to your TV. Salon plays without it too.',
+    'Salon’s server at home makes two things possible: searching everything your accounts have, and sending accounts from one device to another. Salon plays without it too.',
 
   'server.address': 'Address of the home server',
   'server.address.hint':

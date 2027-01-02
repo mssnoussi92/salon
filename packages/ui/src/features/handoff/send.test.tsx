@@ -75,11 +75,11 @@ describe('the code (05 §4.3.2: six boxes that behave as one field)', () => {
     expect(input.getAttribute('inputmode')).toBe('numeric');
     expect(input.getAttribute('autocomplete')).toBe('one-time-code');
     expect(document.querySelector(`label[for="${input.id}"]`)?.textContent).toBe(
-      'Code shown on the TV',
+      'Code shown on the other device',
     );
     // The focus starts in the code: nothing typed yet.
     expect(s.focused()).toBe('code');
-    expect(s.reason()).toBe('Enter the 6 digits shown on the TV.');
+    expect(s.reason()).toBe('Enter the 6 digits of the code.');
     s.typeCode('48a2');
     expect(s.boxes()).toBe('482');
     expect(input.value).toBe('482');
@@ -99,7 +99,7 @@ describe('the code (05 §4.3.2: six boxes that behave as one field)', () => {
     expect(plain(s.sendButton().textContent)).toBe('Send 41 accounts');
     expect(s.reason()).toBe('Tick 40 accounts at most: that’s the most one code carries.');
     sync(() => s.ticks()[1]?.click());
-    expect(s.reason()).toBe('Enter the 6 digits shown on the TV.');
+    expect(s.reason()).toBe('Enter the 6 digits of the code.');
   });
 
   it('from the TV’s QR code (`?code=`): the six digits are there, and the focus is past them', async () => {
@@ -260,7 +260,7 @@ describe('what a send gets (05 §4.3.2; US-05 AC5, AC7)', () => {
     expect(s.boxes()).toBe('');
     expect(s.codeInput().getAttribute('aria-invalid')).toBe('true');
     expect(plain(s.host.textContent)).toContain(
-      'This code doesn’t work. Check the 6 digits on the TV: a code lasts 10 minutes and works once.',
+      'This code doesn’t work. Check its 6 digits: a code lasts 10 minutes and works once.',
     );
     expect(s.focused()).toBe('code');
     expect(ticked(s.tick('Main'))).toBe(true);
@@ -675,9 +675,9 @@ describe('the modes and French (05 §3.1, §5.8)', () => {
     const deps = two();
     const s = await startSend(deps, '/send', { locale: 'fr-FR' });
     expect(s.heading()).toBe('Envoyer vers la TV');
-    expect(plain(s.host.textContent)).toContain('Code affiché sur la TV');
+    expect(plain(s.host.textContent)).toContain('Code affiché sur l’autre appareil');
     expect(plain(s.host.textContent)).toContain('Comptes à envoyer');
-    expect(s.reason()).toBe('Saisissez les 6 chiffres affichés sur la TV.');
+    expect(s.reason()).toBe('Saisissez les 6 chiffres du code.');
     s.typeCode(CODE);
     sync(() => s.tick('Tous').click());
     expect(plain(s.sendButton().textContent)).toBe('Envoyer 2 comptes');

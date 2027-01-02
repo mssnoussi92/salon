@@ -1,7 +1,7 @@
 // Send to TV (S05, `#/send?code=`; US-05b; 05 §4.3.2, §4.14–§4.15, §5.4, §5.8; ADR-0012 §7, §11):
 // a lazy screen on the plain stage, opened from Accounts (its top action, or
 // an account's menu with that account ticked) and from the TV's QR code.
-// - One column, top to bottom (05 §4.3.2): the title; "Code shown on the TV" and its field of six
+// - One column, top to bottom (05 §4.3.2): the title; "Code shown on the other device" and its field of six
 //   digits; "Accounts to send" with **All** first (two or more) and a tick per saved account
 //   in Accounts' order, an account that is out saying why; **Send a new account instead ›**; the
 //   main button, which counts and says what is missing; the foot line. On touch the main button is in

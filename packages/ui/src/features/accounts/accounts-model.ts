@@ -60,7 +60,7 @@ export interface AccountsModel extends ScreenModel {
   removeAll(): Promise<AppError | null>;
   /** Add account: the account form. */
   add(): void;
-  /** **Receive from my phone** shows (TV, with the companion; US-05a). */
+  /** **Receive from my phone** shows, where a device receives (with the companion; US-05a). */
   readonly receiving: ReadableStore<boolean>;
   /** Receive from my phone (S04); Keep comes back here. */
   receive(): void;
