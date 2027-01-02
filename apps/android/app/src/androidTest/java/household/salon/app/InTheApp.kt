@@ -22,11 +22,7 @@ abstract class InTheApp {
         // A swipe of the test before may have opened them, and they stay over the next one.
         closeNotifications()
         app = ActivityScenario.launch(MainActivity::class.java)
-        val end = SystemClock.elapsedRealtime() + 30_000
-        while (!look { it.hasWindowFocus() }) {
-            if (SystemClock.elapsedRealtime() >= end) fail("Salon's window never had the focus: ${whoHasTheFocus()}")
-            Thread.sleep(100)
-        }
+        eventually("Salon's window has the focus") { look { it.hasWindowFocus() } }
     }
 
     @After
@@ -130,10 +126,6 @@ abstract class InTheApp {
     /** In the run's output, green or not. */
     protected fun tellTheRun(name: String, what: String) =
         InstrumentationRegistry.getInstrumentation().sendStatus(2, Bundle().apply { putString(name, what) })
-
-    /** The window that gets the keys: Salon's, or one of Android's over it. */
-    protected fun whoHasTheFocus(): String =
-        shell("dumpsys window").lines().filter { it.contains("mCurrentFocus=") }.joinToString(" ") { it.trim().take(200) }
 
     /** The phone's own panel. */
     protected fun closeNotifications() = shell("cmd statusbar collapse")

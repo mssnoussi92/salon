@@ -268,9 +268,6 @@ jobs:
       - name: The tests
         run: |
           adb -s emulator-5554 shell settings put global window_animation_scale 0
-          # "… keeps stopping", "… isn't responding": on a fresh emulator another app's dialog can come over
-          # Salon and take its keys. An end of Salon's own fails the run without one.
-          adb -s emulator-5554 shell settings put global hide_error_dialogs 1
           # "Viewing full screen": Android explains it once for the whole device, in a window of its own.
           # This hides what a person meets at the first film on a phone: Back does nothing until "Got it".
           adb -s emulator-5554 shell settings put secure immersive_mode_confirmations confirmed
