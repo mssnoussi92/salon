@@ -301,7 +301,9 @@ describe('AC2: paused more than 5 min, Play reloads from the original URL at the
     expect(spec.pc.position.get()).toEqual({ current: AT + 60, duration: DURATION });
     engine.finishRelease();
     await flush();
-    expect(loads(engine).slice(-1)).toEqual([`load 201.mp4 muted=false at=${String(AT + 60)}`]);
+    expect(loads(engine).slice(-1)).toEqual([
+      `load 201.mp4 muted=false at=${String(AT + 60)} paused`,
+    ]);
     engine.firstFrame();
     await flush();
     expect(spec.pc.state.get()).toMatchObject({ s: 'playing', paused: true });

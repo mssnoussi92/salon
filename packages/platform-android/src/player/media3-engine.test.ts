@@ -287,6 +287,36 @@ describe('play, pause, seek, sound', () => {
     expect(events.map(([type]) => type)).toEqual(['pause', 'playing']);
   });
 
+  it('a load that opens paused is paused all along, and its Play plays (AM-85)', async () => {
+    const { app, engine, events } = await setup();
+    await engine.load(FILM, { startAtSec: 600, paused: true, signal: never() });
+    expect(app.heard.find(({ type }) => type === 'player.load')).toMatchObject({ paused: true });
+    expect(engine.paused()).toBe(true);
+    await flush();
+    // The controller pauses whatever engine it has: here it changes nothing.
+    engine.pause();
+    await flush();
+    expect(engine.paused()).toBe(true);
+    expect(events.map(([type]) => type)).not.toContain('playing');
+    events.length = 0;
+    await engine.play();
+    await flush();
+    expect(engine.paused()).toBe(false);
+    expect(events).toEqual([['playing', undefined]]);
+  });
+
+  it('an app that doesn’t know it plays, and the page’s pause has the last word', async () => {
+    const { app, engine, events } = await setup({ plays: false });
+    const load = engine.load(FILM, { paused: true, signal: never() });
+    app.say({ type: 'player.firstFrame', seq: 1 });
+    await load;
+    app.say({ type: 'player.playing', seq: 1 });
+    engine.pause();
+    await flush();
+    expect(engine.paused()).toBe(true);
+    expect(events.map(([type]) => type)).toEqual(['pause']);
+  });
+
   it('a pause at the first picture isn’t undone by the `playing` that was on its way', async () => {
     const { app, engine, events } = await setup({ plays: false });
     const load = engine.load(FILM, { signal: never() });

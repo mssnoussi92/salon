@@ -22,6 +22,8 @@ internal class Load(
     val container: String,
     val startAtSec: Double,
     val muted: Boolean,
+    /** Its picture, and not a sound before the page's `player.play`. */
+    val paused: Boolean,
 )
 
 /** Why a stream ends: `player.error`, without an address or an exception's words. */

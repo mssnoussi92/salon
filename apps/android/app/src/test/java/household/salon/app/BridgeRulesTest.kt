@@ -107,6 +107,7 @@ class BridgeRulesTest {
         for (part in listOf("app", "memory", "decoders", "outputs", "protocol")) {
             assertEquals(part, sample.getJSONObject(part).keys().asSequence().toSet(), ok.getJSONObject(part).keys().asSequence().toSet())
         }
+        assertEquals(sample.getJSONObject("protocol").toString(), ok.getJSONObject("protocol").toString())
         assertEquals("touch", ok.getString("ui"))
         assertEquals("insets 96", "${insets.getString("type")} ${insets.getInt("top")}")
         assertEquals(listOf(1, 2), listOf(ok.getInt("id"), insets.getInt("id")))
@@ -178,9 +179,9 @@ class BridgeRulesTest {
     @Test
     fun `the player's messages reach the stream they name`() {
         hello()
-        assertEquals(0, load(1, ",\"startAtSec\":12.5,\"muted\":true").size)
+        assertEquals(0, load(1, ",\"startAtSec\":12.5,\"muted\":true,\"paused\":true").size)
         val stream = shell.streams.single()
-        assertEquals("1 true ts 12.5 true", stream.load.run { "$seq $live $container $startAtSec $muted" })
+        assertEquals("1 true ts 12.5 true true", stream.load.run { "$seq $live $container $startAtSec $muted $paused" })
         assertEquals("http://provider.example:8080/live/USER/PASS/1.ts", stream.load.address.read())
         for (order in listOf(
             "player.pause\"", "player.play\"", "player.seek\",\"sec\":3.5", "player.mute\",\"muted\":false",
@@ -203,6 +204,7 @@ class BridgeRulesTest {
     fun `a seq that comes back is invalid`() {
         hello()
         load(2)
+        assertFalse("a page of protocol 1 doesn't say it", shell.streams.single().load.paused)
         val error = load(2).single()
         assertEquals("error invalid 12 [\"seq\"]", error.run { "${get("type")} ${get("code")} ${get("to")} ${get("fields")}" })
         assertEquals(1, shell.streams.size)

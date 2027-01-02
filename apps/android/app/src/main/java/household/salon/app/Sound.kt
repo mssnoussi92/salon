@@ -44,14 +44,14 @@ internal class Sound(private val speaker: Speaker, private val isHidden: () -> B
     /** The open stream is told here. */
     private var mayPlay: ((Boolean) -> Unit)? = null
 
-    /** By the person, by another app's sound for good, or by Android's no: until the person plays it. */
+    /** By the person, by the page as it opens, by another app's sound for good, or by Android's no: until the person plays it. */
     private var isPaused = false
     private var isOver = false
 
-    /** A stream opens, and wants to play. */
-    fun open(mayPlay: (Boolean) -> Unit) {
+    /** A stream opens, and wants to play. Opened [paused], it asks for nothing: another app's music goes on. */
+    fun open(paused: Boolean, mayPlay: (Boolean) -> Unit) {
         this.mayPlay = mayPlay
-        isPaused = false
+        isPaused = paused
         over(false)
     }
 
