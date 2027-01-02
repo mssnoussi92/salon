@@ -9,6 +9,7 @@ export function FilmSeek({ host, buffering }: { readonly host: KeyHost; bufferin
   const { model } = host;
   const { t, format } = useTranslator();
   const { position, duration, buffered } = useStore(model.time);
+  const held = useStore(model.scrubbing);
   return (
     <SeekBar
       id="seek"
@@ -21,7 +22,8 @@ export function FilmSeek({ host, buffering }: { readonly host: KeyHost; bufferin
         format.duration(position * 1000),
         format.duration(duration * 1000),
       )}
-      {...(model.uiMode === 'tv' ? { timeLabel: clockOf(position) } : {})}
+      {...(model.uiMode === 'tv' || held ? { timeLabel: clockOf(position) } : {})}
+      held={held && model.uiMode !== 'tv'}
       buffering={buffering}
       onScrub={(sec, phase) => model.scrub(sec, phase)}
       focus={{ onAction: (event) => handleKey(host, event, 'seek') }}

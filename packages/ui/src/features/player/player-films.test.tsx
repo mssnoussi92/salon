@@ -18,6 +18,7 @@ import { EDGE_MS } from './films.ts';
 import { playerEn } from './messages.en.ts';
 import { playerFr } from './messages.fr.ts';
 import styles from './player.module.css';
+import { CONTROLS_HIDE_MS } from './seek.ts';
 import {
   contextOf,
   filmContextOf,
@@ -333,9 +334,16 @@ describe('the sideways swipe (AC3)', () => {
   it('to the left the next film, to the right the previous one, as on live TV', async () => {
     const p = await watching(1, { uiMode: 'touch' });
     swipe(p, -150);
+    expect(heading(p)).toContain('Film 2');
+    p.clock.advance(CONTROLS_HIDE_MS);
+    swipe(p, -150);
     expect(heading(p)).toContain('Film 3');
     p.clock.advance(SETTLE_MS);
     plays(p);
+    // Its keys came with it: until they go, a swipe changes nothing (the owner, 2027-01-02).
+    swipe(p, 150);
+    expect(heading(p)).toContain('Film 3');
+    p.clock.advance(CONTROLS_HIDE_MS);
     swipe(p, 150);
     p.clock.advance(SETTLE_MS);
     expect(played(p)).toEqual(['702', '703', '702']);
@@ -345,6 +353,7 @@ describe('the sideways swipe (AC3)', () => {
     const p = await startPlayer({ uiMode: 'touch' });
     await p.openContext(filmContextOf(FILMS.slice(0, 1), 0));
     plays(p);
+    p.clock.advance(CONTROLS_HIDE_MS);
     swipe(p, -150);
     p.clock.advance(SETTLE_MS);
     expect(played(p)).toEqual(['701']);

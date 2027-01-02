@@ -114,7 +114,7 @@ internal class MediaStream(
             .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true).build()
         player.setMediaSource(source(), if (load.live) C.TIME_UNSET else (load.startAtSec * 1000).toLong())
         player.prepare()
-        sound.open { if (!closed) player.playWhenReady = it }
+        sound.open(load.paused) { if (!closed) player.playWhenReady = it }
         main.postDelayed(firstPicture, LOOK_EVERY_MS)
     }
 

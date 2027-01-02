@@ -31,7 +31,8 @@ class SoundTest {
         },
     ) { hidden }
 
-    private fun open(name: String) = sound.open { said += if (it) "$name plays" else "$name waits" }
+    private fun open(name: String, paused: Boolean = false) =
+        sound.open(paused) { said += if (it) "$name plays" else "$name waits" }
     private fun pass(ms: Long) = shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(ms))
     private fun heard(vararg what: String) {
         assertEquals(what.toList(), said)
@@ -121,6 +122,39 @@ class SoundTest {
         sound.play()
         pass(60_000)
         heard("a waits", "ask", "a plays")
+    }
+
+    /** A paused film whose line broke: another app's music goes on. */
+    @Test
+    fun `a stream that opens paused asks for nothing before its play`() {
+        sound.at("#/play/movie/1")
+        open("a", paused = true)
+        sound.over(false)
+        pass(60_000)
+        heard("a waits", "a waits")
+        sound.play()
+        heard("ask", "a plays")
+        // Paused a moment ago, and opened again: what was held goes back as it would have.
+        sound.pause()
+        sound.closed()
+        open("b", paused = true)
+        heard("a waits", "b waits")
+        pass(Sound.KEPT_FOR_MS)
+        heard("give back")
+    }
+
+    @Test
+    fun `opened paused during a call, it stays so after it`() {
+        playing()
+        sound.heard(AUDIOFOCUS_LOSS_TRANSIENT)
+        sound.closed()
+        open("b", paused = true)
+        sound.heard(AUDIOFOCUS_GAIN)
+        heard("a waits", "b waits", "b waits")
+        pass(Sound.KEPT_FOR_MS)
+        heard("give back")
+        sound.play()
+        heard("ask", "b plays")
     }
 
     @Test
@@ -258,7 +292,7 @@ class SoundTest {
         val phone = shadowOf(context.getSystemService(AudioManager::class.java))
         lateinit var ours: Sound
         ours = Sound(PhoneSpeaker(context, { ours.heard(it) }, {})) { false }
-        fun play(name: String) = ours.open { said += if (it) "$name plays" else "$name waits" }
+        fun play(name: String) = ours.open(false) { said += if (it) "$name plays" else "$name waits" }
         ours.at("#/play/live/1")
         play("a")
         val first = phone.lastAudioFocusRequest

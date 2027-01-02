@@ -119,12 +119,17 @@ interface ReleaseRun {
 
 export class FakePlayerEngine implements PlayerEngine, OutsideTextEngine {
   readonly id: EngineId;
-  /** Every call, in order: `load 101.m3u8 muted=false at=-`, `release`, `pause`, `seek 30`, ... */
+  /**
+   * Every call, in order: `load 101.m3u8 muted=false at=-` (and ` paused` when asked to open so),
+   * `release`, `pause`, `seek 30`, ...
+   */
   readonly calls: string[] = [];
   loadMode: 'frame' | 'hold';
   releaseMode: 'now' | 'hold';
   /** `play()` rejects with `blocked` while true (autoplay refused). */
   playBlocked = false;
+  /** As `media3`, a load asked to open paused (AM-85) does. Default false, as the web's: it plays. */
+  opensPaused = false;
   /**
    * What it holds, as `[from, to]` seconds: `canSeekInPlace` (BUG-SEEK-1) answers from it. Null
    * (default): it says every place, so the controller seeks in place, as with an engine that can't
@@ -151,6 +156,8 @@ export class FakePlayerEngine implements PlayerEngine, OutsideTextEngine {
   private readonly streams = new Set<OpenStream>();
   private releaseRun: ReleaseRun | null = null;
   private isPaused = true;
+  /** The load under way opens paused. */
+  private waits = false;
   private pos = 0;
   private readonly vodDuration: number | undefined;
   private dur: number | undefined;
@@ -184,13 +191,16 @@ export class FakePlayerEngine implements PlayerEngine, OutsideTextEngine {
     options: {
       readonly startAtSec?: number;
       readonly muted?: boolean;
+      readonly paused?: boolean;
       readonly signal: AbortSignal;
     },
   ): Promise<void> {
     const file = fileOf(source.url);
+    const paused = options.paused === true;
     this.calls.push(
-      `load ${file} muted=${String(options.muted ?? false)} at=${String(options.startAtSec ?? '-')}`,
+      `load ${file} muted=${String(options.muted ?? false)} at=${String(options.startAtSec ?? '-')}${paused ? ' paused' : ''}`,
     );
+    this.waits = paused && this.opensPaused;
     // A new load aborts the previous one's wait, but detaches nothing: only a release() does. The
     // controller never relies on load() replacing a source (DESIGN.md §5.3), so a second load
     // without a release in between counts as a second open stream.
@@ -216,14 +226,14 @@ export class FakePlayerEngine implements PlayerEngine, OutsideTextEngine {
     return done;
   }
 
-  /** The first frame: the pending load resolves and frames move (`playing`). */
+  /** The first frame: the pending load resolves and frames move (`playing`), unless it opens paused. */
   firstFrame(): void {
     const pending = this.pending;
     if (pending === null) return;
     this.pending = null;
-    this.isPaused = false;
+    this.isPaused = this.waits;
     pending.resolve();
-    this.emit('playing', undefined);
+    this.emit(this.waits ? 'pause' : 'playing', undefined);
   }
 
   /** The pending load rejects with this error. */

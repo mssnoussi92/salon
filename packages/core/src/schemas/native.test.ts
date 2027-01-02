@@ -42,7 +42,7 @@ describe('commonProtocol: the lower of the two newest, when both still speak it'
     expect(commonProtocol(theirs, ours)).toBe(common);
   });
 
-  it('this build speaks protocol 1', () => {
+  it('this build speaks protocols 1 and 2', () => {
     expect(NATIVE_PROTOCOL).toEqual({ oldest: 1, newest: 2 });
   });
 });

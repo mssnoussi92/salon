@@ -19,8 +19,10 @@ export interface SeekBarProps extends FocusableProps {
   readonly duration: number;
   /** "42 minutes 10 seconds of 1 hour 52 minutes" (05 §7.3). */
   readonly valueText: string;
-  /** "42:10", shown above the thumb while focused; none where the time reached stands beside the bar. */
+  /** "42:10", shown above the thumb while focused or held; none where the time reached stands beside the bar. */
   readonly timeLabel?: string;
+  /** A finger or the mouse holds the thumb: it grows, and the time stands clear of the finger. */
+  readonly held?: boolean;
   /** The stream is buffering: the marker by the time (05 §8.1 Loading). */
   readonly buffering?: boolean;
   /** Seconds the player holds from the start: drawn under the played part (US-42). */
@@ -89,7 +91,12 @@ export function SeekBar(props: SeekBarProps) {
       ref={ref}
       role="slider"
       tabIndex={0}
-      class={cx(styles.seek, props.onScrub !== undefined && styles.scrub, FOCUS_RING_CLASSES.ring)}
+      class={cx(
+        styles.seek,
+        props.onScrub !== undefined && styles.scrub,
+        props.held === true && styles.held,
+        FOCUS_RING_CLASSES.ring,
+      )}
       aria-label={props.label}
       aria-valuemin={0}
       aria-valuemax={Math.round(Math.max(0, duration))}
@@ -105,7 +112,12 @@ export function SeekBar(props: SeekBarProps) {
         <span class={styles.fill} style={{ transform: `scaleX(${part})` }} />
         <span class={styles.thumbLane} style={{ transform: `translateX(${part * 100}%)` }}>
           {props.timeLabel !== undefined && (
-            <span class={styles.time} aria-hidden="true">
+            <span
+              class={styles.time}
+              // Held near an end of the track, it stays over the track, whatever the screen's margin.
+              style={props.held === true ? { transform: `translateX(${part * -100}%)` } : undefined}
+              aria-hidden="true"
+            >
               {props.timeLabel}
             </span>
           )}

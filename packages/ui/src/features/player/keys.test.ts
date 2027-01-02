@@ -67,6 +67,7 @@ function stubHost(live = false, canZap = live, hasLast = false) {
     seekKey: vi.fn<PlayerModel['seekKey']>(),
     skip: vi.fn<PlayerModel['skip']>(),
     scrub: vi.fn<PlayerModel['scrub']>(),
+    scrubbing: writable(false),
     zap: vi.fn<PlayerModel['zap']>(),
     // As the model: true when there was a channel to go back to.
     zapBack: vi.fn<PlayerModel['zapBack']>(() => hasLast),

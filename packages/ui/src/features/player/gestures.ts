@@ -18,8 +18,12 @@
 //   tap to the picture meanwhile (Back and Subtitles sit in the top corners).
 // - A vertical swipe that starts on the right half: the volume, up louder, half the picture's height
 //   for the whole range, where the page can set it.
-// - A sideways swipe (a live channel, or a film, with a list): left the next one, right the previous
-//   one (US-70 AC3), when the finger lifts at least SWIPE_MIN_PX away.
+// - A sideways swipe on live (a channel with a list): left the next one, right the previous one, when the
+//   finger lifts at least SWIPE_MIN_PX away.
+// - On a film with a list too (US-70 AC3), but it must be meant: with the keys gone, at least a quarter of
+//   the picture wide, twice as far across as up or down, and never from the low part, where the bar stands.
+// - A sideways drag in that low part, the keys on the screen or not, moves a film's or an episode's time with
+//   the finger, from where it is. The bar itself takes the finger that lands on it (seek-bar.tsx).
 // The sides are physical, as the seek bar's: time runs left to right in both writing directions
 // (05 §7.7). A swipe that starts within EDGE_PX of the left or right edge is the system's (Android's
 // back gesture) and does nothing here; a second finger ends the gesture (no pinch on the video).
@@ -37,6 +41,10 @@ export const HOLD_MS = 500;
 export const EDGE_PX = 24;
 /** A sideways swipe zaps once it went this far. */
 export const SWIPE_MIN_PX = 48;
+/** A film changes once the swipe went this share of the picture's width… */
+export const FILM_SWIPE_SHARE = 0.25;
+/** …and this many times further across than up or down. */
+const FILM_SWIPE_FLAT = 2;
 /** The share of the picture's height a swipe goes for the volume's whole range. */
 const VOLUME_SPAN = 0.5;
 /**
@@ -52,8 +60,13 @@ export interface GestureOffers {
   readonly seek: boolean;
   /** The volume now (0 to 1) where a swipe may change it; null where it can't. */
   readonly volume: number | null;
-  /** A sideways swipe zaps: a live channel or a film (US-70) with a list, nothing over it. */
-  readonly zap: boolean;
+  /**
+   * What a sideways swipe changes: a live channel, or a film whose keys are gone (US-70), each with a list
+   * and nothing over it.
+   */
+  readonly zap: 'channel' | 'film' | null;
+  /** A sideways drag in the low part moves the time: a film or an episode that plays or is paused. */
+  readonly scrub: boolean;
 }
 
 /** What the recognizer tells. */
@@ -71,6 +84,8 @@ export interface GestureSink {
   volume(level: number, phase: 'start' | 'move' | 'end'): void;
   /** A sideways swipe: 1 the next channel or film (to the left), −1 the previous one. */
   zap(step: 1 | -1): void;
+  /** A drag in the low part: how far from its start, in lengths of the bar; positive to the right. */
+  scrub(share: number, phase: 'start' | 'move' | 'end'): void;
 }
 
 /** A finger's pointer, in the page's pixels. */
@@ -86,6 +101,8 @@ interface GestureBox {
   readonly top: number;
   readonly width: number;
   readonly height: number;
+  /** Where a film's table and its bar stand, on the screen or not: the table's top, the bar's length. */
+  readonly low?: { readonly top: number; readonly bar: number } | null;
 }
 
 export interface GestureRecognizer {
@@ -114,8 +131,11 @@ interface Press {
   readonly at: number;
   readonly box: GestureBox;
   readonly offers: GestureOffers;
-  mode: 'press' | 'volume' | 'zap' | 'none';
+  mode: 'press' | 'volume' | 'zap' | 'scrub' | 'none';
   level: number;
+  /** A drag in the low part: where it was known for one, and how far it went from there. */
+  grip: number;
+  share: number;
 }
 
 interface PendingTap {
@@ -144,12 +164,20 @@ function thirdOf(press: Press): Third {
 
 /** What a finger that left the tap's slop is doing. */
 function swipeOf(press: Press, dx: number, dy: number): Press['mode'] {
-  const { left, width } = press.box;
+  const { left, width, low } = press.box;
   if (press.x - left < EDGE_PX || left + width - press.x < EDGE_PX) return 'none';
   if (Math.abs(dy) > Math.abs(dx)) {
     return press.offers.volume !== null && press.x >= left + width / 2 ? 'volume' : 'none';
   }
-  return press.offers.zap ? 'zap' : 'none';
+  if (low && press.y >= low.top) return press.offers.scrub ? 'scrub' : 'none';
+  return press.offers.zap === null ? 'none' : 'zap';
+}
+
+/** A sideways swipe lifted (dx, dy) away is meant: a channel's soon, a film's only when long and flat. */
+function isMeant(press: Press, dx: number, dy: number): boolean {
+  const [far, off] = [Math.abs(dx), Math.abs(dy)];
+  if (press.offers.zap === 'channel') return far >= SWIPE_MIN_PX && far > off;
+  return far >= press.box.width * FILM_SWIPE_SHARE && far >= off * FILM_SWIPE_FLAT;
 }
 
 /** The level a volume swipe has reached: up louder, rounded to a hundredth. */
@@ -246,9 +274,19 @@ export function createGestureRecognizer(clock: Clock, sink: GestureSink): Gestur
       now.mode = swipeOf(now, dx, dy);
       flushTaps();
       run = null;
+      if (now.mode === 'scrub') {
+        // From here on: the time doesn't jump by the slop.
+        now.grip = point.x;
+        sink.scrub(0, 'start');
+      }
       if (now.mode !== 'volume') return;
       now.level = levelOf(now, dy);
       sink.volume(now.level, 'start');
+    } else if (now.mode === 'scrub') {
+      const share = (point.x - now.grip) / Math.max(1, now.box.low?.bar ?? now.box.width);
+      if (share === now.share) return;
+      now.share = share;
+      sink.scrub(share, 'move');
     } else if (now.mode === 'volume') {
       const level = levelOf(now, dy);
       if (level === now.level) return;
@@ -262,6 +300,7 @@ export function createGestureRecognizer(clock: Clock, sink: GestureSink): Gestur
     press = null;
     slow = null;
     if (now.mode === 'volume') sink.volume(now.level, 'end');
+    else if (now.mode === 'scrub') sink.scrub(now.share, 'end');
     else flushTaps();
   };
 
@@ -287,6 +326,8 @@ export function createGestureRecognizer(clock: Clock, sink: GestureSink): Gestur
         offers: sink.offers(),
         mode: 'press',
         level: 0,
+        grip: point.x,
+        share: 0,
       };
     },
     move(point) {
@@ -301,11 +342,10 @@ export function createGestureRecognizer(clock: Clock, sink: GestureSink): Gestur
       let tap = false;
       if (done.mode === 'press') tap = tapped(done, now);
       else if (done.mode === 'volume') sink.volume(done.level, 'end');
+      else if (done.mode === 'scrub') sink.scrub(done.share, 'end');
       else if (done.mode === 'zap') {
         const dx = point.x - done.x;
-        if (Math.abs(dx) >= SWIPE_MIN_PX && Math.abs(dx) > Math.abs(point.y - done.y)) {
-          sink.zap(dx < 0 ? 1 : -1);
-        }
+        if (isMeant(done, dx, point.y - done.y)) sink.zap(dx < 0 ? 1 : -1);
       }
       lift = { at: now, tap };
       // Nothing changes under the finger before its click: the owed taps run inside it, or a
