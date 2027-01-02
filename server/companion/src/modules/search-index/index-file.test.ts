@@ -8,8 +8,10 @@ import {
   rmSync,
   statSync,
   truncateSync,
+  utimesSync,
   writeFileSync,
 } from 'node:fs';
+import { open, type FileHandle } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { gunzipSync, gzipSync } from 'node:zlib';
@@ -28,7 +30,7 @@ import {
 } from '@salon/core/domain';
 import type { SearchRequest } from '@salon/core/ports';
 import { createSearchEngine, packRows, searchRowOf } from '@salon/core/search';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   bytesOf,
   createIndexFileMaker,
@@ -430,6 +432,42 @@ describe('an index file', () => {
     expect(alone.rows.places).toMatchObject([{ categoryIds: [odd] }]);
     expect(alone.positionsIn('movie', odd)).toHaveLength(3);
   });
+
+  it('F12 the same titles written again are another file, and a use of it is not', async () => {
+    const given = titles(900);
+    const path = await write(given);
+    const alone = await openTitles(path);
+    if (!alone.ok) throw new Error(alone.error);
+    utimesSync(path, 1, 1);
+    expect(await openIndexFile(path, alone.value)).toMatchObject({ ok: true });
+    const { size } = statSync(path);
+    await write(given);
+    // As a stretch may leave it: nothing else here tells them apart.
+    expect(statSync(path).size).toBe(size);
+    expect(await openIndexFile(path, alone.value)).toEqual({ ok: false, error: 'replaced' });
+  });
+
+  it.each(['ino', 'birthtimeMs'] as const)(
+    'F12 its %s alone says that it is another',
+    async (told) => {
+      const path = await write(titles(900));
+      const alone = await openTitles(path);
+      if (!alone.ok) throw new Error(alone.error);
+      const file = await open(path);
+      const ofAnyFile = Object.getPrototypeOf(file) as FileHandle;
+      const now = await file.stat();
+      await file.close();
+      // A disk gives a freed number again, and two files may come within one tick of its clock.
+      now[told] += 1;
+      const spy = vi.spyOn(ofAnyFile, 'stat').mockResolvedValue(now);
+      try {
+        expect(await openIndexFile(path, alone.value)).toEqual({ ok: false, error: 'replaced' });
+      } finally {
+        spy.mockRestore();
+      }
+      expect(await openIndexFile(path, alone.value)).toMatchObject({ ok: true });
+    },
+  );
 
   it('F6 `tail -n +2 <file> | zcat` reads it to the end', async () => {
     const given = titles(1_201);

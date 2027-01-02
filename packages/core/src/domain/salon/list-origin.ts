@@ -94,7 +94,8 @@ const tables = (): Tables =>
 export interface ListOrigin extends Origin {
   /**
    * Where they weren't made, whatever the title's other lists say: one only reads or hears that
-   * language there, or the name says that they are from elsewhere (`CategoryAbout.foreign`).
+   * language there, or the name says that they are from elsewhere (`CategoryAbout.foreign`). Never
+   * `other`: that they aren't in one of its languages says nothing of the rest.
    */
   readonly notIn: readonly OriginGroup[];
 }
@@ -163,6 +164,9 @@ function groupsSaid(
  *   (`AR | DUBBED`, `FR | Doublé`). Nor is either of the language that its word for it is in, whatever
  *   else it says (`TR | Türkçe Dublaj`, `TR | Altyazılı`). One that is foreign by its name isn't Arabic
  *   either (OD-34).
+ * - Where that word is in a language of `other`, only the list's own country goes: `PL | Napisy` says no
+ *   group, and a people that the name says stays (`GERMANY | Italian OmU`), as does what the title's
+ *   other lists say. Known limit: `PL | Polish Napisy` is `other`, since one people is like another here.
  */
 export function originOfList(name: string, kind: CatalogueKind): ListOrigin {
   const { langTags: tags, reading } = readName(name, kind);
@@ -174,7 +178,8 @@ export function originOfList(name: string, kind: CatalogueKind): ListOrigin {
   if (isSubtitled) notIn.add('fr');
   const isIntoArabic = tags.includes('ar') || tags.includes('dub-ar');
   if (isDubbed && !isIntoArabic) for (const group of groupsOfTags(tags)) notIn.add(group);
-  for (const group of words.into) notIn.add(group);
+  for (const group of words.into) if (group !== 'other') notIn.add(group);
+  const isOwnCountryAlone = words.into.includes('other') && !words.peoples.includes('other');
 
   const said = groupsSaid(name, kind, words.peoples);
   const places = new Set<ArabPlace>([
@@ -185,7 +190,9 @@ export function originOfList(name: string, kind: CatalogueKind): ListOrigin {
   // Beside a marker, a language is the subtitles' or the dubbing's.
   const spoken = isSubtitled || isDubbed ? [] : words.languages;
   const groups = [said, new Set(spoken), new Set(groupsOfTags(tags))].find(({ size }) => size > 0);
-  const madeIn = ORIGIN_GROUPS.filter((group) => groups?.has(group) === true && !notIn.has(group));
+  const isOut = (group: OriginGroup): boolean =>
+    notIn.has(group) || (group === 'other' && isOwnCountryAlone);
+  const madeIn = ORIGIN_GROUPS.filter((group) => groups?.has(group) === true && !isOut(group));
   return {
     groups: madeIn,
     places: madeIn.includes('ar') ? ARAB_PLACES.filter((place) => places.has(place)) : [],

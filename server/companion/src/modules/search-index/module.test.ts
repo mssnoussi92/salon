@@ -1,5 +1,5 @@
 // The index over HTTP, on the real worker, folder and guard (CMP-03a: DESIGN.md §2, §3, §10, §11; M1
-// to M4, M6 to M12, M15, M17, M18, M21; CMP-03b: §12, S8 to S16; CMP-05: P3 to P8; US-64: N1, and P6 of
+// to M4, M6 to M12, M15, M17, M18, M21; CMP-03b: §12, S8 to S16; CMP-08: S18; CMP-05: P3 to P8; US-64: N1, and P6 of
 // its route, whose other tests are in titles.test.ts). `dev`, whose guard lets it ask this machine: the
 // panels are here. The rules that need days or a refusal are in builds.test.ts. Invented names only.
 import {
@@ -30,6 +30,7 @@ import type {
   IndexStatus,
   SearchRequest,
   SearchResults,
+  ShelvesRequest,
   TitlesPage,
   TitlesRequest,
 } from '@salon/core/ports';
@@ -181,12 +182,12 @@ async function namesIn(test: TestApp, indexId: string, more?: Partial<SearchRequ
   return (answer.json<SearchResults>().groups.movie ?? []).map(({ name }) => name);
 }
 
+const ALL_FILMS: ShelvesRequest = {
+  ...{ kind: 'movie', where: {}, excludeCategoryIds: [], includeAdultItems: false },
+};
 /** Every film, as a smart category without a condition asks for them. */
 const titlesOf = (test: TestApp, indexId: string) => {
-  const request: TitlesRequest = {
-    ...{ kind: 'movie', where: {}, excludeCategoryIds: [], includeAdultItems: false },
-    ...{ offset: 0, limit: 100 },
-  };
+  const request: TitlesRequest = { ...ALL_FILMS, offset: 0, limit: 100 };
   return post(test, `${indexId}/titles`, request);
 };
 
@@ -869,6 +870,38 @@ describe('POST /index/:indexId/search', () => {
     await build(prod, slow.url);
     await searchBoth(prod);
     expect(await healthOf(prod)).toMatchObject({ residentIndexes: 2 });
+  });
+});
+
+describe('what a route opens of an index', () => {
+  it('S18 the pages and the rail its titles alone, which twenty accounts need, a search its words', async () => {
+    const { url } = await panelOf(FILMS);
+    const first = await companion();
+    const { indexId } = await built(first, url);
+    await first.app.close();
+    // The same titles for each route, in an index of its own that nothing has opened.
+    const [one, two, three, four] = ['1', '2', '3', '4'].map((digit) => digit.repeat(32)) as [
+      ...[string, string, string, string],
+    ];
+    for (const id of [one, two, three, four]) {
+      copyFileSync(indexFileOf(folder, indexId), indexFileOf(folder, id as IndexId));
+    }
+
+    const test = await companion();
+    const answers = [
+      await titlesOf(test, one),
+      await post(test, `${two}/shelves`, ALL_FILMS),
+      await pageOf(test, `${three}/categories/movie/1`),
+      await search(test, four),
+    ];
+    expect(answers.map(({ statusCode }) => statusCode)).toEqual([200, 200, 200, 200]);
+    const openings = linesOf(test).filter(({ msg }) => msg === 'index opened');
+    expect(openings.map((line) => [line['index'], line['for']])).toEqual([
+      [one.slice(0, 8), 'titles'],
+      [two.slice(0, 8), 'titles'],
+      [three.slice(0, 8), 'titles'],
+      [four.slice(0, 8), 'search'],
+    ]);
   });
 });
 
